@@ -1,0 +1,27 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "npm run build",
+  "outputDirectory": "public",
+  "functions": {
+    "api/index.js": {
+      "maxDuration": 60,
+      "includeFiles": "{openapi.json,.copilot/manifest.json,public/**}"
+    }
+  },
+  "rewrites": [
+    { "source": "/copilot/:__vp*", "destination": "/api/index?__path=/copilot/:__vp*" },
+    { "source": "/admin/api/:__vp*", "destination": "/api/index?__path=/admin/api/:__vp*" },
+    { "source": "/demo", "destination": "/demo.html" },
+    { "source": "/admin", "destination": "/admin.html" },
+    { "source": "/admin/:__vp*", "destination": "/admin.html" },
+    { "source": "/api/:__vp*", "destination": "/api/index?__path=/api/:__vp*" },
+    { "source": "/panel-data", "destination": "/api/index?__path=/panel-data" },
+    { "source": "/demo-users", "destination": "/api/index?__path=/demo-users" },
+    { "source": "/cron/:__vp*", "destination": "/api/index?__path=/cron/:__vp*" }
+  ],
+  "headers": [
+    { "source": "/copilot-widget.js", "headers": [{ "key": "Cache-Control", "value": "public, max-age=300, s-maxage=300" }] }
+  ],
+  "crons": [{ "path": "/cron/knowledge", "schedule": "0 3 * * *" }]
+}

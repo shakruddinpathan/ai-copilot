@@ -1,0 +1,1311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="light dark" />
+<title>Copilot Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="/ui.css" />
+<script src="/ui.js"></script>
+<style>
+  /* ---------- Auth ---------- */
+  .auth { min-height: 100vh; display: grid; place-items: center; padding: var(--space-6) var(--space-4);
+    background: radial-gradient(1200px 600px at 50% -10%, color-mix(in srgb, var(--brand-500) 10%, transparent), transparent 60%), var(--bg); }
+  .auth-wrap { width: 100%; max-width: 400px; }
+  .auth-brand { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); text-align: center; margin-bottom: var(--space-6); }
+  .auth-brand .logo-mark { width: 44px; height: 44px; border-radius: 12px; }
+  .auth-brand .logo-mark svg { width: 22px; height: 22px; }
+  .auth-brand .tagline { color: var(--muted); font-size: var(--text-base); max-width: 300px; }
+  .auth-card { padding: var(--space-6); box-shadow: var(--shadow-md); }
+  .auth-card h1 { font-size: var(--text-xl); margin-bottom: var(--space-1); }
+  .auth-card > p { color: var(--muted); margin-bottom: var(--space-2); }
+  .auth-card .btn.block { margin-top: var(--space-5); min-height: 40px; }
+  .switch { margin-top: var(--space-5); font-size: var(--text-sm); color: var(--muted); text-align: center; }
+  .auth-foot { margin-top: var(--space-5); text-align: center; font-size: var(--text-sm); color: var(--subtle); }
+  .auth-foot a { color: var(--muted); }
+
+  /* ---------- Shell ---------- */
+  .shell { display: grid; grid-template-columns: 248px minmax(0, 1fr); min-height: 100vh; }
+  .sidebar { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-4) var(--space-3); background: var(--surface); border-right: 1px solid var(--border); z-index: 30; }
+  .side-brand { display: flex; align-items: center; gap: 10px; padding: var(--space-1) var(--space-2) var(--space-5); font-weight: 600; font-size: var(--text-md); letter-spacing: -.01em; }
+  .side-brand .logo-mark { width: 28px; height: 28px; border-radius: 8px; }
+  .side-brand .logo-mark svg { width: 16px; height: 16px; }
+  .nav-label { padding: 0 var(--space-2) var(--space-2); font-size: var(--text-xs); font-weight: 500; color: var(--subtle); }
+  .nav { display: grid; gap: 2px; }
+  .nav a { position: relative; display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 10px; border-radius: var(--radius-sm); color: var(--muted); font-weight: 500; font-size: var(--text-base); text-decoration: none; transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease); }
+  .nav a:hover { background: var(--surface-2); color: var(--text); }
+  .nav a[aria-current="page"] { background: var(--primary-soft); color: var(--accent-text); }
+  .nav a[aria-current="page"]::before { content: ""; position: absolute; left: -12px; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0; background: var(--primary); }
+  .nav svg { width: 18px; height: 18px; }
+  .sidebar .foot { margin-top: auto; display: grid; gap: 2px; padding-top: var(--space-3); border-top: 1px solid var(--border); }
+  .sidebar .foot a { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 0 10px; border-radius: var(--radius-sm); color: var(--muted); font-size: var(--text-sm); text-decoration: none; }
+  .sidebar .foot a:hover { background: var(--surface-2); color: var(--text); }
+  .main-col { min-width: 0; display: flex; flex-direction: column; }
+  .topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: var(--space-3); height: 60px; padding: 0 var(--space-6); background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: saturate(180%) blur(10px); border-bottom: 1px solid var(--border); }
+  .crumb { display: flex; align-items: center; gap: var(--space-2); min-width: 0; font-size: var(--text-base); }
+  .crumb strong { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .crumb .sep { color: var(--border-strong); }
+  .crumb span:last-child { color: var(--muted); white-space: nowrap; }
+  .top-actions { margin-left: auto; display: flex; align-items: center; gap: var(--space-1); }
+  .menu-toggle { display: none; }
+  .user-menu { position: relative; }
+  .user-btn { display: flex; align-items: center; gap: var(--space-2); height: 36px; padding: 0 6px 0 4px; border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; cursor: pointer; color: var(--muted); transition: background-color var(--dur-fast) var(--ease); }
+  .user-btn:hover, .user-btn[aria-expanded="true"] { background: var(--surface-2); color: var(--text); }
+  .user-btn .avatar { width: 28px; height: 28px; font-size: var(--text-xs); }
+  .user-btn:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--ring); }
+  .menu { position: absolute; right: 0; top: calc(100% + 6px); min-width: 240px; padding: var(--space-1); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-lg); animation: pop var(--dur) var(--ease); }
+  .menu-head { padding: 10px 12px; border-bottom: 1px solid var(--border); margin-bottom: var(--space-1); }
+  .menu-head strong { display: block; font-size: var(--text-sm); }
+  .menu-head span { display: block; font-size: var(--text-sm); color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+  .menu [role="menuitem"] { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 0 12px; border: 0; border-radius: 6px; background: none; text-align: left; font-size: var(--text-base); color: var(--text); cursor: pointer; text-decoration: none; }
+  .menu [role="menuitem"]:hover, .menu [role="menuitem"]:focus-visible { background: var(--surface-2); outline: none; }
+  .scrim { display: none; }
+
+  main { width: 100%; max-width: 1080px; margin: 0 auto; padding: var(--space-6) var(--space-6) var(--space-9); }
+  main.wide { max-width: 1400px; }
+  main:focus { outline: none; }
+  main > h2 { font-size: var(--text-2xl); font-weight: 600; letter-spacing: -.02em; margin: 0 0 6px; }
+  main > .lead { margin: 0 0 var(--space-6); color: var(--muted); font-size: var(--text-md); max-width: 680px; }
+  main > .error { margin-top: 0; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--space-4); }
+  .actions-row { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); margin-top: var(--space-5); padding-top: var(--space-4); border-top: 1px solid var(--border); }
+  .actions-row > div { display: flex; gap: var(--space-2); }
+  .panel h3 + .sub { margin-top: 0; }
+  .panel h3 { font-size: var(--text-md); }
+  .panel table, .panel .matrix { margin-top: var(--space-3); }
+  .panel table { border: 1px solid var(--border); border-radius: var(--radius-sm); border-collapse: separate; border-spacing: 0; overflow: hidden; }
+  .panel th:first-child { border-top-left-radius: var(--radius-sm); } .panel th:last-child { border-top-right-radius: var(--radius-sm); }
+  td input:not([type=checkbox]) { min-height: 32px; padding: 5px 10px; }
+  td select { min-height: 30px; padding: 4px 30px 4px 8px; width: auto; font-size: var(--text-sm); }
+  details { margin-top: var(--space-3); }
+  details summary { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; color: var(--muted); font-size: var(--text-sm); font-weight: 500; list-style: none; padding: 4px 0; }
+  details summary::-webkit-details-marker { display: none; }
+  details summary::before { content: ""; width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform var(--dur) var(--ease); margin-right: 2px; }
+  details[open] > summary::before { transform: rotate(45deg); }
+  details summary:hover { color: var(--text); }
+
+  /* Status pills → badge colors */
+  .pill.passed, .pill.done, .pill.resolved, .pill.ready { background: var(--success-bg); color: var(--success); border-color: var(--success-border); }
+  .pill.missing, .pill.waiting, .pill.syncing, .pill.pending { background: var(--warning-bg); color: var(--warning); border-color: var(--warning-border); }
+  .pill.failed, .pill.failing, .pill.error { background: var(--danger-bg); color: var(--danger); border-color: var(--danger-border); }
+  .pill.open, .pill.human { background: var(--info-bg); color: var(--info); border-color: var(--info-border); }
+
+  /* Radios as option chips / cards */
+  .radios { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: 6px; }
+  .radios label { display: flex; align-items: center; gap: var(--space-2); margin: 0; min-height: 38px; padding: 0 14px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); cursor: pointer; font-weight: 500; font-size: var(--text-base); transition: border-color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease); }
+  .radios label:hover { border-color: var(--gray-400); }
+  .radios label:has(input:checked) { border-color: var(--primary); background: var(--primary-soft); box-shadow: 0 0 0 1px var(--primary) inset; }
+  .radios label:has(input:focus-visible) { box-shadow: 0 0 0 3px var(--ring); }
+  .radios.cards label { flex: 1; min-width: 150px; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 14px; }
+  .radios.cards label span { display: flex; align-items: center; gap: var(--space-2); }
+  .radios label small { display: block; color: var(--muted); font-size: var(--text-sm); font-weight: 400; padding-left: 24px; }
+  .icon-pick label { min-width: 0; padding: 0 12px; }
+  .icon-pick svg { width: 20px; height: 20px; }
+  fieldset { border: 0; padding: 0; margin: var(--space-5) 0 0; min-width: 0; }
+  legend { font-weight: 500; font-size: var(--text-sm); padding: 0; margin-bottom: 2px; }
+  .section-title { margin-top: var(--space-6) !important; padding-top: var(--space-5); border-top: 1px solid var(--border); }
+
+  /* Chat surfaces */
+  .chat { border: 1px solid var(--border); border-radius: var(--radius-md); height: 360px; overflow-y: auto; padding: var(--space-4); background: var(--bg); display: flex; flex-direction: column; gap: var(--space-2); }
+  .msg { max-width: 80%; padding: 9px 13px; border-radius: 14px; white-space: pre-wrap; font-size: var(--text-base); line-height: 1.5; }
+  .msg.user { align-self: flex-end; background: var(--primary); color: var(--on-primary); border-bottom-right-radius: 4px; }
+  .msg.ai { align-self: flex-start; background: var(--surface); border: 1px solid var(--border); border-bottom-left-radius: 4px; box-shadow: var(--shadow-xs); }
+  .msg.err { color: var(--danger); background: var(--danger-bg); border-color: var(--danger-border); }
+  .chat-form { display: flex; gap: var(--space-2); margin-top: var(--space-3); }
+  .chat-form input { flex: 1; }
+  .chat > .chat-form { margin-top: 0; }
+  .chat > p.hint, .chat > .hint { margin: auto; text-align: center; max-width: 280px; }
+
+  /* Setup wizard */
+  .setup-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: var(--space-5); align-items: start; }
+  .progress { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-4); font-size: var(--text-sm); color: var(--muted); font-weight: 500; }
+  .progress .bar { flex: 1; height: 6px; border-radius: var(--radius-full); background: var(--surface-3); overflow: hidden; }
+  .progress .bar > span { display: block; height: 100%; border-radius: inherit; background: var(--primary); transition: width var(--dur-slow) var(--ease); }
+  .steps { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: var(--space-1); margin: 0 0 var(--space-5); padding: 0; list-style: none; counter-reset: s; }
+  .steps li { min-width: 0; }
+  .steps button { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 10px 2px 0; border: 0; border-top: 2px solid var(--border); background: none; font-size: var(--text-xs); font-weight: 500; color: var(--subtle); cursor: pointer; text-align: left; transition: color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease); }
+  .steps button:hover { color: var(--text); }
+  .steps button.done { border-top-color: var(--primary); color: var(--muted); }
+  .steps button[aria-current="step"] { border-top-color: var(--primary); color: var(--text); }
+  .steps .n { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 600; background: var(--surface); border: 1px solid var(--border-strong); color: var(--muted); }
+  .steps .n svg { width: 12px; height: 12px; stroke-width: 3; }
+  .steps .done .n { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .steps [aria-current="step"] .n { border-color: var(--primary); color: var(--accent-text); box-shadow: 0 0 0 3px var(--ring); }
+  .steps .t { display: block; width: 100%; line-height: 1.35; overflow-wrap: anywhere; }
+  #step-form > h3 { font-size: var(--text-lg); margin-bottom: 6px; }
+  .step-kicker { display: block; font-size: var(--text-xs); font-weight: 500; color: var(--accent-text); margin-bottom: 4px; }
+  .entity { border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-4); margin-top: var(--space-3); background: var(--surface); transition: opacity var(--dur) var(--ease); }
+  .entity.off { opacity: .55; }
+  .entity header { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+  .entity header input[type=text] { max-width: 260px; min-height: 34px; }
+  .entity .acts { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin-top: var(--space-3); font-size: var(--text-sm); }
+  .matrix { overflow-x: auto; }
+  .matrix th:not(:first-child), .matrix td:not(:first-child) { text-align: center; }
+  .matrix th .link { margin-left: 4px; vertical-align: middle; color: var(--subtle); }
+  .matrix th .link:hover { color: var(--danger); }
+  .matrix th .link svg { width: 14px; height: 14px; display: inline-block; vertical-align: -2px; }
+  .checklist { list-style: none; margin: 0 0 var(--space-4); padding: 0; display: grid; gap: var(--space-2); }
+  .checklist li { display: flex; align-items: center; gap: 10px; font-size: var(--text-base); }
+  .checklist svg { width: 18px; height: 18px; }
+  .checklist .yes svg { color: var(--success); } .checklist .no { color: var(--muted); } .checklist .no svg { color: var(--border-strong); }
+  pre.snippet { display: none; }
+  .assistant { position: sticky; top: 84px; padding: var(--space-5); }
+  .assistant h3 { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-md); margin: 0 0 var(--space-3); }
+  .assistant h3 svg { color: var(--accent-text); }
+  .assistant .next { padding: 12px 14px; border-radius: var(--radius-sm); background: var(--primary-soft); border: 1px solid var(--primary-soft-border); font-size: var(--text-sm); margin-bottom: var(--space-4); line-height: 1.5; }
+  .health { list-style: none; margin: 0 0 var(--space-4); padding: 0; display: flex; flex-direction: column; gap: 6px; }
+  .health li { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 12px; font-size: var(--text-sm); }
+  .health .row { display: flex; align-items: center; gap: var(--space-2); }
+  .health .row strong { flex: 1; font-weight: 500; min-width: 0; }
+  .health p { margin: 6px 0 0; color: var(--muted); }
+  .health .btn { min-height: 26px; padding: 0 10px; font-size: var(--text-xs); }
+  .describe { display: flex; gap: 6px; margin-top: var(--space-2); }
+  .describe input { min-height: 32px !important; padding: 5px 10px !important; font-size: var(--text-sm) !important; }
+  .assistant .chat { height: 220px; }
+
+  /* Widget */
+  .wg { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: var(--space-5); align-items: start; }
+  .wg > div > .panel + .panel, .wg > div > section { margin-top: var(--space-5) !important; }
+  .wg-prev { position: sticky; top: 84px; padding: 0; overflow: hidden; }
+  .wg-prev iframe { display: block; width: 100%; height: 680px; border: 0; background: var(--surface-2); }
+  .wg-prev .bar, .pv-bar { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--border); font-size: var(--text-sm); }
+  .live-dot { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+  .live-dot::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--success); box-shadow: 0 0 0 3px var(--success-bg); }
+  .color-row { display: flex; gap: var(--space-2); align-items: center; }
+  .secret { display: flex; gap: var(--space-2); align-items: center; }
+  .secret code { flex: 1; min-height: 38px; display: flex; align-items: center; padding: 8px 12px !important; border-radius: var(--radius-sm) !important; word-break: break-all; font-size: 12.5px !important; }
+
+  /* Inbox */
+  .ib { display: grid; grid-template-columns: 320px minmax(0, 1fr) 272px; gap: var(--space-4); align-items: start; }
+  .ib > .panel { padding: var(--space-4) !important; }
+  .ib-tabs { display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; margin-bottom: var(--space-3); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+  .ib-tabs button { border: 0; background: transparent; border-radius: 6px; padding: 5px 9px; font-size: var(--text-xs); font-weight: 500; cursor: pointer; color: var(--muted); transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease); }
+  .ib-tabs button:hover { color: var(--text); }
+  .ib-tabs button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); }
+  .ib-tabs button .hint { display: inline; margin: 0 0 0 2px; font-size: var(--text-xs); color: var(--subtle); }
+  .ib .chat-form { margin-top: 0; }
+  .ib .check { font-size: var(--text-sm); color: var(--muted); margin-bottom: var(--space-2); }
+  .ib-list { list-style: none; margin: 0 calc(-1 * var(--space-4)); padding: 0; max-height: 62vh; overflow-y: auto; border-top: 1px solid var(--border); }
+  .ib-list li button { display: grid; gap: 3px; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--border); background: none; padding: 12px var(--space-4); cursor: pointer; color: inherit; transition: background-color var(--dur-fast) var(--ease); position: relative; }
+  .ib-list li button:hover { background: var(--surface-2); }
+  .ib-list li button[aria-current="true"] { background: var(--primary-soft); }
+  .ib-list li button[aria-current="true"]::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--primary); }
+  .ib-list .top { display: flex; gap: 6px; align-items: center; }
+  .ib-list .top b { flex: 1; font-weight: 600; font-size: var(--text-base); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ib-list .ib-pv { display: block; font-size: var(--text-sm); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ib-list .hint { margin: 0; font-size: var(--text-xs); color: var(--subtle); }
+  .ib-list > li.hint { padding: var(--space-6) var(--space-4) !important; text-align: center; font-size: var(--text-sm); margin: 0; }
+  .hint:has(> input[type=file]) { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+  .ib-badge { min-width: 18px; height: 18px; display: inline-grid; place-items: center; background: var(--primary); color: #fff; border-radius: 99px; font-size: 11px; padding: 0 5px; font-weight: 600; }
+  .thread { height: 54vh; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4); background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-md); }
+  .thread .msg { max-width: 78%; }
+  .thread .msg.agent { align-self: flex-end; background: var(--primary); color: #fff; border-bottom-right-radius: 4px; }
+  .thread .msg.user { align-self: flex-start; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-bottom-left-radius: 4px; border-bottom-right-radius: 14px; }
+  .thread .msg.ai { align-self: flex-end; background: var(--primary-soft); color: var(--text); border: 1px solid var(--primary-soft-border); border-bottom-left-radius: 14px; border-bottom-right-radius: 4px; box-shadow: none; }
+  .thread .msg.note { align-self: stretch; max-width: none; background: var(--warning-bg); color: var(--text); border: 1px dashed var(--warning-border); }
+  .thread .meta { display: block; font-size: var(--text-xs); opacity: .75; margin-bottom: 2px; }
+  .thread .sys { align-self: center; font-size: var(--text-xs); color: var(--subtle); padding: 2px 10px; border-radius: 99px; background: var(--surface-2); }
+  .composer-tabs { display: inline-flex; gap: 2px; margin-top: var(--space-3); padding: 3px; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+  .composer-tabs button { border: 0; background: none; padding: 5px 10px; border-radius: 6px; cursor: pointer; color: var(--muted); font-weight: 500; font-size: var(--text-sm); transition: background-color var(--dur-fast) var(--ease); }
+  .composer-tabs button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); }
+  .ib-compose textarea { margin-top: var(--space-2); }
+  .ib-compose.note textarea { background: var(--warning-bg); border-color: var(--warning-border); }
+  .ib dl { margin: 0; font-size: var(--text-sm); }
+  .ib dt { color: var(--subtle); margin-top: var(--space-3); font-size: var(--text-xs); font-weight: 500; }
+  .ib dt label { margin: 0; font-size: inherit; color: inherit; font-weight: inherit; }
+  .ib dd { margin: 4px 0 0; }
+  .ib aside h3 { font-size: var(--text-sm); }
+
+  /* AI settings */
+  .ai-grid { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: var(--space-5); align-items: start; }
+  .ai-grid > form > h3:first-child { margin-bottom: 0; }
+  .av-row { display: flex; align-items: center; gap: var(--space-3); }
+  .av-row input[type=url] { flex: 1; }
+  .ai-av { width: 40px; height: 40px; border-radius: 50%; background: var(--primary); color: #fff; display: grid; place-items: center; font-weight: 600; overflow: hidden; flex-shrink: 0; }
+  .ai-av img { width: 100%; height: 100%; object-fit: cover; }
+  .pv { position: sticky; top: 84px; padding: 0; overflow: hidden; }
+  .pv-head { display: flex; align-items: center; gap: var(--space-3); padding: 14px 16px; background: var(--primary); color: #fff; }
+  .pv-head .ai-av { width: 34px; height: 34px; background: rgb(255 255 255 / .18); }
+  .pv-head b { flex: 1; font-weight: 600; }
+  .pv-head .btn { background: rgb(255 255 255 / .16); color: #fff; box-shadow: none; }
+  .pv-head .btn:hover { background: rgb(255 255 255 / .26); }
+  .pv .chat { border: 0; border-radius: 0; height: 400px; }
+  .pv .chat-form { padding: var(--space-3); margin: 0; border-top: 1px solid var(--border); }
+  .pv .srcs { font-size: var(--text-xs); color: var(--muted); margin-top: 6px; }
+  .pv-note { font-size: var(--text-xs); color: var(--subtle); padding: 0 var(--space-3) var(--space-3); margin: 0; }
+  .dirty { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-sm); color: var(--warning); font-weight: 500; }
+  .dirty::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+  /* Knowledge */
+  .kn-stats, .an-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--space-4); margin-bottom: var(--space-5); }
+  .kn-stats div, .an-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-4) var(--space-5); box-shadow: var(--shadow-sm); }
+  .kn-stats b { display: block; font-size: var(--text-2xl); font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1.2; }
+  .kn-stats span { font-size: var(--text-sm); color: var(--muted); }
+  .kn-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: var(--space-5); align-items: start; }
+  .kn-grid > aside { position: sticky; top: 84px; }
+  .kn-hit { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px 14px; margin-top: var(--space-2); font-size: var(--text-sm); }
+  .kn-hit p { margin: 6px 0 0; color: var(--muted); white-space: pre-wrap; }
+  td .err-line { color: var(--danger); font-size: var(--text-xs); margin-top: 2px; }
+
+  /* Analytics */
+  .an-bar { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-3); margin: 0 0 var(--space-5); }
+  .an-bar label { margin: 0 0 6px; }
+  .an-bar input[type=date] { width: auto; min-height: 36px; }
+  .an-bar .btn.sm { min-height: 36px; }
+  .an-bar .ib-tabs { margin: 0 0 0 auto !important; }
+  .an-card .v { font-size: var(--text-2xl); font-weight: 600; letter-spacing: -.02em; line-height: 1.2; margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
+  .an-card .l { font-size: var(--text-sm); color: var(--muted); font-weight: 500; }
+  .an-card .hint { font-size: var(--text-xs); margin: 0; }
+  .an-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); margin-bottom: var(--space-4); }
+  .an-grid .panel { min-width: 0; }
+  .an-grid .panel h3 { margin-bottom: var(--space-3); }
+  .an-chart svg { width: 100%; height: 180px; display: block; }
+  .an-axis { display: flex; justify-content: space-between; font-size: var(--text-xs); color: var(--subtle); margin-top: 6px; }
+  .an-legend { display: flex; flex-wrap: wrap; gap: var(--space-4); font-size: var(--text-xs); color: var(--muted); margin: 0 0 var(--space-3); }
+  .an-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
+  .an-hbar { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
+  .an-hbar li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; font-size: var(--text-sm); }
+  .an-hbar .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .an-hbar .n { font-variant-numeric: tabular-nums; color: var(--muted); }
+  .an-hbar .track { grid-column: 1 / -1; height: 6px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+  .an-hbar .track span { display: block; height: 100%; background: var(--chart-1); border-radius: 99px; }
+  .an-table td.num { text-align: right; }
+
+  /* ---------- Responsive ---------- */
+  @media (max-width: 1200px) { .ib { grid-template-columns: 300px minmax(0, 1fr); } .ib > aside { grid-column: 1 / -1; } }
+  @media (max-width: 1100px) {
+    .setup-grid, .wg, .kn-grid { grid-template-columns: 1fr; }
+    .assistant, .wg-prev, .kn-grid > aside { position: static; }
+    .steps { grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: var(--space-3); }
+  }
+  @media (max-width: 1000px) { .ai-grid, .an-grid { grid-template-columns: 1fr; } .pv { position: static; } }
+  @media (max-width: 860px) {
+    .shell { grid-template-columns: 1fr; }
+    .sidebar { position: fixed; inset: 0 auto 0 0; width: 272px; transform: translateX(-100%); visibility: hidden; transition: transform var(--dur-slow) var(--ease), visibility 0s linear var(--dur-slow); }
+    .shell.nav-open .sidebar { transform: none; visibility: visible; box-shadow: var(--shadow-lg); transition: transform var(--dur-slow) var(--ease); }
+    .shell.nav-open .scrim { display: block; position: fixed; inset: 0; z-index: 25; background: rgb(9 9 11 / .4); }
+    .menu-toggle { display: inline-grid; margin-left: -8px; }
+    .topbar { padding: 0 var(--space-4); }
+    main { padding: var(--space-5) var(--space-4) var(--space-8); }
+    .ib { grid-template-columns: 1fr; }
+    .user-btn #user-label { display: none; }
+  }
+  @media (max-width: 640px) {
+    .grid2 { grid-template-columns: 1fr; }
+    main > h2 { font-size: var(--text-xl); }
+    .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .panel { padding: var(--space-4); }
+    .an-bar .ib-tabs { margin-left: 0 !important; }
+    .crumb .sep, .crumb span:last-child { display: none; }
+    .actions-row { flex-wrap: wrap; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-setup" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/></symbol>
+  <symbol id="i-knowledge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></symbol>
+  <symbol id="i-ai" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z"/></symbol>
+  <symbol id="i-inbox" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1z"/></symbol>
+  <symbol id="i-analytics" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></symbol>
+  <symbol id="i-widget" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+  <symbol id="i-table" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
+</svg>
+
+<!-- Login / signup -->
+<section class="auth" id="auth" hidden>
+  <div class="auth-wrap">
+    <div class="auth-brand">
+      <div class="logo-mark"><svg aria-hidden="true"><use href="#i-ai"/></svg></div>
+      <p class="tagline">The AI copilot that answers questions and takes real actions in your product.</p>
+    </div>
+    <form class="card auth-card" id="auth-form" novalidate>
+      <h1 id="auth-title">Log in</h1>
+      <p id="auth-sub">Sign in to your company's copilot admin.</p>
+      <div id="signup-fields" hidden>
+        <label for="company">Company name</label><input id="company" name="company" autocomplete="organization" placeholder="Acme Inc." />
+        <label for="name">Your name</label><input id="name" name="name" autocomplete="name" placeholder="Jane Doe" />
+      </div>
+      <label for="email">Work email</label><input id="email" name="email" type="email" autocomplete="email" placeholder="you@company.com" required aria-describedby="email-err" />
+      <p class="field-error" id="email-err" hidden></p>
+      <label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" minlength="8" required aria-describedby="password-err" placeholder="At least 8 characters" />
+      <p class="field-error" id="password-err" hidden></p>
+      <div class="error" id="auth-error" role="alert" hidden></div>
+      <button class="btn block" type="submit" id="auth-submit">Log in</button>
+      <div class="switch"><span id="switch-text">New here?</span> <button class="link" type="button" id="switch-mode">Create an account</button></div>
+    </form>
+    <p class="auth-foot"><a href="/">Back to home</a></p>
+  </div>
+</section>
+
+<!-- Admin shell -->
+<div class="shell" id="shell" hidden>
+  <aside class="sidebar" id="sidebar" aria-label="Sidebar">
+    <a class="side-brand" href="/" style="color:inherit;text-decoration:none"><span class="logo-mark"><svg aria-hidden="true"><use href="#i-ai"/></svg></span>Copilot</a>
+    <div class="nav-label">Workspace</div>
+    <nav class="nav" id="nav" aria-label="Admin sections"></nav>
+    <div class="foot">
+      <a href="/demo" target="_blank" rel="noopener"><svg width="16" height="16" aria-hidden="true"><use href="#i-table"/></svg>Demo ad panel</a>
+      <a href="/test.html" target="_blank" rel="noopener"><svg width="16" height="16" aria-hidden="true"><use href="#i-globe"/></svg>Test website</a>
+    </div>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <div class="main-col">
+    <header class="topbar">
+      <button class="icon-btn menu-toggle" id="menu-toggle" type="button" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false"><svg width="18" height="18" aria-hidden="true"><use href="#i-menu"/></svg></button>
+      <div class="crumb"><strong id="tenant-name"></strong><span class="sep" aria-hidden="true">/</span><span id="crumb-page"></span></div>
+      <div class="top-actions">
+        <button class="icon-btn" type="button" data-theme-toggle></button>
+        <div class="user-menu">
+          <button class="user-btn" id="user-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="user-menu"><span class="avatar" id="user-avatar" aria-hidden="true"></span><span class="sr">Account menu</span><svg width="14" height="14" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+          <div class="menu" id="user-menu" role="menu" hidden>
+            <div class="menu-head"><strong>Signed in as</strong><span id="admin-email"></span></div>
+            <button role="menuitem" id="logout" type="button"><svg width="16" height="16" aria-hidden="true"><use href="#i-logout"/></svg>Log out</button>
+          </div>
+        </div>
+      </div>
+    </header>
+    <main id="page" tabindex="-1"></main>
+  </div>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const api = async (method, path, body) => {
+  const r = await fetch("/admin/api" + path, { method, headers: body ? { "Content-Type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined, credentials: "same-origin" });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(data.error || "Request failed"), { status: r.status });
+  return data;
+};
+
+// Placeholder sections; each will be built out in a later step
+const PAGES = [
+  { id: "setup", label: "Setup", icon: "setup", lead: "Connect your product to the copilot." },
+  { id: "knowledge", label: "Knowledge", icon: "knowledge", lead: "Help articles and documents the copilot can answer from." },
+  { id: "ai-settings", label: "AI Settings", icon: "ai", lead: "Assistant name, avatar, tone and guardrails." },
+  { id: "inbox", label: "Inbox", icon: "inbox", lead: "Conversations, handoffs and replies to your users." },
+  { id: "analytics", label: "Analytics", icon: "analytics", lead: "Usage, resolution rate and actions taken." },
+  { id: "widget", label: "Widget", icon: "widget", lead: "Appearance, install snippet and identity verification." },
+];
+
+let mode = "login";
+function setMode(m) {
+  mode = m;
+  const signup = m === "signup";
+  $("#signup-fields").hidden = !signup;
+  $("#auth-title").textContent = signup ? "Create your account" : "Log in";
+  $("#auth-sub").textContent = signup ? "Set up an AI copilot for your company." : "Sign in to your company's copilot admin.";
+  $("#auth-submit").textContent = signup ? "Create account" : "Log in";
+  $("#switch-text").textContent = signup ? "Already have an account?" : "New here?";
+  $("#switch-mode").textContent = signup ? "Log in" : "Create an account";
+  $("#password").autocomplete = signup ? "new-password" : "current-password";
+  $("#auth-error").hidden = true;
+  for (const k of ["email", "password"]) { $("#" + k).removeAttribute("aria-invalid"); $("#" + k + "-err").hidden = true; }
+}
+$("#switch-mode").onclick = () => setMode(mode === "login" ? "signup" : "login");
+
+$("#auth-form").onsubmit = async (e) => {
+  e.preventDefault();
+  const f = Object.fromEntries(new FormData(e.target));
+  $("#auth-error").hidden = true;
+  const bad = [["email", !/^\S+@\S+\.\S+$/.test(f.email || "") && "Enter a valid email address."], ["password", (f.password || "").length < 8 && "Password must be at least 8 characters."]];
+  for (const [k, msg] of bad) { $("#" + k).setAttribute("aria-invalid", msg ? "true" : "false"); $("#" + k + "-err").textContent = msg || ""; $("#" + k + "-err").hidden = !msg; }
+  const firstBad = bad.find(([, m]) => m); if (firstBad) return $("#" + firstBad[0]).focus();
+  const label = $("#auth-submit").textContent;
+  $("#auth-submit").disabled = true; $("#auth-submit").textContent = mode === "signup" ? "Creating account…" : "Signing in…";
+  try {
+    const me = await api("POST", mode === "signup" ? "/signup" : "/login", mode === "signup" ? f : { email: f.email, password: f.password });
+    showShell(me);
+  } catch (err) {
+    $("#auth-error").textContent = err.message; $("#auth-error").hidden = false;
+  } finally { $("#auth-submit").disabled = false; $("#auth-submit").textContent = label; }
+};
+
+// Top bar: theme toggle, user menu, mobile navigation
+UI.bindThemeToggles();
+const userMenu = (open) => { $("#user-menu").hidden = !open; $("#user-btn").setAttribute("aria-expanded", String(open)); if (open) $("#user-menu [role=menuitem]").focus(); };
+$("#user-btn").onclick = (e) => { e.stopPropagation(); userMenu($("#user-menu").hidden); };
+document.addEventListener("click", (e) => { if (!e.target.closest(".user-menu")) userMenu(false); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") { if (!$("#user-menu").hidden) { userMenu(false); $("#user-btn").focus(); } setNav(false); } });
+const setNav = (open) => { $("#shell").classList.toggle("nav-open", open); $("#menu-toggle").setAttribute("aria-expanded", String(open)); };
+$("#menu-toggle").onclick = () => setNav(!$("#shell").classList.contains("nav-open"));
+$("#scrim").onclick = () => setNav(false);
+const SKEL = `<div class="skel-stack" aria-busy="true" aria-label="Loading"><div class="skeleton" style="height:56px"></div><div class="skeleton" style="height:180px"></div><div class="skeleton" style="height:120px"></div></div>`;
+
+$("#logout").onclick = async () => { await api("POST", "/logout", {}).catch(() => {}); showAuth(); };
+
+function showAuth() { $("#shell").hidden = true; $("#auth").hidden = false; setMode("login"); $("#email").focus(); }
+function showShell(me) {
+  $("#auth").hidden = true; $("#shell").hidden = false;
+  $("#tenant-name").textContent = me.tenant.name;
+  $("#admin-email").textContent = me.admin?.email || "";
+  $("#user-avatar").textContent = (me.admin?.name || me.admin?.email || "?").trim()[0].toUpperCase();
+  $("#nav").innerHTML = PAGES.map((p) => `<a href="#/${p.id}" data-id="${p.id}"><svg aria-hidden="true"><use href="#i-${p.icon}"/></svg>${esc(p.label)}</a>`).join("");
+  if (!location.hash) history.replaceState(null, "", "#/setup");
+  route();
+}
+
+// ---- Setup wizard ----
+const STEPS = [
+  { id: "company", title: "Company basics", sub: "Tell us about your company and product. The copilot uses this as context." },
+  { id: "connect", title: "Connect API", sub: "Where your API lives and how to sign in to it. Secrets are stored for your company only and never shown again in full." },
+  { id: "discover", title: "Auto-discovery", sub: "We read your OpenAPI/Swagger spec and build the list of things the copilot can do (the capability manifest)." },
+  { id: "test", title: "Connection tests", sub: "We call only read-only GET endpoints to check each entity. Nothing is ever created, changed or deleted during tests." },
+  { id: "review", title: "Review", sub: "Turn entities and actions on or off, rename entities, and describe fields so the AI understands them." },
+  { id: "permissions", title: "Permissions", sub: "Decide what each of your users may do through the copilot." },
+  { id: "playground", title: "Test playground", sub: "Chat with the copilot against your real API before going live." },
+  { id: "live", title: "Go live", sub: "Add one script tag to your website." },
+];
+const STEP_NEXT = { discover: "Continue", test: "Continue", playground: "Continue" };
+const CRED_FIELDS = {
+  none: [],
+  apiKey: [["headerName", "Header name", "X-API-Key"], ["apiKey", "API key", "", true]],
+  bearer: [["token", "Bearer token", "", true]],
+  oauth: [["tokenUrl", "Token URL", "https://auth.example.com/oauth/token"], ["clientId", "Client ID"], ["clientSecret", "Client secret", "", true], ["scope", "Scope (optional)"], ["accessToken", "…or paste an access token", "", true]],
+  basic: [["username", "Username"], ["password", "Password", "", true]],
+};
+let W = null;
+const wiz = { step: null, chat: [], snippet: "", roles: null, removeSpec: false, asRole: "" };
+const reload = async () => { W = await api("GET", "/onboarding"); };
+const vals = (...ids) => Object.fromEntries(ids.map((id) => [id, $("#" + id).value]));
+const field = (id, label, value = "", attrs = "", hint = "") => `<label for="${id}">${label}</label><input id="${id}" value="${esc(value)}" ${attrs} />${hint ? `<p class="hint">${hint}</p>` : ""}`;
+const when = (iso) => new Date(iso).toLocaleString();
+
+async function busy(btn, fn) {
+  $("#step-error").hidden = true; $("#step-ok").hidden = true;
+  const label = btn.textContent; btn.disabled = true; btn.textContent = "Working…";
+  try { await fn(); } catch (e) { if ($("#step-error")) { $("#step-error").textContent = e.message; $("#step-error").hidden = false; } loadAssistant(); }
+  finally { if (btn.isConnected) { btn.disabled = false; btn.textContent = label; } }
+}
+
+async function renderSetup() {
+  $("#page").innerHTML = `<h2>Setup</h2><p class="lead">Connect your product to the copilot in ${STEPS.length} steps.</p><div class="setup-grid"><div id="wizard">${SKEL}</div><aside class="panel assistant" id="assistant" aria-label="Setup assistant"></aside></div>`;
+  $("#page").classList.add("wide");
+  try { await reload(); } catch (e) { $("#wizard").innerHTML = `<div class="error">${esc(e.message)}</div>`; return; }
+  wiz.step ||= STEPS.find((s) => !W.steps[s.id])?.id || "live";
+  drawWizard();
+}
+
+function drawWizard(msg) {
+  const done = STEPS.filter((s) => W.steps[s.id]).length;
+  const i = STEPS.findIndex((s) => s.id === wiz.step), st = STEPS[i];
+  $("#wizard").innerHTML = `
+    <div class="progress"><div class="bar" role="progressbar" aria-label="Setup progress" aria-valuemin="0" aria-valuemax="${STEPS.length}" aria-valuenow="${done}"><span style="width:${(done / STEPS.length) * 100}%"></span></div><span>${done} of ${STEPS.length} steps done</span></div>
+    <ol class="steps">${STEPS.map((s, j) => `<li><button type="button" data-step="${s.id}" class="${W.steps[s.id] ? "done" : ""}" ${s.id === st.id ? 'aria-current="step"' : ""}><span class="n" aria-hidden="true">${W.steps[s.id] ? UI.icon("check") : j + 1}</span><span class="t">${esc(s.title)}</span>${W.steps[s.id] ? '<span class="sr"> (done)</span>' : ""}</button></li>`).join("")}</ol>
+    <form class="panel" id="step-form" novalidate>
+      <span class="step-kicker">Step ${i + 1} of ${STEPS.length}</span><h3>${esc(st.title)}</h3><p class="sub">${esc(st.sub)}</p>
+      <div id="step-body">${VIEWS[st.id]()}</div>
+      <div class="error" id="step-error" role="alert" hidden></div>
+      <div class="ok-msg" id="step-ok" role="status" ${msg ? "" : "hidden"}>${esc(msg || "")}</div>
+      <div class="actions-row">
+        <button class="btn ghost" type="button" id="step-back" ${i === 0 ? "disabled" : ""}>Back</button>
+        ${st.id === "live" ? "" : `<button class="btn" type="submit" id="step-next">${STEP_NEXT[st.id] || "Save and continue"}</button>`}
+      </div>
+    </form>`;
+  for (const b of document.querySelectorAll("[data-step]")) b.onclick = () => { wiz.step = b.dataset.step; drawWizard(); };
+  $("#step-back").onclick = () => { wiz.step = STEPS[i - 1].id; drawWizard(); };
+  $("#step-form").onsubmit = (e) => {
+    e.preventDefault();
+    busy($("#step-next"), async () => { const m = await SAVE[st.id](); await reload(); wiz.step = STEPS[i + 1].id; drawWizard(m); });
+  };
+  WIRE[st.id]?.();
+  loadAssistant();
+}
+
+// ---- Onboarding assistant: health checklist, retry per step, plain-English help ----
+const asst = { chat: [], data: null };
+async function loadAssistant() {
+  try { asst.data = await api("GET", "/onboarding/assistant"); } catch (e) { asst.data = { error: e.message }; }
+  drawAssistant();
+}
+function drawAssistant() {
+  const el = $("#assistant"), d = asst.data;
+  if (!el || !d) return;
+  if (d.error) { el.innerHTML = `<h3>Setup assistant</h3><div class="error">${esc(d.error)}</div>`; return; }
+  const LBL = { done: "Done", missing: "Missing", failing: "Failing" };
+  const item = (i) => `<li data-item="${i.id}"><div class="row"><span class="pill ${i.status}">${LBL[i.status]}</span><strong>${esc(i.label)}</strong>
+      ${i.status === "done" ? "" : i.retry ? `<button class="btn ghost" type="button" data-retry="${i.id}">Retry</button>` : `<button class="btn ghost" type="button" data-open="${i.step}">Open</button>`}</div>
+    ${i.status === "done" ? "" : `<p>${i.title ? `<strong>${esc(i.title)}.</strong> ` : ""}${esc(i.explain || "")} ${esc(i.ask || "")}</p>`}
+    ${(i.failed || []).length > 1 ? `<details><summary>${i.failed.length} failed checks</summary>${i.failed.map((f) => `<p><code>${esc(f.path)}</code> ${f.httpStatus ? `HTTP ${f.httpStatus}` : ""}: ${esc(f.title)}</p>`).join("")}</details>` : ""}
+    ${i.id === "review" && W.steps.review ? (i.unclear || []).slice(0, 3).map((u) => `<div class="describe"><input aria-label="Describe ${esc(u.entity)}.${esc(u.field)}" placeholder="${esc(u.entity)}.${esc(u.field)}${u.enum ? ` (${esc(u.enum.join(", "))})` : ""}: what does it mean?" data-describe="${esc(u.entity)}|${esc(u.field)}" /><button class="btn ghost" type="button" data-save-desc>Save</button></div>`).join("") : ""}
+  </li>`;
+  el.innerHTML = `<h3>${UI.icon("sparkles")}Setup assistant</h3>
+    <div class="next" role="status">${esc(d.message)}</div>
+    <p class="hint" style="margin:0 0 8px">Health: ${d.done} of ${d.total} done</p>
+    <ul class="health">${d.checklist.map(item).join("")}</ul>
+    <div class="chat" id="asstChat" aria-live="polite">${asst.chat.map((m) => `<div class="msg ${m.role}">${esc(m.text)}</div>`).join("") || '<div class="hint">Ask me anything about setup, e.g. “Why did the tests fail?”</div>'}</div>
+    <div class="chat-form"><input id="asstInput" placeholder="Ask the assistant…" aria-label="Ask the setup assistant" /><button class="btn" type="button" id="asstSend">Ask</button></div>`;
+  const c = $("#asstChat"); c.scrollTop = c.scrollHeight;
+  for (const b of el.querySelectorAll("[data-open]")) b.onclick = () => { wiz.step = b.dataset.open; drawWizard(); };
+  for (const b of el.querySelectorAll("[data-retry]")) b.onclick = async () => {
+    b.disabled = true; b.textContent = "Checking…";
+    try { asst.data = await api("POST", "/onboarding/assistant/retry", { step: b.dataset.retry }); await reload(); drawWizard(); }
+    catch (e) { asst.data = { ...asst.data, message: e.message }; drawAssistant(); }
+  };
+  for (const b of el.querySelectorAll("[data-save-desc]")) b.onclick = async () => {
+    const inp = b.previousElementSibling, [entity, field] = inp.dataset.describe.split("|");
+    if (!inp.value.trim()) return inp.focus();
+    try { asst.data = await api("POST", "/onboarding/assistant/describe", { entity, field, text: inp.value }); await reload(); drawWizard(); }
+    catch (e) { asst.data = { ...asst.data, message: e.message }; drawAssistant(); }
+  };
+  const send = async () => {
+    const text = $("#asstInput").value.trim();
+    if (!text) return;
+    asst.chat.push({ role: "user", text }); drawAssistant();
+    try { const r = await api("POST", "/onboarding/assistant", { message: text }); asst.chat.push({ role: "ai", text: r.reply }); asst.data = r; }
+    catch (e) { asst.chat.push({ role: "ai err", text: e.message }); }
+    drawAssistant(); $("#asstInput").focus();
+  };
+  $("#asstSend").onclick = send;
+  $("#asstInput").onkeydown = (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); send(); } };
+}
+
+const manifestTable = (m) => `<table><thead><tr><th>Entity</th><th>Actions</th></tr></thead><tbody>${Object.entries(m.entities).map(([k, e]) => `<tr><td><strong>${esc(k)}</strong></td><td>${Object.entries(e.actions).map(([n, a]) => `${esc(n)} <code>${esc(a.method)} ${esc(a.path)}</code>`).join("<br>")}</td></tr>`).join("")}</tbody></table>`;
+
+function drawCreds() {
+  const t = $("#authType").value, cr = W.connection.authType === t ? W.connection.credentials : {};
+  $("#cred-fields").innerHTML = `<div class="grid2">${CRED_FIELDS[t].map(([k, l, ph = "", secret]) => `<div>${field("cred-" + k, l, secret ? "" : cr[k] || "", `${secret ? 'type="password" autocomplete="new-password"' : 'autocomplete="off"'} placeholder="${esc(secret && cr[k] ? `${cr[k]} saved, leave empty to keep` : ph)}"`)}</div>`).join("")}</div>`;
+}
+
+function defaultRoles() {
+  const ents = W.effective.entities, out = {};
+  const all = Object.entries(ents).flatMap(([k, e]) => Object.keys(e.actions).map((n) => `${k}:${n}`));
+  const found = Object.entries(W.manifest.auth?.roles || {});
+  if (!found.length) return { admin: all, viewer: all.filter((p) => /:(list|read)$/.test(p)) };
+  for (const [role, perms] of found) out[role] = all.filter((p) => { const [k, n] = p.split(":"); const need = W.manifest.entities[k]?.actions[n]?.permission; return perms.includes("*") || !need || perms.includes(need); });
+  return out;
+}
+
+function drawMatrix() {
+  const roles = Object.keys(wiz.roles);
+  const rows = Object.entries(W.effective.entities).flatMap(([k, e]) => Object.keys(e.actions).map((n) => `${k}:${n}`));
+  $("#role-matrix").innerHTML = roles.length ? `<table><thead><tr><th>Action</th>${roles.map((r) => `<th>${esc(r)} <button class="link" type="button" data-rm-role="${esc(r)}" aria-label="Remove role ${esc(r)}">${UI.icon("x")}</button></th>`).join("")}</tr></thead><tbody>${rows.map((p) => `<tr><td><code>${esc(p)}</code></td>${roles.map((r) => `<td><input type="checkbox" aria-label="${esc(r)} may ${esc(p)}" data-role-name="${esc(r)}" data-perm="${esc(p)}" ${wiz.roles[r].includes(p) ? "checked" : ""} /></td>`).join("")}</tr>`).join("")}</tbody></table>` : `<p class="hint">No roles yet. Add one below.</p>`;
+  for (const c of document.querySelectorAll("[data-perm]")) c.onchange = () => { const list = wiz.roles[c.dataset.roleName]; c.checked ? list.push(c.dataset.perm) : list.splice(list.indexOf(c.dataset.perm), 1); };
+  for (const b of document.querySelectorAll("[data-rm-role]")) b.onclick = () => { delete wiz.roles[b.dataset.rmRole]; drawMatrix(); };
+}
+
+function drawChat() {
+  const box = $("#chat");
+  box.innerHTML = wiz.chat.length ? wiz.chat.map((m) => `<div class="msg ${m.role}${m.error ? " err" : ""}">${esc(m.text)}</div>`).join("") : `<p class="hint">Try "What can you do?" or ask for one of your records.</p>`;
+  const last = wiz.chat[wiz.chat.length - 1];
+  if (last?.pending) box.insertAdjacentHTML("beforeend", `<div class="chat-form"><button class="btn sm" type="button" data-confirm="yes">Confirm</button><button class="btn ghost sm" type="button" data-confirm="no">Cancel</button></div>`);
+  for (const b of box.querySelectorAll("[data-confirm]")) b.onclick = () => chatSend("", b.dataset.confirm === "yes");
+  box.scrollTop = box.scrollHeight;
+}
+
+async function chatSend(text, confirm) {
+  if (!text && confirm === undefined) return;
+  for (const m of wiz.chat) delete m.pending;
+  wiz.chat.push({ role: "user", text: text || (confirm ? "Confirm" : "Cancel") });
+  $("#chatInput").value = ""; drawChat();
+  await busy($("#chatSend"), async () => {
+    try {
+      const r = await api("POST", "/onboarding/playground", { message: text, confirm, asRole: wiz.asRole });
+      wiz.chat.push({ role: "ai", text: r.reply || r.error || "(No reply)", pending: !!r.pending });
+    } catch (e) { wiz.chat.push({ role: "ai", text: e.message, error: true }); }
+    drawChat();
+  });
+}
+
+const VIEWS = {
+  company: () => { const c = W.company; return `<div class="grid2"><div>${field("companyName", "Company name", c.companyName || $("#tenant-name").textContent, 'required maxlength="120" autocomplete="organization"')}</div><div>${field("productName", "Product name", c.productName, 'required maxlength="120"')}</div></div>${field("websiteUrl", "Website URL", c.websiteUrl, 'type="url" placeholder="https://example.com" autocomplete="url"')}<label for="description">Short description</label><textarea id="description" maxlength="500" placeholder="What your product does, in a sentence or two.">${esc(c.description)}</textarea>`; },
+  connect: () => { const c = W.connection; return `${field("baseUrl", "API base URL", c.baseUrl, 'type="url" required placeholder="https://api.example.com"', "Endpoint paths from your spec are called relative to this URL.")}
+    <div class="grid2"><div>${field("specUrl", "OpenAPI / Swagger URL (optional)", c.specUrl, 'placeholder="/openapi.json or a full URL"')}</div>
+    <div><label for="specFile">…or upload the spec file (optional)</label><input id="specFile" type="file" accept=".json,.yaml,.yml,application/json" />${c.hasSpecFile && !wiz.removeSpec ? `<p class="hint">Using ${esc(c.specName)}. <button class="link" type="button" id="rmSpec">Remove</button></p>` : ""}</div></div>
+    <p class="hint">Leave both empty and we'll look for the spec at common paths such as /openapi.json and /swagger.json.</p>
+    <label for="authType">Authentication</label><select id="authType">${[["none", "None"], ["apiKey", "API key"], ["bearer", "Bearer token"], ["oauth", "OAuth 2.0 (client credentials)"], ["basic", "Basic auth"]].map(([v, l]) => `<option value="${v}" ${c.authType === v ? "selected" : ""}>${l}</option>`).join("")}</select>
+    <p class="hint">Use a read-only service account if you can. These credentials are used for discovery, tests and the playground. Your live users always use their own credentials.</p>
+    <div id="cred-fields"></div>`; },
+  discover: () => { const d = W.discovery; return `<button class="btn" type="button" id="run-discover">${d ? "Run discovery again" : "Run discovery"}</button>
+    ${d ? `<p class="hint">Last run ${esc(when(d.at))} from ${esc(d.source)}: <strong>${d.entities}</strong> entities, <strong>${d.actions}</strong> actions. Auth scheme: ${esc(d.scheme)}${d.meEndpoint ? `. Current-user endpoint: <code>${esc(d.meEndpoint)}</code>` : ""}.</p>${manifestTable(W.manifest)}` : ""}`; },
+  test: () => { const t = W.tests; return `<button class="btn" type="button" id="run-tests">${t ? "Run tests again" : "Run connection tests"}</button>
+    ${t ? `<p class="hint">${t.passed} passed, ${t.failed} failed. Last run ${esc(when(t.at))}.</p><table><thead><tr><th>Entity</th><th>Check</th><th>Request</th><th>Result</th></tr></thead><tbody>${t.results.map((r) => `<tr><td>${esc(r.entity)}</td><td>${esc(r.action)}</td><td>${r.path ? `<code>${esc(r.method)} ${esc(r.path)}</code>` : "—"}</td><td><span class="pill ${esc(r.status)}">${esc(r.status)}</span>${r.httpStatus ? ` HTTP ${r.httpStatus}` : ""}${r.count != null ? ` · ${r.count} records` : ""}${r.ms != null ? ` · ${r.ms} ms` : ""}${r.error || r.note ? `<div class="hint">${esc(r.error || r.note)}</div>` : ""}</td></tr>`).join("")}</tbody></table>` : ""}`; },
+  review: () => { const rv = W.review.entities || {}; return Object.entries(W.manifest.entities).map(([k, e]) => { const o = rv[k] || {}, on = o.enabled !== false; return `<div class="entity ${on ? "" : "off"}" data-entity="${esc(k)}">
+      <header><label class="check"><input type="checkbox" data-role="enabled" ${on ? "checked" : ""} /> <strong>${esc(k)}</strong></label><input type="text" data-role="label" aria-label="Display name for ${esc(k)}" placeholder="Display name (optional)" maxlength="60" value="${esc(o.label || "")}" /></header>
+      <div class="acts">${Object.entries(e.actions).map(([n, a]) => `<label class="check"><input type="checkbox" data-action="${esc(n)}" ${o.actions?.[n] === false ? "" : "checked"} /> ${esc(n)} <code>${esc(a.method)} ${esc(a.path)}</code></label>`).join("")}</div>
+      <details><summary>Field descriptions (${Object.keys(e.fields).length} fields)</summary><table><thead><tr><th>Field</th><th>Type</th><th>Description for the AI</th></tr></thead><tbody>${Object.entries(e.fields).map(([f, d]) => `<tr><td><code>${esc(f)}</code></td><td>${esc(d.type)}${d.enum ? `: ${esc(d.enum.join(", "))}` : ""}</td><td><input data-field="${esc(f)}" aria-label="Description of ${esc(f)}" maxlength="300" value="${esc(o.fields?.[f] || "")}" placeholder="${esc(d.description || "")}" /></td></tr>`).join("")}</tbody></table></details></div>`; }).join("") || `<div class="placeholder">Run auto-discovery first.</div>`; },
+  permissions: () => { const p = W.permissions || {}, mode = p.mode || "roles"; return `${field("meEndpoint", "Current-user endpoint", p.meEndpoint || W.manifest.auth?.meEndpoint || "", 'required placeholder="/me"', "The widget forwards your signed-in user's own credentials. We call this endpoint to find out who they are.")}
+    <label>How should permissions work?</label>
+    <div class="radios"><label><input type="radio" name="pmode" value="roles" ${mode === "roles" ? "checked" : ""} /> Map roles to actions here</label><label><input type="radio" name="pmode" value="api" ${mode === "api" ? "checked" : ""} /> Read permissions from my API</label></div>
+    <div id="pm-roles" ${mode === "roles" ? "" : "hidden"}>${field("roleField", "Role field in the current-user response", p.roleField || "role", "", "Dot paths work, e.g. <code>user.role</code>.")}<div class="matrix" id="role-matrix"></div>
+      <div class="chat-form"><input id="newRole" placeholder="New role name, e.g. support" aria-label="New role name" maxlength="60" /><button class="btn ghost sm" type="button" id="addRole">Add role</button></div></div>
+    <div id="pm-api" ${mode === "api" ? "" : "hidden"}>${field("permissionsField", "Permissions field in the current-user response", p.permissionsField || "permissions", "", 'A list of permission strings, e.g. <code>["invoices:read"]</code>. Dot paths work.')}
+      <table><thead><tr><th>Action</th><th>Permission your API must grant</th></tr></thead><tbody>${Object.entries(W.manifest.entities).flatMap(([k, e]) => Object.entries(e.actions).map(([n, a]) => `<tr><td><code>${esc(k)}:${esc(n)}</code></td><td>${a.permission ? `<code>${esc(a.permission)}</code>` : '<span class="hint">None: any signed-in user</span>'}</td></tr>`)).join("")}</tbody></table></div>
+    <p><button class="btn ghost sm" type="button" id="checkMe">Check current user (saved settings)</button> <span class="hint" id="meResult" role="status"></span></p>`; },
+  playground: () => { const roles = W.permissions?.mode === "roles" ? Object.keys(W.permissions.roles || {}) : []; return `<p class="hint"><strong>This chat uses your real API.</strong> Reads run right away. Anything that changes data asks you to confirm first, and confirmed changes are real.</p>
+    ${roles.length ? `<label for="asRole">Test as</label><select id="asRole"><option value="">The user behind my saved credentials</option>${roles.map((r) => `<option value="${esc(r)}" ${wiz.asRole === r ? "selected" : ""}>Role: ${esc(r)}</option>`).join("")}</select>` : ""}
+    <div class="chat" id="chat" aria-live="polite" style="margin-top:12px"></div>
+    <div class="chat-form"><input id="chatInput" placeholder="Ask something, e.g. What can you do?" aria-label="Message" /><button class="btn" type="button" id="chatSend">Send</button><button class="btn ghost" type="button" id="chatReset">New chat</button></div>`; },
+  live: () => { const l = W.live, s = W.steps, ready = s.connect && s.discover;
+    const checks = [["company", "Company basics"], ["connect", "API connected"], ["discover", "Capabilities discovered"], ["test", "Connection tests passing"], ["review", "Entities reviewed"], ["permissions", "Permissions configured"], ["playground", "Tried in the playground"]];
+    return `<ul class="checklist">${checks.map(([k, t]) => `<li class="${s[k] ? "yes" : "no"}">${UI.icon(s[k] ? "circleCheck" : "circle")}${t}${s[k] ? "" : ' <span class="sr">(not done)</span>'}</li>`).join("")}</ul>
+    ${field("allowedDomains", "Allowed website domains", (W.allowedDomains || []).join(", "), 'placeholder="example.com, *.example.com" autocomplete="off"', "The site key only works on these domains. Use *.example.com for all subdomains.")}
+    ${wiz.snippet ? `<p style="margin-top:20px"><strong>Embed snippet</strong></p>${UI.codeBlock(wiz.snippet, "HTML", "snippet")}
+      <p class="hint">Paste it before <code>&lt;/body&gt;</code> on every page where the copilot should appear. The site key is public: it only identifies your company. It's shown once, so copy it now.<br>To let the copilot act as the signed-in user, define <code>window.CopilotConfig = { headers: () =&gt; ({ Authorization: "Bearer …" }) }</code> before the tag.</p>`
+    : l ? `<p>Live since ${esc(when(l.at))} with site key <code>${esc(l.keyPrefix)}…</code></p><button class="btn ghost" type="button" id="goLive">Generate a new snippet</button><p class="hint">This revokes the current site key. Update your website right after.</p>`
+    : `<button class="btn" type="button" id="goLive" ${ready ? "" : "disabled"}>Go live and generate snippet</button>${ready ? "" : '<p class="hint">Connect your API and run discovery first.</p>'}`}`; },
+};
+
+const WIRE = {
+  connect: () => {
+    $("#authType").onchange = drawCreds; drawCreds();
+    if ($("#rmSpec")) $("#rmSpec").onclick = () => { wiz.removeSpec = true; $("#rmSpec").parentElement.remove(); };
+  },
+  discover: () => { $("#run-discover").onclick = (e) => busy(e.target, async () => { const r = await api("POST", "/onboarding/discover", {}); await reload(); wiz.roles = null; drawWizard(`Found ${r.discovery.entities} entities and ${r.discovery.actions} actions.`); }); },
+  test: () => { $("#run-tests").onclick = (e) => busy(e.target, async () => { const t = await api("POST", "/onboarding/test", {}); await reload(); drawWizard(t.failed ? "" : `All ${t.passed} checks passed.`); }); },
+  review: () => { for (const c of document.querySelectorAll('[data-role="enabled"]')) c.onchange = () => c.closest(".entity").classList.toggle("off", !c.checked); },
+  permissions: () => {
+    wiz.roles ||= structuredClone(W.permissions?.roles || defaultRoles());
+    drawMatrix();
+    for (const r of document.querySelectorAll('[name="pmode"]')) r.onchange = () => { $("#pm-roles").hidden = r.value !== "roles"; $("#pm-api").hidden = r.value !== "api"; };
+    $("#addRole").onclick = () => { const n = $("#newRole").value.trim(); if (n && !wiz.roles[n]) { wiz.roles[n] = []; drawMatrix(); } $("#newRole").value = ""; };
+    $("#newRole").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); $("#addRole").click(); } };
+    $("#checkMe").onclick = (e) => busy(e.target, async () => {
+      const { user: u } = await api("POST", "/onboarding/permissions/check", {});
+      $("#meResult").textContent = u.authenticated ? `Signed in as ${u.name}${u.role ? ` (role: ${u.role})` : ""} with ${u.permissions.includes("*") ? "full access" : `${u.permissions.length} permissions`}.` : "Your API didn't recognise the saved credentials at that endpoint.";
+    });
+  },
+  playground: () => {
+    drawChat();
+    $("#chatSend").onclick = () => chatSend($("#chatInput").value.trim());
+    $("#chatInput").onkeydown = (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); $("#chatSend").click(); } };
+    $("#chatReset").onclick = async () => { await api("POST", "/onboarding/playground", { reset: true }).catch(() => {}); wiz.chat = []; drawChat(); };
+    if ($("#asRole")) $("#asRole").onchange = (e) => { wiz.asRole = e.target.value; wiz.chat = []; drawChat(); };
+  },
+  live: () => {
+    if ($("#goLive")) $("#goLive").onclick = async (e) => {
+      if (W.live && !await UI.uiConfirm("The current site key stops working right away. Update your website after this.", { title: "Generate a new snippet?", confirmLabel: "Generate" })) return;
+      busy(e.target, async () => { const r = await api("POST", "/onboarding/go-live", { allowedDomains: $("#allowedDomains").value }); wiz.snippet = r.snippet; await reload(); drawWizard("Your copilot is live. Add the snippet to your site."); });
+    };
+  },
+};
+
+const SAVE = {
+  company: async () => { await api("PATCH", "/onboarding/company", vals("companyName", "productName", "websiteUrl", "description")); return "Company details saved."; },
+  connect: async () => {
+    const t = $("#authType").value, file = $("#specFile").files[0];
+    const body = { ...vals("baseUrl", "specUrl"), authType: t, credentials: Object.fromEntries(CRED_FIELDS[t].map(([k]) => [k, $("#cred-" + k).value])), removeSpecFile: wiz.removeSpec };
+    if (file) { if (file.size > 1.8e6) throw new Error("Spec file is too large (about 1.8 MB max)"); body.specText = await file.text(); body.specName = file.name; }
+    await api("PATCH", "/onboarding/connection", body);
+    wiz.removeSpec = false;
+    return "Connection saved. Next, discover what your API can do.";
+  },
+  discover: async () => { if (!W.steps.discover) throw new Error("Run discovery first."); return ""; },
+  test: async () => {
+    if (!W.tests) throw new Error("Run the connection tests first.");
+    if (W.tests.failed && !await UI.uiConfirm(`${W.tests.failed} checks failed. The copilot may not work for those entities.`, { title: "Continue anyway?", confirmLabel: "Continue", danger: false })) throw new Error("Fix the failed checks, then run the tests again.");
+    return "";
+  },
+  review: async () => {
+    const entities = {};
+    for (const el of document.querySelectorAll("[data-entity]")) entities[el.dataset.entity] = {
+      enabled: el.querySelector('[data-role="enabled"]').checked, label: el.querySelector('[data-role="label"]').value,
+      actions: Object.fromEntries([...el.querySelectorAll("[data-action]")].map((i) => [i.dataset.action, i.checked])),
+      fields: Object.fromEntries([...el.querySelectorAll("[data-field]")].map((i) => [i.dataset.field, i.value])),
+    };
+    await api("PUT", "/onboarding/review", { entities });
+    wiz.roles = null;
+    return "Review saved.";
+  },
+  permissions: async () => {
+    const mode = document.querySelector('[name="pmode"]:checked').value;
+    await api("PUT", "/onboarding/permissions", { mode, ...vals("meEndpoint", "roleField", "permissionsField"), roles: wiz.roles });
+    return "Permissions saved. Try them out in the playground.";
+  },
+  playground: async () => "",
+};
+
+// ---- Knowledge ----
+const KN_TYPES = {
+  website: { label: "Website", hint: "We crawl pages on the same site, starting from this address." },
+  docs: { label: "Help center / docs", hint: "One URL per line. We only crawl pages under each URL's path." },
+  file: { label: "File upload", hint: "PDF, DOCX, TXT or MD, up to 8 MB. Text-based PDFs only (not scans)." },
+  qa: { label: "Q&A snippet", hint: "A short question and the exact answer the copilot should give." },
+};
+const TYPE_LABEL = { website: "Website", docs: "Docs", file: "File", qa: "Q&A" };
+const kn = { type: "website", timer: null };
+const fileB64 = (file) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] || ""); r.onerror = () => no(new Error("Couldn't read that file")); r.readAsDataURL(file); });
+
+async function renderKnowledge() {
+  $("#page").classList.add("wide");
+  $("#page").innerHTML = `<h2>Knowledge</h2><p class="lead">Content the copilot answers from. It cites the source it used and says “I'm not sure” when nothing here covers a question.</p>
+  <div class="kn-stats" id="knStats"></div>
+  <div class="kn-grid"><div>
+    <section class="panel"><h3>Add a source</h3><p class="sub">Content is split into small passages, indexed for your company only, and can be re-synced any time.</p>
+      <div class="radios" role="radiogroup" aria-label="Source type">${Object.entries(KN_TYPES).map(([k, t]) => `<label><input type="radio" name="knType" value="${k}" ${k === kn.type ? "checked" : ""}/>${t.label}</label>`).join("")}</div>
+      <form id="knForm" style="margin-top:12px"></form>
+      <div class="error" id="knError" hidden></div><div class="ok-msg" id="knOk" hidden></div>
+    </section>
+    <section class="panel" style="margin-top:20px"><h3>Sources</h3><div id="knList">${SKEL}</div></section>
+  </div>
+  <aside class="panel"><h3>Test a question</h3><p class="sub">See which passages the copilot would answer from.</p>
+    <form id="knSearch" class="chat-form"><input id="knQuery" placeholder="e.g. How do I reset my password?" aria-label="Question"/><button class="btn sm">Search</button></form>
+    <div id="knHits"></div></aside></div>`;
+  for (const r of document.querySelectorAll('[name="knType"]')) r.onchange = () => { kn.type = r.value; drawKnForm(); };
+  drawKnForm();
+  $("#knSearch").onsubmit = async (e) => {
+    e.preventDefault();
+    const q = $("#knQuery").value.trim(); if (!q) return;
+    $("#knHits").innerHTML = `<p class="hint">Searching…</p>`;
+    try {
+      const { hits } = await api("POST", "/knowledge/search", { query: q });
+      $("#knHits").innerHTML = hits.length ? hits.map((h, i) => `<div class="kn-hit"><strong>[${i + 1}] ${esc(h.title || h.sourceName)}</strong> <span class="pill">${esc(TYPE_LABEL[h.sourceType])}</span> <span class="hint">score ${h.score}</span>${h.url ? `<br><a href="${esc(h.url)}" target="_blank" rel="noopener noreferrer">${esc(h.url)}</a>` : ""}<p>${esc(h.text)}</p></div>`).join("")
+        : `<p class="hint">Nothing relevant found. The copilot would reply “I'm not sure” to this. Add a source or a Q&A snippet that covers it.</p>`;
+    } catch (err) { $("#knHits").innerHTML = `<div class="error">${esc(err.message)}</div>`; }
+  };
+  await loadKnowledge();
+}
+
+function drawKnForm() {
+  const t = kn.type, sched = `<label for="knSchedule">Re-sync automatically</label><select id="knSchedule"><option value="off">Off (re-sync manually)</option><option value="daily">Daily</option><option value="weekly">Weekly</option></select>`;
+  const body = {
+    website: `${field("knUrl", "Website URL", "", 'placeholder="https://www.yourcompany.com" required')}<div class="grid2"><div>${field("knMax", "Max pages", "25", 'type="number" min="1" max="100"')}</div><div>${sched}</div></div>`,
+    docs: `<label for="knUrls">Help center / docs URLs</label><textarea id="knUrls" rows="3" placeholder="https://help.yourcompany.com/\nhttps://docs.yourcompany.com/guides/" required></textarea><div class="grid2"><div>${field("knMax", "Max pages", "50", 'type="number" min="1" max="100"')}</div><div>${sched}</div></div>`,
+    file: `<label for="knFile">File</label><input id="knFile" type="file" accept=".pdf,.docx,.txt,.md" required />`,
+    qa: `${field("knQ", "Question", "", 'placeholder="Do you offer refunds?" required maxlength="500"')}<label for="knA">Answer</label><textarea id="knA" rows="4" required maxlength="5000"></textarea>`,
+  }[t];
+  $("#knForm").innerHTML = `${body}<p class="hint">${KN_TYPES[t].hint}</p><div class="actions-row"><span></span><button class="btn" id="knAdd">${t === "file" ? "Upload" : "Add source"}</button></div>`;
+  $("#knForm").onsubmit = (e) => { e.preventDefault(); addSource(e.submitter || $("#knAdd")); };
+}
+
+async function addSource(btn) {
+  $("#knError").hidden = true; $("#knOk").hidden = true;
+  const label = btn.textContent; btn.disabled = true; btn.textContent = "Working…";
+  try {
+    const t = kn.type, body = { type: t };
+    if (t === "website") Object.assign(body, { urls: [$("#knUrl").value], maxPages: +$("#knMax").value, schedule: $("#knSchedule").value });
+    if (t === "docs") Object.assign(body, { urls: $("#knUrls").value.split(/\s+/).filter(Boolean), maxPages: +$("#knMax").value, schedule: $("#knSchedule").value });
+    if (t === "file") {
+      const f = $("#knFile").files[0]; if (!f) throw new Error("Choose a file to upload.");
+      if (f.size > 8 * 1024 * 1024) throw new Error("File is too large (max 8 MB).");
+      Object.assign(body, { fileName: f.name, contentBase64: await fileB64(f) });
+    }
+    if (t === "qa") Object.assign(body, { question: $("#knQ").value, answer: $("#knA").value });
+    await api("POST", "/knowledge/sources", body);
+    drawKnForm();
+    $("#knOk").textContent = t === "website" || t === "docs" ? "Source added. Crawling now; this can take a minute." : "Source added and indexed."; $("#knOk").hidden = false;
+    await loadKnowledge();
+  } catch (err) { $("#knError").textContent = err.message; $("#knError").hidden = false; }
+  finally { if (btn.isConnected) { btn.disabled = false; btn.textContent = label; } }
+}
+
+async function loadKnowledge() {
+  clearTimeout(kn.timer);
+  if (!$("#knList")) return;
+  let K;
+  try { K = await api("GET", "/knowledge"); } catch (err) { $("#knList").innerHTML = `<div class="error">${esc(err.message)}</div>`; return; }
+  const t = K.totals;
+  $("#knStats").innerHTML = [["Sources", t.sources], ["Ready", t.ready], ["Passages indexed", t.chunks], ["Failed", t.failed]].map(([l, v]) => `<div><b>${v}</b><span>${l}</span></div>`).join("");
+  $("#knList").innerHTML = K.sources.length ? `<table><thead><tr><th>Source</th><th>Type</th><th>Status</th><th>Passages</th><th>Last synced</th><th>Auto re-sync</th><th></th></tr></thead><tbody>${K.sources.map((s) => `<tr data-src="${s.id}">
+      <td><strong>${esc(s.name)}</strong>${s.urls ? `<div class="hint">${s.urls.map(esc).join("<br>")}</div>` : ""}${s.type === "qa" ? `<div class="hint">${esc(s.answer.slice(0, 140))}</div>` : ""}${s.error ? `<div class="err-line">${esc(s.error)}</div>` : ""}</td>
+      <td>${TYPE_LABEL[s.type]}</td>
+      <td><span class="pill ${s.status}">${esc(s.status)}</span>${s.pageCount && (s.type === "website" || s.type === "docs") ? `<div class="hint">${s.pageCount} pages</div>` : ""}</td>
+      <td>${s.chunkCount || 0}</td>
+      <td>${s.lastSyncedAt ? esc(when(s.lastSyncedAt)) : "—"}</td>
+      <td>${s.type === "website" || s.type === "docs" ? `<select data-role="schedule" aria-label="Auto re-sync">${["off", "daily", "weekly"].map((o) => `<option ${s.schedule === o ? "selected" : ""}>${o}</option>`).join("")}</select>` : "—"}</td>
+      <td style="white-space:nowrap"><button class="btn ghost sm" data-role="sync" ${s.status === "syncing" ? "disabled" : ""}>Re-sync</button> <button class="btn ghost sm" data-role="del">Delete</button></td></tr>`).join("")}</tbody></table>`
+    : `<p class="hint">No sources yet. Add your website, help center, files or Q&A snippets above.</p>`;
+  for (const row of document.querySelectorAll("[data-src]")) {
+    const id = row.dataset.src;
+    row.querySelector('[data-role="sync"]').onclick = async () => { await api("POST", `/knowledge/sources/${id}/sync`, {}).catch((e) => UI.toast(e.message, "error")); loadKnowledge(); };
+    row.querySelector('[data-role="del"]').onclick = async () => { if (!await UI.uiConfirm("This deletes the source and everything indexed from it.", { title: "Delete source?", confirmLabel: "Delete" })) return; await api("DELETE", `/knowledge/sources/${id}`).catch((e) => UI.toast(e.message, "error")); loadKnowledge(); };
+    const sel = row.querySelector('[data-role="schedule"]');
+    if (sel) sel.onchange = () => api("PATCH", `/knowledge/sources/${id}`, { schedule: sel.value }).catch((e) => UI.toast(e.message, "error"));
+  }
+  if (K.sources.some((s) => s.status === "syncing" || s.status === "pending")) kn.timer = setTimeout(loadKnowledge, 3000);
+}
+
+// ---- AI Settings ----
+const TONE_OPTS = { friendly: "Warm and approachable", formal: "Professional and polite", concise: "Straight to the point" };
+const LEN_OPTS = { short: "1-2 sentences", medium: "3-5 sentences", detailed: "Paragraphs or steps" };
+const ai = { saved: null, draft: null, chat: [], busy: false };
+const avatarHtml = (d) => d.avatarUrl ? `<img src="${esc(d.avatarUrl)}" alt="">` : esc((d.assistantName || "C").trim()[0]?.toUpperCase() || "C");
+const aiDraft = () => ({
+  assistantName: $("#aiName").value, avatarUrl: ai.draft.avatarUrl, tone: document.querySelector('[name="aiTone"]:checked').value,
+  answerLength: document.querySelector('[name="aiLen"]:checked').value, welcomeMessage: $("#aiGreeting").value,
+  instructions: $("#aiInstr").value, avoidTopics: $("#aiAvoid").value.split("\n").map((t) => t.trim()).filter(Boolean),
+  handoffEnabled: $("#aiHandoff").checked, handoffMessage: $("#aiHandoffMsg").value, handoffEmails: $("#aiHandoffEmails").value.split(/[\s,;]+/).filter(Boolean),
+});
+const radioCards = (name, opts, cur) => `<div class="radios cards" role="radiogroup">${Object.entries(opts).map(([k, d]) => `<label><span><input type="radio" name="${name}" value="${k}" ${k === cur ? "checked" : ""}/> ${k[0].toUpperCase() + k.slice(1)}</span><small>${d}</small></label>`).join("")}</div>`;
+
+async function renderAiSettings() {
+  $("#page").classList.add("wide");
+  $("#page").innerHTML = `<h2>AI Settings</h2><p class="lead">How your AI introduces itself, sounds and behaves. Saved settings apply to every conversation.</p>${SKEL}`;
+  const st = await api("GET", "/settings");
+  ai.saved = { assistantName: st.assistantName, avatarUrl: st.avatarUrl || "", tone: st.tone, answerLength: st.answerLength, welcomeMessage: st.welcomeMessage || "", instructions: st.instructions || "", avoidTopics: st.avoidTopics || [], handoffEnabled: st.handoffEnabled !== false, handoffMessage: st.handoffMessage || "", handoffEmails: st.handoffEmails || [] };
+  ai.draft = { ...ai.saved }; ai.chat = [];
+  const d = ai.draft;
+  $("#page").innerHTML = `<h2>AI Settings</h2><p class="lead">How your AI introduces itself, sounds and behaves. Saved settings apply to every conversation.</p>
+  <div class="ai-grid"><form class="panel" id="aiForm">
+    <h3>Identity</h3>
+    <div class="grid2"><div>${field("aiName", "AI name", d.assistantName, 'maxlength="60" required')}</div>
+    <div><label for="aiAvatarUrl">Avatar</label><div class="av-row"><div class="ai-av" id="aiAvPrev">${avatarHtml(d)}</div>
+      <input id="aiAvatarUrl" type="url" placeholder="https://… or upload" value="${esc(d.avatarUrl.startsWith("data:") ? "" : d.avatarUrl)}"/></div>
+      <p class="hint"><label class="check" style="display:inline"><input id="aiAvatarFile" type="file" accept="image/png,image/jpeg,image/gif,image/webp" style="width:auto"/></label> <button type="button" class="btn ghost sm" id="aiAvatarClear">Remove</button></p></div></div>
+    <label for="aiGreeting">Greeting message</label><textarea id="aiGreeting" rows="2" maxlength="500" placeholder="Hi! I'm here to help with your account, billing and orders.">${esc(d.welcomeMessage)}</textarea>
+    <fieldset><legend>Tone</legend>${radioCards("aiTone", TONE_OPTS, d.tone)}</fieldset>
+    <fieldset><legend>Answer length</legend>${radioCards("aiLen", LEN_OPTS, d.answerLength)}</fieldset>
+    <h3 class="section-title">Behavior</h3>
+    <label for="aiInstr">Custom instructions and business rules</label><textarea id="aiInstr" rows="6" maxlength="4000" placeholder="- Always offer the 14-day free trial when asked about pricing.\n- Refunds over $500 must go to support@yourcompany.com.\n- Call our product “Acme Cloud”, never “the app”.">${esc(d.instructions)}</textarea>
+    <p class="hint">These guide answers but can't override security rules or user permissions.</p>
+    <label for="aiAvoid">Topics to avoid</label><textarea id="aiAvoid" rows="3" placeholder="One per line, e.g.\ncompetitors\nlegal advice\nupcoming releases">${esc(d.avoidTopics.join("\n"))}</textarea>
+    <p class="hint">The AI politely declines questions about these topics.</p>
+    <h3 class="section-title">Human handoff</h3>
+    <label class="check"><input type="checkbox" id="aiHandoff" ${d.handoffEnabled !== false ? "checked" : ""}/> Hand off to your team when the AI is unsure, can't help, or the user asks for a human</label>
+    <label for="aiHandoffMsg">Handoff message</label><input id="aiHandoffMsg" maxlength="500" value="${esc(d.handoffMessage)}" placeholder="I'm connecting you with our support team. Someone will reply here as soon as possible."/>
+    <label for="aiHandoffEmails">Email these addresses on handoff</label><input id="aiHandoffEmails" value="${esc((d.handoffEmails || []).join(", "))}" placeholder="support@yourcompany.com (empty = every teammate)"/>
+    <div class="error" id="aiError" hidden></div><div class="ok-msg" id="aiOk" hidden></div>
+    <div class="actions-row"><span class="dirty" id="aiDirty" hidden>Unsaved changes</span><span></span><div><button type="button" class="btn ghost" id="aiRevert">Revert</button> <button class="btn" id="aiSave">Save settings</button></div></div>
+  </form>
+  <aside class="panel pv" aria-label="Live preview"><div class="pv-head"><div class="ai-av" id="pvAv"></div><b id="pvName"></b><button type="button" class="btn sm" id="pvReset">Restart</button></div>
+    <div class="chat" id="pvChat" aria-live="polite"></div>
+    <form class="chat-form" id="pvForm"><input id="pvInput" placeholder="Ask something to preview…" aria-label="Preview message" maxlength="2000"/><button class="btn sm" id="pvSend">Send</button></form>
+    <p class="pv-note">Live preview with your unsaved settings. Answers use your knowledge; actions are never run here.</p></aside></div>`;
+
+  const form = $("#aiForm");
+  form.oninput = form.onchange = () => { ai.draft = aiDraft(); drawPreview(); };
+  $("#aiAvatarUrl").oninput = (e) => { ai.draft.avatarUrl = e.target.value.trim(); drawPreview(); };
+  $("#aiAvatarFile").onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    if (f.size > 200 * 1024) { e.target.value = ""; return showAiErr("Avatar image is too large (max 200 KB)."); }
+    ai.draft.avatarUrl = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(f); });
+    $("#aiAvatarUrl").value = ""; drawPreview();
+  };
+  $("#aiAvatarClear").onclick = () => { ai.draft.avatarUrl = ""; $("#aiAvatarUrl").value = ""; $("#aiAvatarFile").value = ""; drawPreview(); };
+  $("#aiRevert").onclick = () => renderAiSettings();
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    $("#aiError").hidden = true; $("#aiOk").hidden = true;
+    const btn = $("#aiSave"); btn.disabled = true; btn.textContent = "Saving…";
+    try {
+      const st = await api("PATCH", "/settings", { ...aiDraft(), avatarUrl: ai.draft.avatarUrl });
+      ai.saved = { assistantName: st.assistantName, avatarUrl: st.avatarUrl, tone: st.tone, answerLength: st.answerLength, welcomeMessage: st.welcomeMessage, instructions: st.instructions, avoidTopics: st.avoidTopics, handoffEnabled: st.handoffEnabled, handoffMessage: st.handoffMessage, handoffEmails: st.handoffEmails };
+      ai.draft = { ...ai.saved };
+      $("#aiOk").textContent = "Saved. All new messages use these settings."; $("#aiOk").hidden = false; drawPreview();
+    } catch (err) { showAiErr(err.message); }
+    finally { btn.disabled = false; btn.textContent = "Save settings"; }
+  };
+  $("#pvReset").onclick = () => { ai.chat = []; drawPreview(); };
+  $("#pvForm").onsubmit = (e) => { e.preventDefault(); previewSend(); };
+  drawPreview();
+}
+const showAiErr = (m) => { $("#aiError").textContent = m; $("#aiError").hidden = false; };
+
+function drawPreview() {
+  const d = ai.draft;
+  $("#aiAvPrev").innerHTML = $("#pvAv").innerHTML = avatarHtml(d);
+  $("#pvName").textContent = d.assistantName || "Copilot";
+  $("#aiDirty").hidden = JSON.stringify({ ...aiDraft(), avatarUrl: d.avatarUrl }) === JSON.stringify(ai.saved);
+  const greet = d.welcomeMessage || `Hi! I'm ${d.assistantName || "Copilot"}. How can I help?`;
+  $("#pvChat").innerHTML = [{ role: "ai", text: greet }, ...ai.chat].map((m) => `<div class="msg ${m.role}${m.error ? " err" : ""}">${esc(m.text)}${m.sources?.length ? `<div class="srcs">Source: ${m.sources.map((s) => esc(s.title || s.sourceName)).join(", ")}</div>` : ""}</div>`).join("")
+    + (ai.busy ? `<div class="msg ai"><span class="hint">Typing…</span></div>` : "");
+  $("#pvChat").scrollTop = 1e9;
+}
+
+async function previewSend() {
+  const text = $("#pvInput").value.trim();
+  if (!text || ai.busy) return;
+  const history = ai.chat.filter((m) => !m.error).map((m) => ({ role: m.role === "ai" ? "assistant" : "user", content: m.text }));
+  ai.chat.push({ role: "user", text }); $("#pvInput").value = ""; ai.busy = true; drawPreview();
+  try {
+    const r = await api("POST", "/ai-settings/preview", { settings: { ...aiDraft(), avatarUrl: ai.draft.avatarUrl }, message: text, history });
+    ai.chat.push({ role: "ai", text: r.reply || "(No reply)", sources: r.sources });
+  } catch (err) { ai.chat.push({ role: "ai", text: err.message, error: true }); }
+  finally { ai.busy = false; if ($("#pvChat")) drawPreview(); }
+}
+
+// ---- Inbox ----
+const IB_FILTERS = [["open", "Open"], ["waiting", "Waiting for human"], ["resolved", "AI resolved"], ["closed", "Closed"], ["all", "All"]];
+const IB_STATUS = { open: "AI handling", waiting: "Waiting for human", human: "With a human", resolved: "AI resolved", closed: "Closed" };
+const REASONS = { user_asked: "User asked for a human", ai_unsure: "AI wasn't sure", ai_failed: "AI couldn't complete it" };
+const ib = { filter: "waiting", mine: false, q: "", id: null, team: [], me: null, data: null, mode: "reply", es: null, t: null };
+
+async function renderInbox(convId) {
+  $("#page").classList.add("wide");
+  if (convId) ib.id = convId;
+  $("#page").innerHTML = `<h2>Inbox</h2><p class="lead">Conversations with your users. Handoffs from the AI land in “Waiting for human”.</p>
+  <div class="ib"><section class="panel" style="padding:14px"><div class="ib-tabs" id="ibTabs"></div>
+      <div class="chat-form" style="margin:0 0 8px"><input id="ibQ" placeholder="Search name or message" aria-label="Search conversations" value="${esc(ib.q)}"/></div>
+      <label class="check"><input type="checkbox" id="ibMine" ${ib.mine ? "checked" : ""}/> Assigned to me</label>
+      <ul class="ib-list" id="ibList"><li class="hint" style="padding:8px">Loading…</li></ul></section>
+    <section class="panel" style="padding:14px" id="ibThread"><p class="hint">Select a conversation.</p></section>
+    <aside class="panel" style="padding:14px" id="ibSide"><h3>Team</h3><div id="ibTeam"></div></aside></div>`;
+  $("#ibQ").oninput = () => { ib.q = $("#ibQ").value; clearTimeout(ib.t); ib.t = setTimeout(loadInboxList, 250); };
+  $("#ibMine").onchange = (e) => { ib.mine = e.target.checked; loadInboxList(); };
+  [ib.team, ib.me] = await Promise.all([api("GET", "/team"), api("GET", "/me")]);
+  drawTeam();
+  await loadInboxList();
+  if (ib.id) openConversation(ib.id);
+  liveInbox();
+}
+
+function liveInbox() {
+  if (ib.es) return;
+  ib.es = new EventSource("/admin/api/inbox/stream");
+  const onChange = (e) => {
+    if (!$("#ibList")) { ib.es.close(); ib.es = null; return; }
+    const d = JSON.parse(e.data), cid = d.conversationId || d.id;
+    clearTimeout(ib.t); ib.t = setTimeout(loadInboxList, 200);
+    if (cid === ib.id && e.type === "message" && ib.data && !ib.data.messages.some((m) => m.id === d.message.id)) { ib.data.messages.push(d.message); drawThread(); }
+    if (cid === ib.id && e.type === "conversation" && ib.data) { ib.data.conversation = { ...ib.data.conversation, ...d, assignee: ib.team.find((t) => t.id === d.assigneeId) || null }; drawSide(); }
+  };
+  ib.es.addEventListener("message", onChange);
+  ib.es.addEventListener("conversation", onChange);
+}
+
+async function loadInboxList() {
+  if (!$("#ibList")) return;
+  const qs = new URLSearchParams({ status: ib.filter, ...(ib.mine ? { assignee: "me" } : {}), ...(ib.q.trim() ? { q: ib.q.trim() } : {}) });
+  const r = await api("GET", "/inbox?" + qs).catch((e) => ({ error: e.message }));
+  if (r.error) { $("#ibList").innerHTML = `<li class="error">${esc(r.error)}</li>`; return; }
+  $("#ibTabs").innerHTML = IB_FILTERS.map(([k, l]) => `<button type="button" data-f="${k}" aria-pressed="${ib.filter === k}">${l} <span class="hint">${r.counts[k]}</span></button>`).join("");
+  for (const b of $("#ibTabs").querySelectorAll("button")) b.onclick = () => { ib.filter = b.dataset.f; loadInboxList(); };
+  $("#ibList").innerHTML = r.conversations.length ? r.conversations.map((c) => `<li><button type="button" data-c="${c.id}" aria-current="${c.id === ib.id}">
+      <span class="top"><b>${esc(c.userName)}</b>${c.unread ? `<span class="ib-badge" aria-label="${c.unread} unread">${c.unread}</span>` : ""}<span class="pill ${c.status}">${IB_STATUS[c.status]}</span></span>
+      <span class="ib-pv">${esc(c.preview || "")}</span><span class="hint">${esc(when(c.lastMessageAt))}${c.assignee ? ` · ${esc(c.assignee.name)}` : ""}</span></button></li>`).join("")
+    : `<li class="hint" style="padding:8px">No conversations here.</li>`;
+  for (const b of $("#ibList").querySelectorAll("[data-c]")) b.onclick = () => { history.replaceState(null, "", "#/inbox/" + b.dataset.c); openConversation(b.dataset.c); };
+}
+
+async function openConversation(id) {
+  ib.id = id;
+  for (const b of document.querySelectorAll("#ibList [data-c]")) b.setAttribute("aria-current", String(b.dataset.c === id));
+  try { ib.data = await api("GET", "/inbox/" + id); } catch (e) { $("#ibThread").innerHTML = `<div class="error">${esc(e.message)}</div>`; return; }
+  $("#ibThread").innerHTML = `<div class="thread" id="ibMsgs" role="log" aria-live="polite"></div>
+    <div class="composer-tabs" role="group" aria-label="Message type"><button type="button" data-m="reply">Reply</button><button type="button" data-m="note">Internal note</button></div>
+    <form class="ib-compose" id="ibForm"><textarea id="ibText" rows="3" maxlength="8000"></textarea><div class="actions-row" style="margin-top:8px;padding-top:0;border:0"><span class="hint" id="ibHint"></span><button class="btn sm" id="ibSend">Send</button></div></form>`;
+  for (const b of document.querySelectorAll("[data-m]")) b.onclick = () => { ib.mode = b.dataset.m; drawComposer(); };
+  $("#ibText").onkeydown = (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); $("#ibForm").requestSubmit(); } };
+  $("#ibForm").onsubmit = async (e) => {
+    e.preventDefault();
+    const text = $("#ibText").value.trim(); if (!text) return;
+    $("#ibSend").disabled = true;
+    try {
+      const m = await api("POST", `/inbox/${id}/${ib.mode}`, { text });
+      $("#ibText").value = "";
+      if (!ib.data.messages.some((x) => x.id === m.id)) ib.data.messages.push(m);
+      if (ib.mode === "reply") ib.data = await api("GET", "/inbox/" + id);
+      drawThread(); drawSide();
+    } catch (err) { $("#ibHint").textContent = err.message; }
+    finally { $("#ibSend").disabled = false; }
+  };
+  drawComposer(); drawThread(); drawSide(); loadInboxList();
+}
+
+function drawComposer() {
+  for (const b of document.querySelectorAll("[data-m]")) b.setAttribute("aria-pressed", String(b.dataset.m === ib.mode));
+  $("#ibForm").classList.toggle("note", ib.mode === "note");
+  $("#ibText").placeholder = ib.mode === "note" ? "Only your team sees internal notes." : "Reply to the user. They see it in the chat right away.";
+  $("#ibSend").textContent = ib.mode === "note" ? "Add note" : "Send reply";
+  $("#ibHint").textContent = ib.mode === "reply" && ib.data?.conversation.status !== "human" ? "Replying adds you to the conversation and pauses the AI." : "";
+}
+
+function drawThread() {
+  const el = $("#ibMsgs"); if (!el) return;
+  const label = { user: ib.data.conversation.userName, ai: "AI", agent: "", note: "Internal note" };
+  el.innerHTML = ib.data.messages.map((m) => m.role === "system" ? `<div class="sys">${esc(m.text)} · ${esc(when(m.createdAt))}</div>`
+    : `<div class="msg ${m.role}"><span class="meta">${esc(m.role === "agent" ? m.authorName : m.role === "note" ? `Internal note · ${m.authorName}` : m.role === "ai" ? m.authorName || "AI" : label[m.role])} · ${esc(when(m.createdAt))}</span>${esc(m.text)}${m.sources?.length ? `<span class="meta">Source: ${m.sources.map((s) => esc(s.title || s.sourceName)).join(", ")}</span>` : ""}</div>`).join("");
+  el.scrollTop = 1e9;
+}
+
+function drawSide() {
+  const c = ib.data?.conversation; if (!c) return;
+  const side = $("#ibSide");
+  side.innerHTML = `<h3>Details</h3><dl><dt>Status</dt><dd><span class="pill ${c.status}">${IB_STATUS[c.status]}</span></dd>
+    ${c.handoffReason ? `<dt>Handoff</dt><dd>${esc(REASONS[c.handoffReason] || c.handoffReason)}${c.handoffAt ? `<br><span class="hint">${esc(when(c.handoffAt))}</span>` : ""}</dd>` : ""}
+    <dt>User</dt><dd>${esc(c.userName)}${c.userEmail ? `<br><span class="hint">${esc(c.userEmail)}</span>` : ""}</dd>
+    <dt><label for="ibAssign">Assignee</label></dt><dd><select id="ibAssign"><option value="">Unassigned</option>${ib.team.map((t) => `<option value="${t.id}" ${c.assigneeId === t.id ? "selected" : ""}>${esc(t.name)}${t.id === ib.me.admin.id ? " (you)" : ""}</option>`).join("")}</select></dd></dl>
+    <div style="display:flex;flex-direction:column;gap:6px;margin-top:14px">
+      ${c.status !== "closed" ? `<button class="btn sm" data-s="closed">Close conversation</button>` : `<button class="btn ghost sm" data-s="waiting">Reopen</button>`}
+      ${c.status === "waiting" || c.status === "human" ? `<button class="btn ghost sm" data-s="open">Hand back to AI</button>` : ""}
+    </div><h3 style="margin-top:20px">Team</h3><div id="ibTeam"></div>`;
+  $("#ibAssign").onchange = (e) => api("PATCH", "/inbox/" + c.id, { assigneeId: e.target.value || null }).then(() => openConversation(c.id)).catch((err) => UI.toast(err.message, "error"));
+  for (const b of side.querySelectorAll("[data-s]")) b.onclick = () => api("PATCH", "/inbox/" + c.id, { status: b.dataset.s }).then(() => openConversation(c.id)).catch((err) => UI.toast(err.message, "error"));
+  drawTeam();
+}
+
+function drawTeam() {
+  const el = $("#ibTeam"); if (!el) return;
+  const owner = ib.me?.admin?.role === "owner";
+  el.innerHTML = `<ul style="margin:0;padding-left:18px;font-size:13px">${ib.team.map((t) => `<li>${esc(t.name)} <span class="hint">${esc(t.role)}</span></li>`).join("")}</ul>
+    ${owner ? `<details><summary>Add a teammate</summary><form id="tmForm">${field("tmName", "Name")}${field("tmEmail", "Email", "", 'type="email" required')}${field("tmPass", "Temporary password", "", 'type="password" minlength="8" required autocomplete="new-password"')}<button class="btn sm" style="margin-top:8px">Add</button><p class="hint" id="tmMsg"></p></form></details>` : ""}`;
+  if (owner) $("#tmForm").onsubmit = async (e) => {
+    e.preventDefault();
+    try { await api("POST", "/team", { name: $("#tmName").value, email: $("#tmEmail").value, password: $("#tmPass").value }); ib.team = await api("GET", "/team"); drawTeam(); }
+    catch (err) { $("#tmMsg").textContent = err.message; }
+  };
+}
+
+// ---- Widget ----
+const W_ICONS = {
+  chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+  spark: '<path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/>',
+  message: '<path d="M4 4h16v12H8l-4 4z"/><path d="M8 9h8M8 12h5"/>',
+};
+const wicon = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${W_ICONS[k]}</svg>`;
+const wg = { st: null, d: null, open: true, t: null, ident: null, me: null };
+const imgToData = (file) => new Promise((ok, no) => { if (file.size > 200 * 1024) return no(new Error("Image is too large (max 200 KB).")); const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(new Error("Couldn't read that image")); r.readAsDataURL(file); });
+
+// ---- Analytics ----
+const AN_COLORS = { ai: "var(--chart-1)", handoff: "var(--chart-2)", other: "var(--chart-3)", actions: "var(--chart-4)" };
+const an = { from: "", to: "" };
+const anDay = (offset = 0) => new Date(Date.now() - offset * 86_400_000).toISOString().slice(0, 10);
+const fmtDay = (d) => new Date(d + "T00:00:00Z").toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
+
+// Vertical bars per day; series are stacked in order. Tooltips via <title>.
+function anBars(daily, series) {
+  const W = 720, H = 180, n = daily.length, step = W / n, gap = n > 60 ? 0 : Math.min(4, step * 0.25);
+  const max = Math.max(1, ...daily.map((d) => series.reduce((s, x) => s + x.get(d), 0)));
+  const bars = daily.map((d, i) => {
+    let y = H;
+    return series.map((x) => { const v = x.get(d); if (!v) return ""; const h = (v / max) * (H - 8); y -= h;
+      return `<rect x="${(i * step + gap / 2).toFixed(2)}" y="${y.toFixed(2)}" width="${Math.max(0.5, step - gap).toFixed(2)}" height="${h.toFixed(2)}" style="fill:${x.color}" rx="${n > 60 ? 0 : 2}"><title>${esc(fmtDay(d.date))} · ${esc(x.label)}: ${v}</title></rect>`; }).join("");
+  }).join("");
+  const mid = daily[Math.floor((n - 1) / 2)].date;
+  return `<div class="an-chart"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(series.map((x) => x.label).join(", "))} per day, peak ${max}">
+    <line x1="0" y1="${H - 0.5}" x2="${W}" y2="${H - 0.5}" style="stroke:var(--border)"/>${bars}</svg>
+    <div class="an-axis"><span>${esc(fmtDay(daily[0].date))}</span>${n > 2 ? `<span>${esc(fmtDay(mid))}</span>` : ""}<span>${esc(fmtDay(daily[n - 1].date))}</span></div></div>`;
+}
+const anLegend = (series) => `<div class="an-legend">${series.map((x) => `<span><i style="background:${x.color}"></i>${esc(x.label)}</span>`).join("")}</div>`;
+const anHbars = (rows, label, empty) => rows.length
+  ? `<ul class="an-hbar">${rows.map((r) => `<li><span class="t" title="${esc(r[label])}">${esc(r[label])}</span><span class="n">${r.count}</span><span class="track"><span style="width:${(r.count / rows[0].count) * 100}%"></span></span></li>`).join("")}</ul>`
+  : `<p class="hint">${empty}</p>`;
+
+async function renderAnalytics() {
+  $("#page").classList.add("wide");
+  if (!an.to) Object.assign(an, { from: anDay(29), to: anDay(0) });
+  const presets = [[7, "Last 7 days"], [30, "Last 30 days"], [90, "Last 90 days"]];
+  $("#page").innerHTML = `<h2>Analytics</h2><p class="lead">How your copilot is doing, and which questions it couldn't answer so you know what content to add.</p>
+    <form class="an-bar" id="anForm">
+      <div><label for="anFrom">From</label><input type="date" id="anFrom" value="${an.from}" max="${anDay(0)}" required/></div>
+      <div><label for="anTo">To</label><input type="date" id="anTo" value="${an.to}" max="${anDay(0)}" required/></div>
+      <button class="btn sm" type="submit">Apply</button>
+      <div class="ib-tabs" style="margin:0" id="anPresets">${presets.map(([d, l]) => `<button type="button" data-d="${d}">${l}</button>`).join("")}</div>
+    </form><div id="anBody"><p class="hint">Loading…</p></div>`;
+  const pressed = () => { for (const b of $("#anPresets").querySelectorAll("button")) b.setAttribute("aria-pressed", String(an.to === anDay(0) && an.from === anDay(+b.dataset.d - 1))); };
+  for (const b of $("#anPresets").querySelectorAll("button")) b.onclick = () => { Object.assign(an, { from: anDay(+b.dataset.d - 1), to: anDay(0) }); $("#anFrom").value = an.from; $("#anTo").value = an.to; pressed(); loadAnalytics(); };
+  $("#anForm").onsubmit = (e) => { e.preventDefault(); Object.assign(an, { from: $("#anFrom").value, to: $("#anTo").value }); pressed(); loadAnalytics(); };
+  pressed();
+  await loadAnalytics();
+}
+
+async function loadAnalytics() {
+  const body = $("#anBody");
+  if (!body) return;
+  let r;
+  try { r = await api("GET", "/analytics?" + new URLSearchParams({ from: an.from, to: an.to })); }
+  catch (e) { body.innerHTML = `<div class="error">${esc(e.message)}</div>`; return; }
+  if (!$("#anBody")) return;
+  const s = r.summary;
+  const cards = [
+    ["Total conversations", s.conversations, `${s.inProgress} still in progress`],
+    ["AI resolution rate", `${s.aiResolutionRate}%`, `${s.aiResolved} resolved without a human`],
+    ["Handoff rate", `${s.handoffRate}%`, `${s.handoffs} handed to your team`],
+    ["Actions performed", s.actions, "Changes made in your product"],
+    ["Unanswered questions", s.unanswered, `of ${s.questions} questions asked`],
+  ];
+  const conv = [
+    { label: "AI resolved", color: AN_COLORS.ai, get: (d) => d.aiResolved },
+    { label: "Handed off", color: AN_COLORS.handoff, get: (d) => d.handoffs },
+    { label: "Other", color: AN_COLORS.other, get: (d) => d.conversations - d.aiResolved - d.handoffs },
+  ];
+  const acts = [{ label: "Actions", color: AN_COLORS.actions, get: (d) => d.actions }];
+  const miss = [{ label: "Unanswered", color: AN_COLORS.handoff, get: (d) => d.unanswered }];
+  body.innerHTML = `<div class="an-cards">${cards.map(([l, v, sub]) => `<div class="an-card"><div class="l">${l}</div><div class="v">${esc(v)}</div><p class="hint">${esc(sub)}</p></div>`).join("")}</div>
+    <div class="an-grid">
+      <section class="panel"><h3>Conversations per day</h3>${anLegend(conv)}${anBars(r.daily, conv)}</section>
+      <section class="panel"><h3>Actions performed per day</h3>${anLegend(acts)}${anBars(r.daily, acts)}</section>
+      <section class="panel"><h3>Most asked questions</h3>${anHbars(r.topQuestions, "question", "No questions in this period yet.")}</section>
+      <section class="panel"><h3>Why conversations were handed off</h3>${anHbars(r.handoffReasons, "label", "No handoffs in this period.")}
+        ${r.topActions.length ? `<h3 style="margin-top:20px">Top actions</h3>${anHbars(r.topActions, "action", "")}` : ""}</section>
+    </div>
+    <section class="panel" style="padding:18px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h3 style="margin:0">Unanswered questions</h3><a class="btn sm" href="#/knowledge">Add content in Knowledge</a></div>
+      <p class="hint" style="margin-bottom:10px">Questions the AI couldn't answer. Add a help article or Q&amp;A for these so it can next time.</p>
+      ${r.unansweredQuestions.length ? `${anLegend(miss)}${anBars(r.daily, miss)}<table class="an-table" style="margin-top:12px"><thead><tr><th>Question</th><th class="num">Times asked</th><th>Last asked</th></tr></thead><tbody>
+        ${r.unansweredQuestions.map((q) => `<tr><td>${esc(q.question)}</td><td class="num">${q.count}</td><td>${esc(when(q.lastAskedAt))}</td></tr>`).join("")}</tbody></table>`
+        : `<p class="hint">Nothing unanswered in this period.</p>`}
+    </section>`;
+}
+
+async function renderWidget() {
+  $("#page").classList.add("wide");
+  $("#page").innerHTML = `<h2>Widget</h2><p class="lead">How the chat looks on your website, where it shows, and who your users are.</p>${SKEL}`;
+  const [st, ident, me, keys] = await Promise.all([api("GET", "/settings"), api("GET", "/widget/identity"), api("GET", "/me"), api("GET", "/api-keys")]);
+  wg.st = st; wg.ident = ident; wg.me = me;
+  wg.d = { brandColor: st.brandColor, logoUrl: st.logoUrl || "", position: st.position, launcherIcon: st.launcherIcon, launcherImageUrl: st.launcherImageUrl || "", showOn: st.showOn, pagePatterns: st.pagePatterns || [] };
+  const d = wg.d, owner = me.admin?.role === "owner";
+  $("#page").innerHTML = `<h2>Widget</h2><p class="lead">How the chat looks on your website, where it shows, and who your users are.</p>
+  <div class="wg"><div>
+    <form class="panel" id="wgForm"><h3>Appearance</h3><p class="sub">Changes show in the preview right away. Save to publish them to your website.</p>
+      <div class="grid2"><div><label for="wgColor">Brand color</label><div class="color-row"><input type="color" id="wgColorPick" value="${esc(d.brandColor)}" aria-label="Pick brand color"/><input id="wgColor" value="${esc(d.brandColor)}" maxlength="7" pattern="#[0-9a-fA-F]{6}"/></div></div>
+      <div><label for="wgLogoUrl">Logo</label><input id="wgLogoUrl" type="url" placeholder="https://… or upload" value="${esc(d.logoUrl.startsWith("data:") ? "" : d.logoUrl)}"/>
+        <p class="hint"><input type="file" id="wgLogoFile" accept="image/png,image/jpeg,image/gif,image/webp" style="width:auto"/> <button type="button" class="btn ghost sm" id="wgLogoClear">Remove</button></p></div></div>
+      <fieldset style="border:0;padding:0;margin:14px 0 0"><legend style="font-weight:600;font-size:14px">Position</legend>
+        <div class="radios">${[["right", "Bottom right"], ["left", "Bottom left"]].map(([v, l]) => `<label><input type="radio" name="wgPos" value="${v}" ${d.position === v ? "checked" : ""}/>${l}</label>`).join("")}</div></fieldset>
+      <fieldset style="border:0;padding:0;margin:14px 0 0"><legend style="font-weight:600;font-size:14px">Launcher icon</legend>
+        <div class="radios icon-pick">${Object.keys(W_ICONS).map((k) => `<label title="${k}"><input type="radio" name="wgIcon" value="${k}" ${d.launcherIcon === k ? "checked" : ""}/>${wicon(k)}<span class="sr">${k}</span></label>`).join("")}<label><input type="radio" name="wgIcon" value="custom" ${d.launcherIcon === "custom" ? "checked" : ""}/>Custom image</label></div>
+        <p class="hint" id="wgIconImg" ${d.launcherIcon === "custom" ? "" : "hidden"}><input type="file" id="wgIconFile" accept="image/png,image/jpeg,image/gif,image/webp" style="width:auto"/> Square image, at least 120×120 px.</p></fieldset>
+      <h3 class="section-title">Where it shows</h3>
+      <label for="wgShowOn">Show the widget on</label><select id="wgShowOn">${[["all", "All pages"], ["only", "Only these pages"], ["except", "All pages except these"]].map(([v, l]) => `<option value="${v}" ${d.showOn === v ? "selected" : ""}>${l}</option>`).join("")}</select>
+      <div id="wgPagesBox" ${d.showOn === "all" ? "hidden" : ""}><label for="wgPages">Page paths</label><textarea id="wgPages" rows="3" placeholder="/pricing\n/docs/*\n/app/*">${esc(d.pagePatterns.join("\n"))}</textarea><p class="hint">One path per line. Use * as a wildcard, e.g. /docs/* matches every docs page.</p></div>
+      <label for="wgDomains">Allowed website domains</label><input id="wgDomains" value="${esc((st.allowedDomains || []).join(", "))}" placeholder="www.yourcompany.com, app.yourcompany.com"/><p class="hint">The widget only works on these domains.</p>
+      <div class="error" id="wgError" hidden></div><div class="ok-msg" id="wgOk" hidden></div>
+      <div class="actions-row"><span class="dirty" id="wgDirty" hidden>Unsaved changes</span><span></span><button class="btn" id="wgSave">Save</button></div>
+    </form>
+
+    <section class="panel" style="margin-top:20px"><h3>Install</h3><p class="sub">Paste this before <code>&lt;/body&gt;</code> on every page of your website.</p>
+      <div id="wgKeys"></div></section>
+
+    <section class="panel" style="margin-top:20px" id="wgIdent"></section>
+
+    <section class="panel" style="margin-top:20px"><h3>Debug mode</h3>
+      <p class="sub">Your users only see friendly messages and short status lines like “Updating invoice…”. Debug mode also shows the raw tool calls and errors in the chat, to help you troubleshoot. They are always in the server logs.</p>
+      <label for="wgDebug">Show raw tool calls in the widget</label>
+      <select id="wgDebug">${[["off", "Off (recommended)"], ["url", "Only on pages opened with ?debug=1"], ["on", "Always, for every visitor"]].map(([v, l]) => `<option value="${v}" ${(wg.st.debugMode || "off") === v ? "selected" : ""}>${l}</option>`).join("")}</select>
+      <p class="hint">Anyone who adds ?debug=1 to the page address will see the details while this is set to “Only on pages opened with ?debug=1”. Turn it off when you're done.</p>
+      <div class="ok-msg" id="wgDebugOk" hidden></div></section>
+  </div>
+  <aside class="panel wg-prev" aria-label="Live preview"><div class="bar"><strong>Live preview</strong><label class="check"><input type="checkbox" id="wgOpen" ${wg.open ? "checked" : ""}/> Show chat open</label></div><iframe id="wgFrame" title="Widget preview"></iframe></aside></div>`;
+
+  const form = $("#wgForm");
+  const sync = () => {
+    wg.d = { ...wg.d, brandColor: $("#wgColor").value.trim(), position: document.querySelector('[name="wgPos"]:checked').value, launcherIcon: document.querySelector('[name="wgIcon"]:checked').value,
+      showOn: $("#wgShowOn").value, pagePatterns: $("#wgPages").value.split("\n").map((x) => x.trim()).filter(Boolean) };
+    $("#wgPagesBox").hidden = wg.d.showOn === "all"; $("#wgIconImg").hidden = wg.d.launcherIcon !== "custom";
+    $("#wgDirty").hidden = false; schedulePreview();
+  };
+  form.oninput = form.onchange = (e) => { if (e.target.type === "file") return; sync(); };
+  $("#wgColorPick").oninput = (e) => { $("#wgColor").value = e.target.value; sync(); };
+  $("#wgColor").addEventListener("input", (e) => { if (/^#[0-9a-f]{6}$/i.test(e.target.value)) $("#wgColorPick").value = e.target.value; });
+  $("#wgLogoUrl").addEventListener("input", (e) => { wg.d.logoUrl = e.target.value.trim(); });
+  $("#wgLogoFile").onchange = async (e) => { try { wg.d.logoUrl = await imgToData(e.target.files[0]); $("#wgLogoUrl").value = ""; sync(); } catch (err) { wgErr(err.message); e.target.value = ""; } };
+  $("#wgLogoClear").onclick = () => { wg.d.logoUrl = ""; $("#wgLogoUrl").value = ""; $("#wgLogoFile").value = ""; sync(); };
+  $("#wgIconFile").onchange = async (e) => { try { wg.d.launcherImageUrl = await imgToData(e.target.files[0]); sync(); } catch (err) { wgErr(err.message); e.target.value = ""; } };
+  $("#wgOpen").onchange = (e) => { wg.open = e.target.checked; drawPreviewFrame(); };
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    $("#wgError").hidden = true; $("#wgOk").hidden = true;
+    const btn = $("#wgSave"); btn.disabled = true;
+    try {
+      wg.st = await api("PATCH", "/settings", { ...wg.d, allowedDomains: $("#wgDomains").value });
+      $("#wgDirty").hidden = true; $("#wgOk").textContent = "Saved. Your website picks up the changes on the next page load."; $("#wgOk").hidden = false;
+    } catch (err) { wgErr(err.message); } finally { btn.disabled = false; }
+  };
+  drawKeys(keys); drawIdentity(owner); drawPreviewFrame();
+  $("#wgDebug").onchange = async (e) => {
+    try { wg.st = await api("PATCH", "/settings", { debugMode: e.target.value }); $("#wgDebugOk").textContent = "Saved."; $("#wgDebugOk").hidden = false; }
+    catch (err) { UI.toast(err.message, "error"); e.target.value = wg.st.debugMode || "off"; }
+  };
+}
+const wgErr = (m) => { $("#wgError").textContent = m; $("#wgError").hidden = false; };
+const schedulePreview = () => { clearTimeout(wg.t); wg.t = setTimeout(drawPreviewFrame, 150); };
+
+// The real widget script inside an iframe, in preview mode (no requests are made)
+function drawPreviewFrame() {
+  const d = wg.d, st = wg.st;
+  const opts = { preview: true, storageKey: "wg-preview-" + Date.now(), title: st.assistantName, avatarUrl: st.avatarUrl, greeting: st.welcomeMessage, brandColor: /^#[0-9a-f]{6}$/i.test(d.brandColor) ? d.brandColor : st.brandColor,
+    logoUrl: d.logoUrl, position: d.position, launcherIcon: d.launcherIcon, launcherImageUrl: d.launcherImageUrl, examples: ["How do I reset my password?", "What plans do you offer?"] };
+  const json = JSON.stringify(opts).replace(/</g, "\\u003c");
+  $("#wgFrame").srcdoc = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;font:15px system-ui,sans-serif;color:#555;background:#f6f7fb;height:100vh}.fake{padding:28px;max-width:320px}.fake i{display:block;height:10px;background:#e3e5ee;border-radius:5px;margin:12px 0}</style></head>
+<body><div class="fake"><b>Your website</b><i style="width:80%"></i><i></i><i style="width:60%"></i></div>
+<script src="${location.origin}/copilot-widget.js"><\/script><script>const w = CopilotWidget.mount(${json}); ${wg.open ? "w.open();" : ""}<\/script></body></html>`;
+}
+
+function drawKeys(keys) {
+  const active = keys.filter((k) => !k.revokedAt);
+  $("#wgKeys").innerHTML = `${UI.codeBlock(`<script src="${location.origin}/copilot-widget.js" data-site-key="YOUR_SITE_KEY" async><\/script>`, "HTML", "wgSnippet")}
+    <table><thead><tr><th>Site key</th><th>Created</th><th>Last used</th><th></th></tr></thead><tbody>${active.map((k) => `<tr><td><code>${esc(k.prefix)}…</code> ${esc(k.name)}</td><td>${esc(when(k.createdAt))}</td><td>${k.lastUsedAt ? esc(when(k.lastUsedAt)) : "—"}</td><td><button class="btn ghost sm" data-revoke="${k.id}">Revoke</button></td></tr>`).join("") || `<tr><td colspan="4" class="hint">No active site keys.</td></tr>`}</tbody></table>
+    <p style="margin-top:12px"><button class="btn ghost sm" id="wgNewKey">Create a site key</button> <span class="hint">The full key is shown once.</span></p>`;
+  $("#wgNewKey").onclick = async () => {
+    try {
+      const k = await api("POST", "/api-keys", { name: "Website embed (site key)" });
+      drawKeys(await api("GET", "/api-keys"));
+      UI.setCode($("#wgSnippet"), `<script src="${location.origin}/copilot-widget.js" data-site-key="${k.key}" async><\/script>`);
+      UI.toast("Site key created. Copy the snippet now: the full key is shown once.", "success", 6000);
+    } catch (err) { UI.toast(err.message, "error"); }
+  };
+  for (const b of document.querySelectorAll("[data-revoke]")) b.onclick = async () => { if (!await UI.uiConfirm("Websites using this key stop showing the copilot.", { title: "Revoke site key?", confirmLabel: "Revoke" })) return; await api("DELETE", "/api-keys/" + b.dataset.revoke).catch((e) => UI.toast(e.message, "error")); drawKeys(await api("GET", "/api-keys")); };
+}
+
+function drawIdentity(owner) {
+  const id = wg.ident;
+  $("#wgIdent").innerHTML = `<h3>Identity verification</h3>
+    <p class="sub">Tell the copilot who is signed in, so it can act for them with their permissions. Your server signs each user with a secret key, so nobody can pretend to be someone else. Visitors who aren't signed in only get answers from your knowledge base, never actions.</p>
+    <label>Secret key</label>
+    <div class="secret"><code id="wgSecret">${id.configured ? "••••••••••••••••••••••••" : "Not created yet"}</code>${owner ? `<button type="button" class="btn ghost sm" id="wgReveal">${id.configured ? "Reveal" : "Create"}</button>${id.configured ? `<button type="button" class="btn ghost sm" id="wgRotate">Rotate</button>` : ""}` : ""}</div>
+    <p class="hint">Keep it on your server only. Never put it in browser code.${owner ? "" : " Only the account owner can view it."}</p>
+    <label class="check" style="margin-top:12px"><input type="checkbox" id="wgEnforce" ${id.enforced ? "checked" : ""} ${id.configured ? "" : "disabled"}/> Require verified identity for actions (ignore sign-in cookies or tokens sent from the browser)</label>
+    <label for="wgRole">Role for signed users without a role</label><select id="wgRole"><option value="">None (no actions)</option>${id.roles.map((r) => `<option ${id.defaultRole === r ? "selected" : ""}>${esc(r)}</option>`).join("")}</select>
+    <p class="hint">${id.roles.length ? `Permissions come from your role map (Setup → Permissions): ${id.roles.map(esc).join(", ")}.` : "Map roles to permissions in Setup → Permissions so verified users can take actions."}</p>
+    <div class="ok-msg" id="wgIdOk" hidden></div>
+    <details open><summary>1. Sign the user on your server</summary>
+${UI.codeBlock(`// Node.js
+const crypto = require("crypto");
+const hash = crypto.createHmac("sha256", process.env.COPILOT_IDENTITY_SECRET)
+  .update(\`\${user.id}|\${user.email}|\${user.role}\`).digest("hex");
+
+# Python
+import hmac, hashlib, os
+hash = hmac.new(os.environ["COPILOT_IDENTITY_SECRET"].encode(),
+  f"{user.id}|{user.email}|{user.role}".encode(), hashlib.sha256).hexdigest()
+
+// PHP
+$hash = hash_hmac("sha256", "{$user->id}|{$user->email}|{$user->role}", getenv("COPILOT_IDENTITY_SECRET"));`, "Server")}
+<p class="hint">Sign exactly <code>id|email|role</code>. Use an empty string for a missing part (e.g. <code>42|ann@acme.com|</code>).</p></details>
+    <details><summary>2. Pass it to the widget</summary>
+${UI.codeBlock(`<script>
+  window.CopilotConfig = { user: { id: "42", email: "ann@acme.com", role: "admin", name: "Ann", hash: "<hash from your server>" } };
+<\/script>
+<\!-- then the install snippet -->
+
+// Single-page apps, after login / logout:
+copilot.identify({ id, email, role, name, hash });
+copilot.identify(null);`, "HTML")}</details>`;
+  const reveal = async (rotate) => {
+    if (rotate && !await UI.uiConfirm("Signatures made with the old secret stop working immediately.", { title: "Rotate the secret?", confirmLabel: "Rotate" })) return;
+    try { const r = await api("POST", "/widget/identity/secret", { rotate }); wg.ident = { ...wg.ident, configured: true }; drawIdentity(owner); $("#wgSecret").textContent = r.secret; $("#wgEnforce").disabled = false; }
+    catch (err) { UI.toast(err.message, "error"); }
+  };
+  if ($("#wgReveal")) $("#wgReveal").onclick = () => reveal(false);
+  if ($("#wgRotate")) $("#wgRotate").onclick = () => reveal(true);
+  const saveId = async () => {
+    try { await api("PATCH", "/settings", { identityEnforced: $("#wgEnforce").checked, identityDefaultRole: $("#wgRole").value }); wg.ident = { ...wg.ident, enforced: $("#wgEnforce").checked, defaultRole: $("#wgRole").value }; $("#wgIdOk").textContent = "Saved."; $("#wgIdOk").hidden = false; }
+    catch (err) { UI.toast(err.message, "error"); }
+  };
+  $("#wgEnforce").onchange = saveId; $("#wgRole").onchange = saveId;
+}
+
+function route() {
+  if ($("#shell").hidden) return;
+  const [id, sub] = location.hash.replace(/^#\//, "").split("/");
+  const page = PAGES.find((p) => p.id === id) || PAGES[0];
+  for (const a of document.querySelectorAll("#nav a")) a.toggleAttribute("aria-current", a.dataset.id === page.id), a.dataset.id === page.id && a.setAttribute("aria-current", "page");
+  document.title = `${page.label} · Copilot Admin`;
+  $("#crumb-page").textContent = page.label;
+  setNav(false);
+  $("#page").classList.remove("wide");
+  if (page.id === "setup") return renderSetup();
+  if (page.id === "knowledge") return renderKnowledge();
+  if (page.id === "widget") return renderWidget().catch((e) => { $("#page").innerHTML = `<div class="error">${esc(e.message)}</div>`; });
+  if (page.id === "inbox") { if (ib.es && $("#ibList") && sub) return openConversation(sub); return renderInbox(sub).catch((e) => { $("#page").innerHTML = `<div class="error">${esc(e.message)}</div>`; }); }
+  if (ib.es) { ib.es.close(); ib.es = null; }
+  if (page.id === "analytics") return renderAnalytics().catch((e) => { $("#page").innerHTML = `<div class="error">${esc(e.message)}</div>`; });
+  if (page.id === "ai-settings") return renderAiSettings().catch((e) => { $("#page").innerHTML = `<div class="error">${esc(e.message)}</div>`; });
+  $("#page").innerHTML = `<h2>${esc(page.label)}</h2><p class="lead">${esc(page.lead)}</p><div class="placeholder">Coming soon.</div>`;
+  document.title = `${page.label} · Copilot Admin`;
+}
+addEventListener("hashchange", route);
+
+api("GET", "/me").then(showShell).catch(showAuth);
+</script>
+</body>
+</html>

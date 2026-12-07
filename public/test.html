@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Client Test Site</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; color: #1f2937; background: #fff; }
+  a { color: inherit; text-decoration: none; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+  header { border-bottom: 1px solid #e5e7eb; background: #fff; position: sticky; top: 0; z-index: 1; }
+  header .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; }
+  .logo { font-weight: 800; font-size: 20px; letter-spacing: -.02em; }
+  .logo span { color: #2563eb; }
+  nav { display: flex; gap: 24px; font-size: 15px; color: #4b5563; }
+  nav a:hover { color: #111827; }
+  .btn { display: inline-block; padding: 10px 18px; border-radius: 8px; background: #2563eb; color: #fff; font-weight: 600; }
+  .btn.ghost { background: transparent; color: #2563eb; border: 1px solid #bfdbfe; }
+  .hero { background: linear-gradient(180deg, #eff6ff, #fff); padding: 88px 0 72px; }
+  .hero h1 { font-size: 44px; line-height: 1.15; letter-spacing: -.03em; margin: 0 0 16px; max-width: 640px; }
+  .hero p { font-size: 19px; color: #4b5563; max-width: 560px; margin: 0 0 28px; }
+  .hero .ctas { display: flex; gap: 12px; flex-wrap: wrap; }
+  section.features { padding: 64px 0; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; }
+  .card { border: 1px solid #e5e7eb; border-radius: 12px; padding: 24px; }
+  .card h3 { margin: 0 0 8px; font-size: 18px; }
+  .card p { margin: 0; color: #6b7280; }
+  .band { background: #f9fafb; padding: 56px 0; }
+  .band h2 { margin: 0 0 12px; font-size: 28px; }
+  .band p { color: #4b5563; max-width: 720px; }
+  footer { border-top: 1px solid #e5e7eb; padding: 28px 0; color: #9ca3af; font-size: 14px; }
+  @media (max-width: 640px) { nav { display: none; } .hero h1 { font-size: 32px; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <a class="logo" href="#">Client <span>Test Site</span></a>
+    <nav aria-label="Main">
+      <a href="#features">Features</a>
+      <a href="#pricing">Pricing</a>
+      <a href="#about">About</a>
+      <a href="#contact">Contact</a>
+    </nav>
+    <a class="btn" href="#signup">Sign up</a>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="wrap">
+      <h1>Run your campaigns from one simple dashboard</h1>
+      <p>Plan, launch and track every campaign in one place. Invite your team, manage invoices and see results in real time.</p>
+      <div class="ctas"><a class="btn" href="#signup">Start free trial</a><a class="btn ghost" href="#features">See features</a></div>
+    </div>
+  </section>
+
+  <section class="features" id="features">
+    <div class="wrap grid">
+      <div class="card"><h3>Campaigns</h3><p>Create and schedule campaigns in minutes, with budgets and targets for each one.</p></div>
+      <div class="card"><h3>Publishers</h3><p>Keep every publisher, contact and contract in one searchable list.</p></div>
+      <div class="card"><h3>Invoices</h3><p>Send invoices, track payments and mark them paid with one click.</p></div>
+      <div class="card"><h3>Team roles</h3><p>Give admins, managers and finance the access they need, and nothing more.</p></div>
+    </div>
+  </section>
+
+  <section class="band" id="pricing">
+    <div class="wrap">
+      <h2>Simple pricing</h2>
+      <p>Starter is free for up to 3 users. Pro is $29 per user per month and includes unlimited campaigns, invoices and priority support.</p>
+    </div>
+  </section>
+
+  <section class="features" id="about">
+    <div class="wrap">
+      <h2>About us</h2>
+      <p>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Integer posuere erat a ante venenatis dapibus. Donec ullamcorper nulla non metus auctor fringilla. Questions? Use the chat in the bottom-right corner.</p>
+    </div>
+  </section>
+</main>
+
+<footer id="contact"><div class="wrap">© 2026 Client Test Site · hello@client-test.example</div></footer>
+
+<!-- Same-origin embed: works on localhost and on the deployed domain. pk_demo_local is the demo tenant's site key (DEMO_KEY). -->
+<script src="/copilot-widget.js" data-site-key="pk_demo_local" async></script>
+</body>
+</html>

@@ -1,0 +1,234 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "Demo Ad Panel API",
+    "description": "A small ad-tech panel with advertisers, publishers, campaigns and invoices.",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/api/advertisers": {
+      "get": {
+        "operationId": "listAdvertisers",
+        "summary": "List all advertisers"
+      },
+      "post": {
+        "operationId": "createAdvertiser",
+        "summary": "Create a new advertiser",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "Advertiser company name"
+                  },
+                  "email": {
+                    "type": "string",
+                    "description": "Contact email"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/publishers": {
+      "get": {
+        "operationId": "listPublishers",
+        "summary": "List all publishers"
+      },
+      "post": {
+        "operationId": "createPublisher",
+        "summary": "Create a new publisher",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "Publisher name"
+                  },
+                  "email": {
+                    "type": "string",
+                    "description": "Contact email"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/campaigns": {
+      "get": {
+        "operationId": "listCampaigns",
+        "summary": "List all campaigns"
+      },
+      "post": {
+        "operationId": "createCampaign",
+        "summary": "Create a new campaign for an advertiser",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "advertiserId"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "Campaign name"
+                  },
+                  "advertiserId": {
+                    "type": "integer",
+                    "description": "ID of the advertiser who owns this campaign"
+                  },
+                  "payout": {
+                    "type": "number",
+                    "description": "Payout per conversion in INR"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "paused"
+                    ],
+                    "description": "Campaign status"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/campaigns/{id}": {
+      "patch": {
+        "operationId": "updateCampaign",
+        "summary": "Edit an existing campaign (name, payout, status or assigned publishers)",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Campaign ID"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "payout": {
+                    "type": "number"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "paused"
+                    ]
+                  },
+                  "publisherIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer"
+                    },
+                    "description": "IDs of publishers assigned to this campaign"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/invoices": {
+      "get": {
+        "operationId": "listInvoices",
+        "summary": "List all invoices"
+      },
+      "post": {
+        "operationId": "createInvoice",
+        "summary": "Create an invoice for an advertiser",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "advertiserId",
+                  "amount"
+                ],
+                "properties": {
+                  "advertiserId": {
+                    "type": "integer",
+                    "description": "Advertiser ID"
+                  },
+                  "amount": {
+                    "type": "number",
+                    "description": "Invoice amount in INR"
+                  },
+                  "month": {
+                    "type": "string",
+                    "description": "Billing month, e.g. 2026-12"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/invoices/{id}/mark-paid": {
+      "post": {
+        "operationId": "markInvoicePaid",
+        "summary": "Mark an invoice as paid (sets status to paid and records paidAt)",
+        "x-permission": "invoices:mark_paid",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  },
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ]
+}

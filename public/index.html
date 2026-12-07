@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="light dark" />
+<title>Copilot · The AI copilot that takes real actions in your SaaS</title>
+<meta name="description" content="Add an AI copilot to your SaaS with one script tag. It answers from your docs and performs real actions in your product, with your users' own permissions." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="/ui.css" />
+<script src="/ui.js"></script>
+<style>
+  html { scroll-behavior: smooth; scroll-padding-top: 80px; }
+  body { background: var(--surface); }
+  .container { max-width: 1160px; margin: 0 auto; padding: 0 var(--space-6); }
+  section { padding: var(--space-10) 0; }
+  .eyebrow { display: inline-block; font-size: var(--text-sm); font-weight: 600; color: var(--accent-text); margin-bottom: var(--space-3); }
+  .section-head { max-width: 640px; margin: 0 auto var(--space-8); text-align: center; }
+  .section-head h2 { font-size: var(--text-3xl); letter-spacing: -.025em; margin-bottom: var(--space-3); }
+  .section-head p { color: var(--muted); font-size: var(--text-lg); line-height: 1.6; }
+  .alt { background: var(--bg); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+
+  .skip { position: absolute; left: 16px; top: -48px; z-index: 100; padding: 8px 14px; border-radius: var(--radius-sm); background: var(--primary); color: #fff; }
+  .skip:focus { top: 12px; }
+  /* Nav */
+  .nav { position: sticky; top: 0; z-index: 50; background: color-mix(in srgb, var(--surface) 80%, transparent); backdrop-filter: saturate(180%) blur(12px); border-bottom: 1px solid transparent; transition: border-color var(--dur) var(--ease); }
+  .nav.scrolled { border-bottom-color: var(--border); }
+  .nav .container { display: flex; align-items: center; gap: var(--space-6); height: 64px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: var(--text-md); color: var(--text); text-decoration: none !important; }
+  .brand .logo-mark { width: 28px; height: 28px; border-radius: 8px; } .brand .logo-mark svg { width: 16px; height: 16px; }
+  .nav-links { display: flex; gap: var(--space-1); }
+  .nav-links a { padding: 6px 12px; border-radius: var(--radius-sm); color: var(--muted); font-size: var(--text-base); font-weight: 500; text-decoration: none; transition: color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease); }
+  .nav-links a:hover { color: var(--text); background: var(--surface-2); }
+  .nav-cta { margin-left: auto; display: flex; align-items: center; gap: var(--space-2); }
+  .nav-cta .login { color: var(--muted); font-weight: 500; padding: 6px 12px; }
+  .nav-cta .login:hover { color: var(--text); text-decoration: none; }
+
+  /* Hero */
+  .hero { position: relative; padding: var(--space-9) 0 var(--space-10); overflow: hidden; }
+  .hero::before { content: ""; position: absolute; inset: -40% 0 auto; height: 900px; pointer-events: none;
+    background: radial-gradient(600px 400px at 50% 30%, color-mix(in srgb, var(--brand-500) 12%, transparent), transparent 70%); }
+  .hero::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .5;
+    background-image: linear-gradient(var(--border) 1px, transparent 1px), linear-gradient(90deg, var(--border) 1px, transparent 1px); background-size: 48px 48px;
+    mask-image: radial-gradient(ellipse 70% 50% at 50% 0%, #000 30%, transparent 75%); -webkit-mask-image: radial-gradient(ellipse 70% 50% at 50% 0%, #000 30%, transparent 75%); }
+  .hero .container { position: relative; z-index: 1; }
+  .hero-copy { max-width: 820px; margin: 0 auto; text-align: center; }
+  .pill-link { display: inline-flex; align-items: center; gap: var(--space-2); padding: 4px 6px 4px 12px; margin-bottom: var(--space-5); border: 1px solid var(--border); border-radius: 99px; background: var(--surface); font-size: var(--text-sm); color: var(--muted); box-shadow: var(--shadow-xs); text-decoration: none !important; transition: border-color var(--dur-fast) var(--ease); }
+  .pill-link:hover { border-color: var(--border-strong); color: var(--text); }
+  .pill-link b { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 99px; background: var(--primary-soft); color: var(--accent-text); font-weight: 500; font-size: var(--text-xs); }
+  .pill-link b svg { width: 12px; height: 12px; }
+  .hero h1 { font-size: clamp(36px, 6vw, var(--text-5xl)); line-height: 1.08; letter-spacing: -.035em; font-weight: 700; margin-bottom: var(--space-5); }
+  .hero h1 .grad { background: linear-gradient(120deg, var(--brand-600), var(--brand-400)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  :root[data-theme="dark"] .hero h1 .grad { background-image: linear-gradient(120deg, var(--brand-300), var(--brand-500)); }
+  .hero-sub { font-size: clamp(16px, 2vw, 19px); line-height: 1.6; color: var(--muted); max-width: 600px; margin: 0 auto var(--space-6); }
+  .hero-ctas { display: flex; justify-content: center; gap: var(--space-3); flex-wrap: wrap; }
+  .hero-note { margin-top: var(--space-4); font-size: var(--text-sm); color: var(--subtle); }
+
+  /* Product mock */
+  .mock { position: relative; max-width: 1040px; margin: var(--space-9) auto 0; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-lg); overflow: hidden; }
+  .mock-bar { display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 var(--space-4); border-bottom: 1px solid var(--border); background: var(--surface-2); }
+  .mock-bar i { width: 10px; height: 10px; border-radius: 50%; background: var(--surface-3); }
+  .mock-bar span { margin: 0 auto; font-size: var(--text-xs); color: var(--subtle); padding: 3px 40px; border-radius: 6px; background: var(--surface); border: 1px solid var(--border); }
+  .mock-body { display: grid; grid-template-columns: 180px 1fr; min-height: 460px; }
+  .mock-side { border-right: 1px solid var(--border); padding: var(--space-4) var(--space-3); display: grid; align-content: start; gap: 4px; background: var(--bg); }
+  .mock-side div { height: 30px; border-radius: 6px; display: flex; align-items: center; gap: 8px; padding: 0 10px; font-size: var(--text-sm); color: var(--muted); }
+  .mock-side div.on { background: var(--primary-soft); color: var(--accent-text); font-weight: 500; }
+  .mock-side svg { width: 15px; height: 15px; }
+  .mock-main { padding: var(--space-5); padding-right: 400px; }
+  .mock-main h3 { font-size: var(--text-md); margin-bottom: var(--space-3); }
+  .mock-main table { font-size: var(--text-sm); border: 1px solid var(--border); border-radius: var(--radius-sm); border-collapse: separate; border-spacing: 0; overflow: hidden; }
+  .mock-main td, .mock-main th { padding: 9px 12px; }
+  .mock-main tr.hl td { background: color-mix(in srgb, var(--success-bg) 70%, transparent); }
+  .mock-chat { position: absolute; right: var(--space-5); bottom: var(--space-5); width: 360px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-lg); overflow: hidden; }
+  .mc-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; background: var(--primary); color: #fff; font-weight: 600; font-size: var(--text-sm); }
+  .mc-head .av { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: rgb(255 255 255 / .18); }
+  .mc-head .av svg { width: 14px; height: 14px; }
+  .mc-head small { display: block; font-weight: 400; opacity: .8; font-size: 11px; }
+  .mc-body { padding: 14px; display: grid; gap: 10px; background: var(--bg); font-size: var(--text-sm); }
+  .bubble { max-width: 85%; padding: 8px 12px; border-radius: 14px; line-height: 1.5; }
+  .bubble.u { justify-self: end; background: var(--primary); color: #fff; border-bottom-right-radius: 4px; }
+  .bubble.a { justify-self: start; background: var(--surface); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+  .action-card { justify-self: start; width: 88%; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); padding: 12px; }
+  .action-card .ac-t { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: var(--text-xs); color: var(--muted); margin-bottom: 8px; }
+  .action-card .ac-t svg { width: 14px; height: 14px; color: var(--accent-text); }
+  .action-card .diff { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; font-size: var(--text-xs); margin-bottom: 10px; }
+  .action-card .diff span { color: var(--muted); }
+  .action-card .row { display: flex; gap: 6px; }
+  .action-card .btn { min-height: 26px; padding: 0 10px; font-size: var(--text-xs); }
+  .status-line { justify-self: start; display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-xs); color: var(--success); font-weight: 500; }
+  .status-line svg { width: 14px; height: 14px; }
+  .mc-input { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--border); color: var(--subtle); font-size: var(--text-sm); }
+  .mc-input span { flex: 1; }
+  .mc-input i { width: 26px; height: 26px; border-radius: 8px; background: var(--primary); display: grid; place-items: center; color: #fff; }
+  .mc-input i svg { width: 14px; height: 14px; }
+
+  /* Logos strip */
+
+  /* Steps */
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-5); counter-reset: st; }
+  .step { padding: var(--space-6); }
+  .step .num { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--primary-soft); color: var(--accent-text); font-weight: 600; margin-bottom: var(--space-5); border: 1px solid var(--primary-soft-border); }
+  .step h3 { font-size: var(--text-lg); margin-bottom: var(--space-2); }
+  .step p { color: var(--muted); }
+  .step code { font-size: 11.5px; }
+
+  /* Features */
+  .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+  .feature { background: var(--surface); padding: var(--space-6); transition: background-color var(--dur) var(--ease); }
+  .feature:hover { background: var(--bg); }
+  .feature .fi { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; margin-bottom: var(--space-4); background: var(--surface-2); border: 1px solid var(--border); color: var(--text); }
+  .feature .fi svg { width: 20px; height: 20px; }
+  .feature h3 { font-size: var(--text-md); margin-bottom: 6px; }
+  .feature p { color: var(--muted); font-size: var(--text-base); }
+
+  /* Comparison */
+  .compare { max-width: 880px; margin: 0 auto; border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; background: var(--surface); box-shadow: var(--shadow-sm); }
+  .compare table { font-size: var(--text-base); }
+  .compare th, .compare td { padding: 14px 20px; }
+  .compare thead th { font-size: var(--text-sm); color: var(--text); font-weight: 600; background: var(--surface-2); }
+  .compare thead th.ours { color: var(--accent-text); }
+  .compare td:not(:first-child), .compare th:not(:first-child) { text-align: center; width: 24%; }
+  .compare td.ours { background: color-mix(in srgb, var(--primary-soft) 60%, transparent); }
+  .yes, .no { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; }
+  .yes { background: var(--success-bg); color: var(--success); } .no { background: var(--surface-2); color: var(--subtle); }
+  .yes svg, .no svg { width: 14px; height: 14px; }
+
+  /* Security */
+  .security { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-9); align-items: center; }
+  .security h2 { font-size: var(--text-3xl); letter-spacing: -.025em; margin-bottom: var(--space-4); }
+  .security > div > p { color: var(--muted); font-size: var(--text-lg); margin-bottom: var(--space-6); }
+  .sec-list { display: grid; gap: var(--space-5); list-style: none; margin: 0; padding: 0; }
+  .sec-list li { display: grid; grid-template-columns: 36px 1fr; gap: var(--space-4); }
+  .sec-list .ic { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--surface-2); border: 1px solid var(--border); }
+  .sec-list .ic svg { width: 18px; height: 18px; }
+  .sec-list h3 { font-size: var(--text-md); margin-bottom: 2px; }
+  .sec-list p { color: var(--muted); }
+  .sec-visual { padding: var(--space-6); }
+  .sec-visual .line { display: flex; align-items: center; gap: var(--space-3); padding: 12px 0; border-bottom: 1px solid var(--border); font-size: var(--text-sm); }
+  .sec-visual .line:last-child { border-bottom: 0; }
+  .sec-visual .line code { flex: 1; }
+  .sec-visual h3 { font-size: var(--text-sm); color: var(--muted); font-weight: 500; margin-bottom: var(--space-2); }
+
+  /* Pricing */
+  .pricing { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-5); align-items: stretch; }
+  .plan { position: relative; display: flex; flex-direction: column; padding: var(--space-6); }
+  .plan.featured { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary), var(--shadow-md); }
+  .plan .badge { position: absolute; top: -11px; left: var(--space-6); background: var(--primary); color: #fff; border-color: var(--primary); }
+  .plan .badge::before { display: none; }
+  .plan h3 { font-size: var(--text-md); margin-bottom: 4px; }
+  .plan .desc { color: var(--muted); font-size: var(--text-sm); min-height: 42px; }
+  .plan .price { display: flex; align-items: baseline; gap: 4px; margin: var(--space-5) 0; }
+  .plan .price b { font-size: var(--text-4xl); font-weight: 700; letter-spacing: -.03em; line-height: 1; }
+  .plan .price span { color: var(--muted); font-size: var(--text-sm); }
+  .plan ul { list-style: none; margin: var(--space-5) 0 0; padding: var(--space-5) 0 0; border-top: 1px solid var(--border); display: grid; gap: var(--space-3); font-size: var(--text-base); }
+  .plan li { display: flex; gap: var(--space-2); align-items: flex-start; }
+  .plan li svg { width: 16px; height: 16px; color: var(--accent-text); margin-top: 3px; }
+
+  /* FAQ */
+  .faq { max-width: 760px; margin: 0 auto; border-top: 1px solid var(--border); }
+  .faq details { border-bottom: 1px solid var(--border); }
+  .faq summary { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding: var(--space-5) 0; cursor: pointer; list-style: none; font-weight: 500; font-size: var(--text-md); border-radius: 4px; }
+  .faq summary::-webkit-details-marker { display: none; }
+  .faq summary svg { width: 18px; height: 18px; color: var(--muted); transition: transform var(--dur) var(--ease); }
+  .faq details[open] summary svg { transform: rotate(180deg); }
+  .faq details p { padding: 0 0 var(--space-5); color: var(--muted); max-width: 680px; }
+
+  /* CTA + footer */
+  .cta { text-align: center; padding: var(--space-9) var(--space-6); border-radius: var(--radius-lg); border: 1px solid var(--border); background: radial-gradient(600px 300px at 50% 0%, color-mix(in srgb, var(--brand-500) 14%, transparent), transparent 70%), var(--bg); }
+  .cta h2 { font-size: var(--text-3xl); letter-spacing: -.025em; margin-bottom: var(--space-3); }
+  .cta p { color: var(--muted); font-size: var(--text-lg); margin-bottom: var(--space-6); }
+  footer { border-top: 1px solid var(--border); padding: var(--space-8) 0; font-size: var(--text-sm); color: var(--muted); }
+  footer .container { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: var(--space-6); }
+  footer h4 { font-size: var(--text-sm); font-weight: 600; margin-bottom: var(--space-3); color: var(--text); }
+  footer ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+  footer a { color: var(--muted); }
+  footer a:hover { color: var(--text); }
+  footer .brand { margin-bottom: var(--space-3); }
+  .foot-bottom { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: var(--space-4); padding-top: var(--space-6); border-top: 1px solid var(--border); color: var(--subtle); }
+
+  @media (max-width: 1024px) {
+    .mock-main { padding-right: var(--space-5); }
+    .mock-chat { position: relative; right: auto; bottom: auto; margin: 0 var(--space-5) var(--space-5) auto; }
+    .mock-body { grid-template-columns: minmax(0, 1fr); } .mock-side { display: none; }
+    .mock-main { overflow-x: auto; }
+    .features { grid-template-columns: 1fr 1fr; }
+    .security { grid-template-columns: 1fr; gap: var(--space-7); }
+  }
+  @media (max-width: 860px) {
+    .nav-links { display: none; }
+    .steps, .pricing { grid-template-columns: 1fr; max-width: 520px; margin-inline: auto; }
+    footer .container { grid-template-columns: 1fr 1fr; }
+    footer .container > div:first-child { grid-column: 1 / -1; }
+  }
+  @media (max-width: 640px) {
+    .container { padding: 0 var(--space-4); }
+    section { padding: var(--space-9) 0; }
+    .hero { padding-top: var(--space-8); }
+    .features { grid-template-columns: 1fr; }
+    .section-head h2, .security h2, .cta h2 { font-size: var(--text-2xl); }
+    .mock-chat { width: auto; margin: 0 var(--space-3) var(--space-3); }
+    .mock-main { padding: var(--space-4) var(--space-3); }
+    .mock-main .hide-sm { display: none; }
+    .compare th, .compare td { padding: 12px; font-size: var(--text-sm); }
+    .nav-cta .login { display: none; }
+    .foot-bottom { flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+<a href="#main" class="skip">Skip to content</a>
+
+<header class="nav" id="top">
+  <div class="container">
+    <a class="brand" href="/" aria-label="Copilot home"><span class="logo-mark" data-i="sparkles"></span>Copilot</a>
+    <nav class="nav-links" aria-label="Main">
+      <a href="#how">How it works</a>
+      <a href="#features">Features</a>
+      <a href="#security">Security</a>
+      <a href="#pricing">Pricing</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+    <div class="nav-cta">
+      <a class="login" href="/admin">Log in</a>
+      <button class="icon-btn" type="button" data-theme-toggle></button>
+      <a class="btn sm" href="/admin">Get started</a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero">
+    <div class="container">
+      <div class="hero-copy">
+        <a class="pill-link" href="/demo">Try the live demo panel <b>Open <span data-i="arrowRight"></span></b></a>
+        <h1>An AI copilot that <span class="grad">actually does the work</span> inside your product</h1>
+        <p class="hero-sub">Add one script tag. Your users ask in plain English, and the copilot answers from your docs or performs real actions through your API, with their own permissions.</p>
+        <div class="hero-ctas">
+          <a class="btn lg" href="/admin">Get started free <span data-i="arrowRight"></span></a>
+          <a class="btn lg secondary" href="/demo">View demo</a>
+        </div>
+        <p class="hero-note">No credit card required · Set up in about 10 minutes</p>
+      </div>
+
+      <div class="mock" aria-label="Product preview: the copilot marking an invoice as paid" role="img">
+        <div class="mock-bar" aria-hidden="true"><i></i><i></i><i></i><span>app.yourproduct.com/invoices</span></div>
+        <div class="mock-body" aria-hidden="true">
+          <div class="mock-side">
+            <div><span data-i="zap"></span>Campaigns</div>
+            <div><span data-i="database"></span>Publishers</div>
+            <div class="on"><span data-i="table"></span>Invoices</div>
+            <div><span data-i="inbox"></span>Inbox</div>
+          </div>
+          <div class="mock-main">
+            <h3>Invoices</h3>
+            <table>
+              <thead><tr><th>Invoice</th><th>Advertiser</th><th class="hide-sm">Amount</th><th>Status</th></tr></thead>
+              <tbody>
+                <tr><td>#1021</td><td>Northwind</td><td class="hide-sm">$4,200</td><td><span class="badge success">paid</span></td></tr>
+                <tr><td>#1022</td><td>Globex</td><td class="hide-sm">$1,850</td><td><span class="badge warning">unpaid</span></td></tr>
+                <tr class="hl"><td>#1023</td><td>Initech</td><td class="hide-sm">$7,300</td><td><span class="badge success">paid</span></td></tr>
+                <tr><td>#1024</td><td>Umbrella</td><td class="hide-sm">$960</td><td><span class="badge warning">unpaid</span></td></tr>
+                <tr><td>#1025</td><td>Hooli</td><td class="hide-sm">$2,480</td><td><span class="badge danger">overdue</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="mock-chat" aria-hidden="true">
+          <div class="mc-head"><span class="av" data-i="sparkles"></span><div>Copilot<small>Acting as Jane (Finance)</small></div></div>
+          <div class="mc-body">
+            <div class="bubble u">Mark invoice 1023 as paid</div>
+            <div class="action-card">
+              <div class="ac-t"><span data-i="zap"></span>Confirm change</div>
+              <div class="diff"><span>Invoice</span><b>#1023 · Initech</b><span>Status</span><b>unpaid → paid</b></div>
+              <div class="row"><span class="btn">Confirm</span><span class="btn ghost">Cancel</span></div>
+            </div>
+            <div class="status-line"><span data-i="circleCheck"></span>Invoice #1023 updated</div>
+            <div class="bubble a">Done. Invoice #1023 for Initech is now marked as paid.</div>
+          </div>
+          <div class="mc-input"><span>Ask anything…</span><i data-i="arrowRight"></i></div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <section class="alt" id="how">
+    <div class="container">
+      <div class="section-head">
+        <span class="eyebrow">How it works</span>
+        <h2>Live in three steps</h2>
+        <p>No model training and no custom integration code. Point us at your API and docs, then paste one tag.</p>
+      </div>
+      <div class="steps">
+        <div class="card step"><div class="num">1</div><h3>Connect your API</h3><p>Share your OpenAPI spec. We discover every entity and action automatically and test the connection with read-only calls.</p></div>
+        <div class="card step"><div class="num">2</div><h3>Add your knowledge</h3><p>Crawl your website and help center, upload files or add Q&amp;A snippets. Answers always cite their source.</p></div>
+        <div class="card step"><div class="num">3</div><h3>Paste one script tag</h3><p>Drop <code>&lt;script src="…/copilot-widget.js"&gt;</code> into your app. The copilot appears for every signed-in user.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="container">
+      <div class="section-head">
+        <span class="eyebrow">Features</span>
+        <h2>Everything a support team needs, in one widget</h2>
+        <p>From the first question to the final action, with your team in the loop when it matters.</p>
+      </div>
+      <div class="features">
+        <div class="feature"><div class="fi" data-i="zap"></div><h3>Real actions</h3><p>Create, update and delete records through your API. Every change is previewed and confirmed first.</p></div>
+        <div class="feature"><div class="fi" data-i="database"></div><h3>Grounded answers</h3><p>Answers come from your own docs, with sources. When nothing covers a question, it says so.</p></div>
+        <div class="feature"><div class="fi" data-i="shield"></div><h3>Your permissions</h3><p>The copilot acts as the signed-in user, never with more access than they already have.</p></div>
+        <div class="feature"><div class="fi" data-i="inbox"></div><h3>Human handoff</h3><p>Unsure answers and requests for a person land in a shared inbox, with the full conversation.</p></div>
+        <div class="feature"><div class="fi" data-i="sparkles"></div><h3>Your brand and voice</h3><p>Set the name, avatar, colors, tone and rules. Preview every change live before publishing.</p></div>
+        <div class="feature"><div class="fi" data-i="table"></div><h3>Analytics</h3><p>Resolution rate, handoffs, actions taken and the questions it couldn't answer yet.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="alt" id="compare">
+    <div class="container">
+      <div class="section-head">
+        <span class="eyebrow">Why Copilot</span>
+        <h2>Copilot vs a regular chatbot</h2>
+        <p>Most chatbots can only talk. Copilot performs real actions in your panel, safely.</p>
+      </div>
+      <div class="compare">
+        <table>
+          <thead><tr><th scope="col">Capability</th><th scope="col" class="ours">Copilot</th><th scope="col">Regular chatbot</th></tr></thead>
+          <tbody>
+            <tr><td>Answers questions from your docs</td><td class="ours"><span class="yes" data-i="check" role="img" aria-label="Yes"></span></td><td><span class="yes" data-i="check" role="img" aria-label="Yes"></span></td></tr>
+            <tr><td>Performs real actions in your product</td><td class="ours"><span class="yes" data-i="check" role="img" aria-label="Yes"></span></td><td><span class="no" data-i="x" role="img" aria-label="No"></span></td></tr>
+            <tr><td>Respects each user's permissions</td><td class="ours"><span class="yes" data-i="check" role="img" aria-label="Yes"></span></td><td><span class="no" data-i="x" role="img" aria-label="No"></span></td></tr>
+            <tr><td>Confirms every change before it runs</td><td class="ours"><span class="yes" data-i="check" role="img" aria-label="Yes"></span></td><td><span class="no" data-i="x" role="img" aria-label="No"></span></td></tr>
+            <tr><td>Discovers your API automatically</td><td class="ours"><span class="yes" data-i="check" role="img" aria-label="Yes"></span></td><td><span class="no" data-i="x" role="img" aria-label="No"></span></td></tr>
+            <tr><td>Hands off to a human with full context</td><td class="ours"><span class="yes" data-i="check" role="img" aria-label="Yes"></span></td><td><span class="no" data-i="x" role="img" aria-label="No"></span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="security">
+    <div class="container security">
+      <div>
+        <span class="eyebrow">Security</span>
+        <h2>Safe by design, not by prompt</h2>
+        <p>Guardrails are enforced in code, so no prompt can talk the copilot into doing more than it should.</p>
+        <ul class="sec-list">
+          <li><span class="ic" data-i="shield"></span><div><h3>Least privilege</h3><p>Actions run with the user's own credentials and are checked against your role map.</p></div></li>
+          <li><span class="ic" data-i="check"></span><div><h3>Confirm before change</h3><p>Anything that writes data is shown to the user and only runs after they confirm.</p></div></li>
+          <li><span class="ic" data-i="database"></span><div><h3>Tenant isolation and audit log</h3><p>Data and secrets are scoped to your company. Every tool call is logged.</p></div></li>
+        </ul>
+      </div>
+      <div class="card sec-visual" aria-label="Example audit log">
+        <h3>Audit log</h3>
+        <div class="line"><span class="badge success">allowed</span><code>invoices:update #1023</code><span class="hint" style="margin:0">Jane · Finance</span></div>
+        <div class="line"><span class="badge success">allowed</span><code>campaigns:list</code><span class="hint" style="margin:0">Tom · Manager</span></div>
+        <div class="line"><span class="badge danger">denied</span><code>publishers:delete</code><span class="hint" style="margin:0">Ann · Viewer</span></div>
+        <div class="line"><span class="badge warning">pending</span><code>campaigns:update #88</code><span class="hint" style="margin:0">Awaiting confirm</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="alt" id="pricing">
+    <div class="container">
+      <div class="section-head">
+        <span class="eyebrow">Pricing</span>
+        <h2>Simple, predictable pricing</h2>
+        <p>Start free. Upgrade when your users love it.</p>
+      </div>
+      <div class="pricing">
+        <div class="card plan">
+          <h3>Free</h3><p class="desc">For trying Copilot on a side project.</p>
+          <div class="price"><b>$0</b><span>/ month</span></div>
+          <a class="btn secondary block" href="/admin">Get started</a>
+          <ul><li><span data-i="check"></span>100 conversations / month</li><li><span data-i="check"></span>1 knowledge source</li><li><span data-i="check"></span>Read-only actions</li><li><span data-i="check"></span>Community support</li></ul>
+        </div>
+        <div class="card plan featured">
+          <span class="badge">Most popular</span>
+          <h3>Pro</h3><p class="desc">For growing SaaS teams going live.</p>
+          <div class="price"><b>$49</b><span>/ month</span></div>
+          <a class="btn block" href="/admin">Start free trial</a>
+          <ul><li><span data-i="check"></span>5,000 conversations / month</li><li><span data-i="check"></span>Unlimited knowledge sources</li><li><span data-i="check"></span>Write actions with confirmation</li><li><span data-i="check"></span>Shared inbox and analytics</li></ul>
+        </div>
+        <div class="card plan">
+          <h3>Enterprise</h3><p class="desc">For scale, compliance and custom needs.</p>
+          <div class="price"><b>Custom</b></div>
+          <a class="btn secondary block" href="mailto:sales@example.com">Contact sales</a>
+          <ul><li><span data-i="check"></span>Unlimited conversations</li><li><span data-i="check"></span>SSO and audit export</li><li><span data-i="check"></span>Dedicated database</li><li><span data-i="check"></span>Priority support and SLA</li></ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="faq">
+    <div class="container">
+      <div class="section-head">
+        <span class="eyebrow">FAQ</span>
+        <h2>Frequently asked questions</h2>
+      </div>
+      <div class="faq">
+        <details><summary>Do I need to write integration code?<span data-i="chevronDown"></span></summary><p>No. Copilot reads your OpenAPI or Swagger spec and builds the list of actions automatically. You review and turn actions on or off in the admin.</p></details>
+        <details><summary>Can the copilot change data without the user knowing?<span data-i="chevronDown"></span></summary><p>No. Every action that creates, changes or deletes data is shown to the user first and only runs after they confirm.</p></details>
+        <details><summary>Whose permissions does it use?<span data-i="chevronDown"></span></summary><p>The signed-in user's. The widget forwards their own credentials, or a server-signed identity, so the copilot can never do more than they can.</p></details>
+        <details><summary>Which AI models do you support?<span data-i="chevronDown"></span></summary><p>Copilot works with hosted models and with self-hosted models, so you can choose the trade-off between quality, cost and data residency.</p></details>
+        <details><summary>What happens when it doesn't know the answer?<span data-i="chevronDown"></span></summary><p>It says so instead of guessing, and can hand the conversation to your team. Unanswered questions show up in Analytics so you know what to document next.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <section style="padding-top:0">
+    <div class="container">
+      <div class="cta">
+        <h2>Give your users a copilot that gets things done</h2>
+        <p>Set up in minutes. Free while you test.</p>
+        <div class="hero-ctas"><a class="btn lg" href="/admin">Get started free</a><a class="btn lg secondary" href="/demo">View demo</a></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="container">
+    <div>
+      <a class="brand" href="/"><span class="logo-mark" data-i="sparkles"></span>Copilot</a>
+      <p style="max-width:320px">The AI copilot that answers questions and takes real actions in your SaaS.</p>
+    </div>
+    <div><h4>Product</h4><ul><li><a href="#features">Features</a></li><li><a href="#pricing">Pricing</a></li><li><a href="#security">Security</a></li></ul></div>
+    <div><h4>Try it</h4><ul><li><a href="/demo">Demo panel</a></li><li><a href="/test.html">Test website</a></li><li><a href="/admin">Admin</a></li></ul></div>
+    <div><h4>Resources</h4><ul><li><a href="#faq">FAQ</a></li><li><a href="#how">How it works</a></li><li><a href="mailto:hello@example.com">Contact</a></li></ul></div>
+    <div class="foot-bottom"><span>© 2026 Copilot. All rights reserved.</span><span>Made for SaaS teams</span></div>
+  </div>
+</footer>
+
+<script>
+  for (const el of document.querySelectorAll("[data-i]")) el.insertAdjacentHTML("afterbegin", UI.icon(el.dataset.i));
+  UI.bindThemeToggles();
+  const nav = document.querySelector(".nav");
+  const onScroll = () => nav.classList.toggle("scrolled", scrollY > 8);
+  addEventListener("scroll", onScroll, { passive: true }); onScroll();
+</script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+.env
+.env.*
+.copilot/data/
+node_modules/
+test/
