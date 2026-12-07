@@ -5,6 +5,8 @@
 import dotenv from "dotenv";
 import http from "node:http";
 import path from "node:path";
+import os from "node:os";
+import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { logAiConfig } from "./lib/ai/provider.js";
@@ -56,9 +58,15 @@ function trimHistory(h) {
   return from < 0 ? [] : h.slice(from);
 }
 
-export async function createApp({ port = Number(process.env.PORT || 3000), root = process.env.HOST_PROJECT_DIR || HERE, apiBaseUrl = process.env.API_BASE_URL, model = defaultModel, dataDir = process.env.DATA_DIR || path.join(HERE, ".copilot", "data"), seedDemo = process.env.SEED_DEMO !== "0", rateLimits = {}, scheduler = false, mailer = defaultTransport(), publicUrl = process.env.PUBLIC_URL, databaseUrl = process.env.DATABASE_URL, pgClient } = {}) {
-  initSecrets({ dataDir });
-  if (!databaseUrl && !pgClient && process.env.VERCEL) throw new Error("DATABASE_URL is required on Vercel (there is no persistent disk).");
+export async function createApp({ port = Number(process.env.PORT || 3000), root = process.env.HOST_PROJECT_DIR || HERE, apiBaseUrl = process.env.API_BASE_URL, model = defaultModel, dataDir = process.env.DATA_DIR || (process.env.VERCEL ? path.join(os.tmpdir(), "copilot-data") : path.join(HERE, ".copilot", "data")), seedDemo = process.env.SEED_DEMO !== "0", rateLimits = {}, scheduler = false, mailer = defaultTransport(), publicUrl = process.env.PUBLIC_URL, databaseUrl = process.env.DATABASE_URL, pgClient } = {}) {
+  // Serverless without a database: run on temporary per-instance storage instead of crashing.
+  // Only /tmp is writable on Vercel, and data there resets whenever the instance is recycled.
+  const noDb = !databaseUrl && !pgClient;
+  if (noDb && process.env.VERCEL) console.warn(`[startup] WARNING: DATABASE_URL is not set. Using temporary storage in ${dataDir}: accounts, settings and chats reset when the instance restarts. Add DATABASE_URL in Vercel → Settings → Environment Variables.`);
+  if (noDb && process.env.VERCEL && !process.env.COPILOT_ENCRYPTION_KEY) {
+    console.warn("[startup] WARNING: COPILOT_ENCRYPTION_KEY is not set. Using a temporary key (fine for the demo, not for real data).");
+    initSecrets({ dataDir, key: randomBytes(32).toString("hex") });
+  } else initSecrets({ dataDir }); // with a database the key must be stable: a missing key fails with a clear message
   const store = databaseUrl || pgClient ? await createPgStore(pgClient || await connectPg(databaseUrl)) : createStore(path.join(dataDir, "db.json"));
   const serverless = !!store.flush;
   if (serverless) onBackgroundDone(() => store.flush());
@@ -282,7 +290,7 @@ export async function createApp({ port = Number(process.env.PORT || 3000), root 
   return { server, handler, store, demoTenant, sessions, hub, listen: (p = port) => new Promise((r) => server.listen(p, () => r(server.address().port))) };
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (!process.env.VERCEL && process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   logAiConfig();
   const app = await createApp({ scheduler: true });
   const port = await app.listen();

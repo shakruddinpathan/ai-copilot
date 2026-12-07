@@ -16,5 +16,15 @@ export default async function handler(req, res) {
   } else req.url = url.pathname + url.search;
   if (!app) logAiConfig();
   app ||= createApp().catch((e) => { app = null; throw e; });
-  return (await app).handler(req, res);
+  let ready;
+  try { ready = await app; }
+  catch (e) {
+    // Never crash the function: explain the configuration problem as JSON, and try again on the next request
+    console.error("[startup] App failed to start:", e.message);
+    res.statusCode = 503;
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+    res.setHeader("Cache-Control", "no-store");
+    return res.end(JSON.stringify({ error: "The server is not configured correctly. Please try again later.", detail: e.message }));
+  }
+  return ready.handler(req, res);
 }
