@@ -1,6 +1,7 @@
 // Vercel serverless entry: every dynamic route (see vercel.json) is handled by the same app as server.js.
 // The app is created once per function instance and reused across requests.
 import { createApp } from "../server.js";
+import { logAiConfig } from "../lib/ai/provider.js";
 
 let app;
 
@@ -13,6 +14,7 @@ export default async function handler(req, res) {
     url.searchParams.delete("__path");
     req.url = (original.startsWith("/") ? original : "/" + original) + url.search;
   } else req.url = url.pathname + url.search;
+  if (!app) logAiConfig();
   app ||= createApp().catch((e) => { app = null; throw e; });
   return (await app).handler(req, res);
 }

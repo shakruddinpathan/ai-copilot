@@ -2,10 +2,12 @@
 // Local: node server.js (file store in .copilot/data). Vercel: api/index.js exports the same handler,
 // and DATABASE_URL switches storage to Postgres (lib/saas/pg-store.js).
 
+import dotenv from "dotenv";
 import http from "node:http";
 import path from "node:path";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
+import { logAiConfig } from "./lib/ai/provider.js";
 import { handlePanelApi, getDb, USERS, exportPanelState, importPanelState } from "./lib/panel-api.js";
 import { ensureManifest } from "./lib/copilot/discovery.js";
 import { createHttp } from "./lib/copilot/records.js";
@@ -29,6 +31,9 @@ import { createPgStore, connectPg } from "./lib/saas/pg-store.js";
 import { background, onBackgroundDone } from "./lib/saas/background.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+// Load .env for local runs (Vercel injects env vars itself). Skipped under `node --test` so tests never touch your real database or keys.
+if (!process.env.NODE_TEST_CONTEXT) dotenv.config({ quiet: true });
+
 export const DEMO_KEY = process.env.DEMO_KEY || "pk_demo_local";
 const MAX_BODY = 12 * 1024 * 1024; // room for an 8 MB knowledge file upload (base64)
 
@@ -278,6 +283,7 @@ export async function createApp({ port = Number(process.env.PORT || 3000), root 
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  logAiConfig();
   const app = await createApp({ scheduler: true });
   const port = await app.listen();
   console.log(`Copilot running at http://localhost:${port}`);
