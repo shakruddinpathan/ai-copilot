@@ -91,8 +91,17 @@
   details[open] > summary::before { transform: rotate(45deg); }
   details summary:hover { color: var(--text); }
 
+  /* MCP servers page */
+  .mc-tabs { display: flex; gap: var(--space-2); margin-bottom: var(--space-4); border-bottom: 1px solid var(--border); }
+  .mc-tabs button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 4px; margin-bottom: -1px; color: var(--muted); font: inherit; font-weight: 500; cursor: pointer; }
+  .mc-tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent, currentColor); }
+  .mc-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--space-2) var(--space-4); margin: var(--space-3) 0; }
+  .mc-stats dt { color: var(--muted); font-size: var(--text-sm); } .mc-stats dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
+  .mc-raw { max-height: 420px; overflow: auto; background: var(--surface-2, #f6f6f6); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: var(--space-3); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .mc-args { width: 100%; min-height: 140px; font-family: ui-monospace, monospace; font-size: 13px; }
+
   /* Status pills → badge colors */
-  .pill.passed, .pill.done, .pill.resolved, .pill.ready { background: var(--success-bg); color: var(--success); border-color: var(--success-border); }
+  .pill.passed, .pill.done, .pill.resolved, .pill.ready, .pill.connected { background: var(--success-bg); color: var(--success); border-color: var(--success-border); }
   .pill.missing, .pill.waiting, .pill.syncing, .pill.pending { background: var(--warning-bg); color: var(--warning); border-color: var(--warning-border); }
   .pill.failed, .pill.failing, .pill.error { background: var(--danger-bg); color: var(--danger); border-color: var(--danger-border); }
   .pill.open, .pill.human { background: var(--info-bg); color: var(--info); border-color: var(--info-border); }
@@ -110,6 +119,12 @@
   .icon-pick svg { width: 20px; height: 20px; }
   fieldset { border: 0; padding: 0; margin: var(--space-5) 0 0; min-width: 0; }
   legend { font-weight: 500; font-size: var(--text-sm); padding: 0; margin-bottom: 2px; }
+  .aa-bar { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: end; margin-top: var(--space-4); }
+  .aa-bar > * { flex: 0 1 auto; } .aa-bar #aaQ { flex: 1 1 240px; }
+  .aa-bar select, .aa-bar input { margin: 0; }
+  .aa-table td { vertical-align: top; } .aa-table td.c { text-align: center; white-space: nowrap; }
+  .aa-table .src { font-size: var(--text-xs); color: var(--text-muted, inherit); word-break: break-all; }
+  .aa-roles summary { cursor: pointer; white-space: nowrap; } .aa-roles .tr-opts { margin: 6px 0; }
   .tr-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-5); align-items: start; }
   @media (max-width: 1100px) { .tr-grid { grid-template-columns: 1fr; } }
   .tr-grid .panel + .panel { margin-top: var(--space-5); }
@@ -322,6 +337,8 @@
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-setup" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/></symbol>
   <symbol id="i-knowledge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></symbol>
+  <symbol id="i-plug" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></symbol>
   <symbol id="i-training" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></symbol>
   <symbol id="i-ai" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z"/></symbol>
   <symbol id="i-inbox" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1z"/></symbol>
@@ -432,6 +449,8 @@ const api = async (method, path, body) => {
 const PAGES = [
   { id: "setup", label: "Setup", icon: "setup", lead: "Connect your product to the copilot." },
   { id: "training", label: "Training", icon: "training", lead: "Teach the copilot about your company before it goes live." },
+  { id: "ai-actions", label: "AI Actions", icon: "bolt", lead: "Everything the copilot can do, and who may trigger it." },
+  { id: "mcp-servers", label: "MCP servers", icon: "plug", lead: "Health, debugging and setup help for your MCP servers." },
   { id: "knowledge", label: "Knowledge", icon: "knowledge", lead: "Help articles and documents the copilot can answer from." },
   { id: "ai-settings", label: "AI Settings", icon: "ai", lead: "Assistant name, avatar, tone and guardrails." },
   { id: "inbox", label: "Inbox", icon: "inbox", lead: "Conversations, handoffs and replies to your users." },
@@ -550,6 +569,7 @@ function showShell(me) {
 const STEPS = [
   { id: "company", title: "Company basics", sub: "Tell us about your company and product. The copilot uses this as context." },
   { id: "connect", title: "Connect API", sub: "Where your API lives and how to sign in to it. Secrets are stored for your company only and never shown again in full." },
+  { id: "mcp", title: "Connect MCP server", sub: "Optional. Connect one or more MCP servers so the copilot can use their tools. URLs and credentials are encrypted and never shown again in full." },
   { id: "discover", title: "Auto-discovery", sub: "We read your OpenAPI/Swagger spec and build the list of things the copilot can do (the capability manifest)." },
   { id: "test", title: "Connection tests", sub: "We call only read-only GET endpoints to check each entity. Nothing is ever created, changed or deleted during tests." },
   { id: "review", title: "Review", sub: "Turn entities and actions on or off, rename entities, and describe fields so the AI understands them." },
@@ -557,7 +577,7 @@ const STEPS = [
   { id: "playground", title: "Test playground", sub: "Chat with the copilot against your real API before going live." },
   { id: "live", title: "Go live", sub: "Add one script tag to your website." },
 ];
-const STEP_NEXT = { discover: "Continue", test: "Continue", playground: "Continue" };
+const STEP_NEXT = { mcp: "Continue", discover: "Continue", test: "Continue", playground: "Continue" };
 const CRED_FIELDS = {
   none: [],
   apiKey: [["headerName", "Header name", "X-API-Key"], ["apiKey", "API key", "", true]],
@@ -565,6 +585,18 @@ const CRED_FIELDS = {
   oauth: [["tokenUrl", "Token URL", "https://auth.example.com/oauth/token"], ["clientId", "Client ID"], ["clientSecret", "Client secret", "", true], ["scope", "Scope (optional)"], ["accessToken", "…or paste an access token", "", true]],
   basic: [["username", "Username"], ["password", "Password", "", true]],
 };
+// MCP auth types → fields [key, label, placeholder, secret]
+const MCP_AUTH = {
+  none: { label: "None", fields: [] },
+  url_key: { label: "API key in the URL", fields: [], hint: "The key is part of the server URL. The URL is stored encrypted and shown only as host + ****." },
+  bearer: { label: "Bearer token", fields: [["token", "Bearer token", "", true]] },
+  custom_headers: { label: "Custom headers", fields: [] },
+  oauth: { label: "OAuth (sign in)", fields: [["scope", "Scope (optional)"], ["clientId", "Client ID (optional)"], ["clientSecret", "Client secret (optional)", "", true]], hint: "After saving, press Connect to sign in at the vendor. Leave the client ID empty unless the vendor gave you one: we register automatically." },
+  client_credentials: { label: "OAuth client credentials", fields: [["clientId", "Client ID"], ["clientSecret", "Client secret", "", true], ["issuer", "Authorization server (issuer URL, recommended)", "https://auth.example.com"]], hint: "Machine-to-machine sign-in. The authorization server is discovered from the MCP server; set the issuer so the secret is only ever sent there." },
+};
+const MCP_TRANSPORTS = [["streamable_http", "Streamable HTTP"], ["sse_legacy", "SSE (legacy)"]];
+const MCP_STATUS = { pending: "Not tested", connected: "Connected", error: "Error" };
+const MCP_ERRORS = { AUTH_FAILED: "Sign-in failed", NOT_FOUND: "Not found", PERMISSION_DENIED: "Permission denied", TIMEOUT: "Timed out", RATE_LIMITED: "Rate limited", PROTOCOL_ERROR: "Protocol error", SERVER_ERROR: "Server error", TOOL_ERROR: "Tool error", INVALID_CONFIG: "Invalid settings" };
 let W = null;
 const wiz = { step: null, chat: [], snippet: "", roles: null, removeSpec: false, asRole: "" };
 const reload = async () => { W = await api("GET", "/onboarding"); };
@@ -583,6 +615,7 @@ async function renderSetup() {
   $("#page").innerHTML = `<h2>Setup</h2><p class="lead">Connect your product to the copilot in ${STEPS.length} steps.</p><div class="setup-grid"><div id="wizard">${SKEL}</div><aside class="panel assistant" id="assistant" aria-label="Setup assistant"></aside></div>`;
   $("#page").classList.add("wide");
   try { await reload(); } catch (e) { $("#wizard").innerHTML = `<div class="error">${esc(e.message)}</div>`; return; }
+  if (new URLSearchParams(location.search).get("mcp")) wiz.step = "mcp"; // back from MCP OAuth sign-in
   wiz.step ||= STEPS.find((s) => !W.steps[s.id])?.id || "live";
   drawWizard();
 }
@@ -724,6 +757,7 @@ POST   /api/orders/:id/refund      Refund an order">${esc(c.endpointsText || "")
     <label for="authType">Authentication</label><select id="authType">${[["none", "None"], ["apiKey", "API key"], ["bearer", "Bearer token"], ["oauth", "OAuth 2.0 (client credentials)"], ["basic", "Basic auth"]].map(([v, l]) => `<option value="${v}" ${c.authType === v ? "selected" : ""}>${l}</option>`).join("")}</select>
     <p class="hint">Use a read-only service account if you can. These credentials are used for discovery, tests and the playground. Your live users always use their own credentials.</p>
     <div id="cred-fields"></div>`; },
+  mcp: () => `<div id="mcp-list">${SKEL}</div><div id="mcp-form"></div>`,
   discover: () => { const d = W.discovery; return `<button class="btn" type="button" id="run-discover">${d ? "Run discovery again" : "Run discovery"}</button>
     ${d ? `<p class="hint">Last run ${esc(when(d.at))} from ${esc(d.source)}: <strong>${d.entities}</strong> entities, <strong>${d.actions}</strong> actions. Auth scheme: ${esc(d.scheme)}${d.meEndpoint ? `. Current-user endpoint: <code>${esc(d.meEndpoint)}</code>` : ""}.</p>${manifestTable(W.manifest)}` : ""}`; },
   test: () => { const t = W.tests; return `<button class="btn" type="button" id="run-tests">${t ? "Run tests again" : "Run connection tests"}</button>
@@ -756,7 +790,131 @@ POST   /api/orders/:id/refund      Refund an order">${esc(c.endpointsText || "")
     : `<button class="btn" type="button" id="goLive" ${ready ? "" : "disabled"}>Go live and generate snippet</button>${s.connect && s.discover ? "" : '<p class="hint">Connect your API and run discovery first.</p>'}`}`; },
 };
 
+const mcpState = { list: [], editing: null, headers: [] };
+async function mcpLoad() {
+  try { mcpState.list = await api("GET", "/onboarding/mcp"); } catch (e) { $("#mcp-list").innerHTML = `<div class="error">${esc(e.message)}</div>`; return; }
+  drawMcp();
+}
+function mcpCard(c) {
+  const a = c.auth || {}, t = c.tools || [];
+  return `<div class="entity" data-mcp="${esc(c.id)}">
+    <header><strong>${esc(c.name)}</strong> <span class="pill ${esc(c.status)}">${esc(MCP_STATUS[c.status] || c.status)}</span>${c.status === "error" && c.errorType ? ` <span class="pill error">${esc(MCP_ERRORS[c.errorType] || c.errorType)}</span>` : ""}</header>
+    <p class="hint"><code>${esc(c.serverUrl)}</code> · ${esc((MCP_TRANSPORTS.find(([v]) => v === c.transport) || [, c.transport])[1])} · ${esc(MCP_AUTH[c.authType]?.label || c.authType)}${a.saved?.length ? ` (${a.saved.map(esc).join(", ")} saved)` : ""}</p>
+    ${c.serverName ? `<p class="hint">Server: ${esc(c.serverName)}${c.serverVersion ? ` ${esc(c.serverVersion)}` : ""} · MCP ${esc(c.protocolVersion || "?")} · ${t.length} tools${c.resources ? ` · ${c.resources} resources` : ""}${c.prompts ? ` · ${c.prompts} prompts` : ""}${c.lastSyncedAt ? ` · synced ${esc(when(c.lastSyncedAt))}` : ""}</p>` : ""}
+    ${c.lastError ? `<div class="error" role="alert">${esc(c.lastError)}</div>` : ""}
+    ${mcpFlagged(c)}${mcpDiff(c)}
+    ${t.length ? `<details ${t.some((x) => x.suspicious || x.reviewState === "changed") ? "open" : ""}><summary>${t.length} tools · ${t.filter((x) => !x.enabled).length} off${t.some((x) => x.reviewState === "new" || x.reviewState === "changed") ? ", waiting for your approval" : ""}</summary><p class="hint">New, changed and flagged tools stay off until you approve them. Unknown risk is treated as destructive.</p><table><thead><tr><th>Tool</th><th>Risk</th><th>Review</th><th>Copilot may use it</th></tr></thead><tbody>${t.map((x) => mcpToolRow(c, x)).join("")}</tbody></table></details>` : ""}
+    <div class="actions-row">${c.authType === "oauth" ? `<button class="btn sm" type="button" data-mcp-oauth="${esc(c.id)}" data-reconnect="${c.reauthRequired || a.signedIn ? "1" : ""}">${a.signedIn && !c.reauthRequired ? "Sign in again" : c.reauthRequired && c.lastSyncedAt ? "Reconnect" : "Connect"}</button>` : ""}<button class="btn ${c.authType === "oauth" ? "ghost " : ""}sm" type="button" data-mcp-test="${esc(c.id)}" ${c.authType === "oauth" && !a.signedIn ? "disabled" : ""}>Test connection</button><button class="btn ghost sm" type="button" data-mcp-edit="${esc(c.id)}">Edit</button><button class="btn ghost sm" type="button" data-mcp-rm="${esc(c.id)}">Remove</button></div>
+  </div>`;
+}
+const MCP_RISK = { read: "Read", write: "Write", destructive: "Destructive", unknown: "Unknown (treated as destructive)" };
+const MCP_REVIEW = { new: "New", changed: "Changed", approved: "Approved" };
+function mcpToolRow(c, x) {
+  return `<tr><td><code>${esc(x.name)}</code>${x.title ? ` ${esc(x.title)}` : ""}${x.description ? `<div class="hint">${esc(x.description.slice(0, 200))}</div>` : ""}
+    ${x.warning ? `<div class="error" role="alert">${esc(x.warning)}</div>${x.originalDescription ? `<details><summary class="hint">Show the server's original text</summary><pre style="white-space:pre-wrap">${esc(x.originalDescription)}</pre></details>` : ""}` : ""}
+    ${x.reviewState === "changed" && x.changedFields?.length ? `<div class="hint">Changed since you approved it: ${esc(x.changedFields.join(", "))}. Approve it again to turn it back on.</div>` : ""}
+    ${x.purpose ? `<div class="hint">Your note: ${esc(x.purpose)}</div>` : ""}</td>
+    <td>${esc(MCP_RISK[x.riskLevel] || x.riskLevel)}${x.riskConflict ? ' <span class="pill missing" title="The server says it only reads data, but its name says it changes data">check</span>' : ""}</td>
+    <td>${x.suspicious ? '<span class="pill error">Suspicious</span> ' : ""}${x.reviewState ? `<span class="pill ${x.reviewState === "approved" ? "ready" : "missing"}">${esc(MCP_REVIEW[x.reviewState] || x.reviewState)}</span>` : ""}</td>
+    <td>${x.enabled ? `<button class="btn ghost sm" type="button" data-tool-off="${esc(x.id)}" data-conn="${esc(c.id)}">Turn off</button>` : `<button class="btn sm" type="button" data-tool-on="${esc(x.id)}" data-conn="${esc(c.id)}" data-suspicious="${x.suspicious ? "1" : ""}">${x.reviewState === "changed" ? "Re-approve" : "Approve"}</button>`}</td></tr>`;
+}
+// Text from the server that looked like instructions to the AI (prompt injection)
+function mcpFlagged(c) {
+  const f = c.flagged || {}, parts = [f.tools && `${f.tools} tool${f.tools > 1 ? "s" : ""}`, f.resources && `${f.resources} resource${f.resources > 1 ? "s" : ""}`, f.prompts && `${f.prompts} prompt${f.prompts > 1 ? "s" : ""}`].filter(Boolean);
+  if (!parts.length) return "";
+  const items = [...(c.flaggedResources || []).map((r) => `Resource “${r.title}”: ${r.warning}`), ...(c.flaggedPrompts || []).map((p) => `Prompt “${p.name}”: ${p.warning}`)];
+  return `<div class="error" role="alert">Possible prompt injection in ${esc(parts.join(", "))} from this server. The suspicious text was removed and flagged tools stay off until you review them.</div>${items.length ? `<details><summary class="hint">Flagged resources and prompts</summary><ul>${items.map((i) => `<li class="hint">${esc(i)}</li>`).join("")}</ul></details>` : ""}`;
+}
+function mcpDiff(c) {
+  const d = c.lastSyncDiff;
+  if (!d) return "";
+  const names = (l) => l.slice(0, 5).map((x) => esc(x.name || x)).join(", ") + (l.length > 5 ? "…" : "");
+  const bits = [d.added.length && `${d.added.length} new (${names(d.added)})`, d.changed.length && `${d.changed.length} changed (${names(d.changed)})`, d.removed.length && `${d.removed.length} removed (${names(d.removed)})`].filter(Boolean);
+  return `<p class="hint">Tool changes at the last sync ${esc(when(d.at))}: ${bits.join(" · ")}.${d.changed.length ? " Changed tools were turned off until you approve them again." : ""}</p>`;
+}
+function drawMcp() {
+  const list = mcpState.list;
+  $("#mcp-list").innerHTML = (list.length ? list.map(mcpCard).join("") : `<p class="hint">No MCP servers yet. This step is optional: press Continue to skip it.</p>`)
+    + (mcpState.editing ? "" : `<p><button class="btn ghost" type="button" id="mcp-add">Add MCP server</button></p>`);
+  const ed = mcpState.editing, c = ed && ed !== "new" ? list.find((x) => x.id === ed) : null;
+  $("#mcp-form").innerHTML = ed ? `<div class="entity"><h4>${c ? `Edit ${esc(c.name)}` : "Add MCP server"}</h4>
+    <div class="grid2"><div>${field("mcpName", "Name", c?.name || "", 'required maxlength="80" placeholder="e.g. Billing tools" autocomplete="off"')}</div>
+    <div><label for="mcpTransport">Transport</label><select id="mcpTransport">${MCP_TRANSPORTS.map(([v, l]) => `<option value="${v}" ${(c?.transport || "streamable_http") === v ? "selected" : ""}>${l}</option>`).join("")}</select></div></div>
+    ${field("mcpTimeout", "Tool call timeout (seconds)", String(Math.round((c?.toolTimeoutMs || 25000) / 1000)), 'type="number" min="1" max="120" step="1"', "How long to wait for one tool call before giving up. Listing tools always waits up to 15 s.")}
+    ${field("mcpUrl", "Server URL", "", `type="url" autocomplete="off" spellcheck="false" placeholder="${esc(c ? `${c.serverUrl} saved, leave empty to keep` : "https://mcp.example.com/mcp")}"`, "Treated as a secret: some vendors put the API key in the URL. Must be https.")}
+    <label for="mcpAuthType">Authentication</label><select id="mcpAuthType">${Object.entries(MCP_AUTH).map(([v, d]) => `<option value="${v}" ${(c?.authType || "none") === v ? "selected" : ""}>${esc(d.label)}</option>`).join("")}</select>
+    <div id="mcp-auth"></div>
+    <div class="actions-row"><button class="btn ghost" type="button" id="mcp-cancel">Cancel</button><button class="btn" type="button" id="mcp-save">${c ? "Save" : "Add server"}</button></div></div>` : "";
+  for (const b of document.querySelectorAll("[data-mcp-test]")) b.onclick = () => busy(b, async () => {
+    const r = await api("POST", `/onboarding/mcp/${b.dataset.mcpTest}/test`, {});
+    await mcpLoad(); await reload();
+    const ok = $("#step-ok");
+    if (r.status === "connected" && ok) { ok.textContent = `${r.name}: connected, ${r.tools.length} tools found${r.sync?.added ? ` (${r.sync.added} new)` : ""}.`; ok.hidden = false; }
+  });
+  // OAuth: get the vendor's sign-in URL and go there; the vendor sends the browser back to /auth/mcp/callback
+  for (const b of document.querySelectorAll("[data-mcp-oauth]")) b.onclick = () => busy(b, async () => {
+    const r = await api("POST", `/onboarding/mcp/${b.dataset.mcpOauth}/oauth`, { reconnect: !!b.dataset.reconnect });
+    if (r.authorizationUrl && /^https?:\/\//.test(r.authorizationUrl)) { location.assign(r.authorizationUrl); return; }
+    await mcpLoad(); await reload();
+  });
+  for (const b of document.querySelectorAll("[data-mcp-edit]")) b.onclick = () => { mcpState.editing = b.dataset.mcpEdit; drawMcp(); };
+  // Approve (turn on) or turn off one tool; a flagged tool needs an explicit "turn on anyway"
+  for (const b of document.querySelectorAll("[data-tool-on], [data-tool-off]")) b.onclick = async () => {
+    const on = !!b.dataset.toolOn, body = { enabled: on };
+    if (on && b.dataset.suspicious) {
+      if (!await UI.uiConfirm("Its description looked like it contained instructions to the AI. The suspicious text was removed, but this server wrote it. Only turn it on if you trust this server.", { title: "Turn on a flagged tool?", confirmLabel: "Turn on anyway" })) return;
+      body.acknowledgeWarning = true;
+    }
+    busy(b, async () => { await api("PATCH", `/onboarding/mcp/${b.dataset.conn}/tools/${b.dataset.toolOn || b.dataset.toolOff}`, body); await mcpLoad(); });
+  };
+  for (const b of document.querySelectorAll("[data-mcp-rm]")) b.onclick = async () => {
+    const c = list.find((x) => x.id === b.dataset.mcpRm);
+    if (!await UI.uiConfirm(`The copilot will stop using the tools from ${c?.name || "this server"}.`, { title: "Remove MCP server?", confirmLabel: "Remove" })) return;
+    busy(b, async () => { await api("DELETE", `/onboarding/mcp/${b.dataset.mcpRm}`); if (mcpState.editing === b.dataset.mcpRm) mcpState.editing = null; await mcpLoad(); });
+  };
+  if ($("#mcp-add")) $("#mcp-add").onclick = () => { mcpState.editing = "new"; drawMcp(); $("#mcpName").focus(); };
+  if (!ed) return;
+  mcpState.headers = c?.authType === "custom_headers" ? (c.auth.headers || []).map((h) => ({ name: h.name, value: "" })) : [{ name: "", value: "" }];
+  $("#mcpAuthType").onchange = drawMcpAuth; drawMcpAuth();
+  // Enter in these fields must not submit the wizard step
+  $("#mcp-form").onkeydown = (e) => { if (e.key === "Enter" && e.target.tagName === "INPUT") e.preventDefault(); };
+  $("#mcp-cancel").onclick = () => { mcpState.editing = null; drawMcp(); };
+  $("#mcp-save").onclick = (e) => busy(e.target, async () => {
+    const t = $("#mcpAuthType").value, auth = {};
+    for (const [k] of MCP_AUTH[t].fields) auth[k] = $("#mcp-" + k).value;
+    if (t === "custom_headers") auth.headers = [...document.querySelectorAll("[data-hdr]")].map((r) => ({ name: r.querySelector("[data-hdr-name]").value, value: r.querySelector("[data-hdr-value]").value }));
+    const body = { name: $("#mcpName").value, transport: $("#mcpTransport").value, authType: t, auth, toolTimeoutMs: Math.round(Number($("#mcpTimeout").value) * 1000) };
+    if ($("#mcpUrl").value.trim()) body.serverUrl = $("#mcpUrl").value.trim();
+    const r = c ? await api("PATCH", `/onboarding/mcp/${c.id}`, body) : await api("POST", "/onboarding/mcp", body);
+    mcpState.editing = null; await mcpLoad();
+    const ok = $("#step-ok"); if (ok) { ok.textContent = `${r.name} saved. Press Test connection to check it.`; ok.hidden = false; }
+  });
+}
+function drawMcpAuth() {
+  const t = $("#mcpAuthType").value, d = MCP_AUTH[t], c = mcpState.list.find((x) => x.id === mcpState.editing), same = c?.authType === t, a = same ? c.auth : {};
+  const saved = (k) => same && (a.saved || []).includes(k);
+  const hdrRow = (h, i) => `<div class="grid2" data-hdr><div><label for="hdr-n-${i}">Header name</label><input id="hdr-n-${i}" data-hdr-name value="${esc(h.name)}" placeholder="X-API-Key" autocomplete="off" maxlength="100" /></div>
+    <div><label for="hdr-v-${i}">Value</label><input id="hdr-v-${i}" data-hdr-value type="password" autocomplete="new-password" value="${esc(h.value || "")}" placeholder="${h.name && same ? "saved, leave empty to keep" : ""}" /></div></div>`;
+  $("#mcp-auth").innerHTML = (d.hint ? `<p class="hint">${esc(d.hint)}</p>` : "")
+    + (d.fields.length ? `<div class="grid2">${d.fields.map(([k, l, ph = "", secret]) => `<div>${field("mcp-" + k, l, secret ? "" : a[k] || "", `${secret ? 'type="password" autocomplete="new-password"' : 'autocomplete="off"'} placeholder="${esc(secret && saved(k) ? "saved, leave empty to keep" : ph)}"`)}</div>`).join("")}</div>` : "")
+    + (t === "custom_headers" ? `<div id="mcp-headers">${mcpState.headers.map(hdrRow).join("")}</div><button class="btn ghost sm" type="button" id="mcp-add-hdr">Add header</button>` : "");
+  if ($("#mcp-add-hdr")) $("#mcp-add-hdr").onclick = () => {
+    mcpState.headers = [...document.querySelectorAll("[data-hdr]")].map((r) => ({ name: r.querySelector("[data-hdr-name]").value, value: r.querySelector("[data-hdr-value]").value }));
+    mcpState.headers.push({ name: "", value: "" }); drawMcpAuth();
+  };
+}
+
 const WIRE = {
+  mcp: () => {
+    mcpState.editing = null; mcpLoad();
+    // Back from the vendor's OAuth sign-in
+    const back = new URLSearchParams(location.search).get("mcp");
+    if (back) {
+      history.replaceState(null, "", location.pathname + location.hash);
+      const el = $(back === "connected" ? "#step-ok" : "#step-error");
+      if (el) { el.textContent = back === "connected" ? "MCP server connected." : "Signing in to the MCP server didn't work. See the error on the server below."; el.hidden = false; }
+    }
+  },
   connect: () => {
     $("#authType").onchange = drawCreds; drawCreds();
     if ($("#rmSpec")) $("#rmSpec").onclick = () => { wiz.removeSpec = true; $("#rmSpec").parentElement.remove(); };
@@ -800,6 +958,11 @@ const SAVE = {
     wiz.removeSpec = false;
     return "Connection saved. Next, discover what your API can do.";
   },
+  mcp: async () => {
+    if (mcpState.editing) throw new Error("Save or cancel the MCP server you're editing first.");
+    await api("POST", "/onboarding/mcp/done", {});
+    return "";
+  },
   discover: async () => { if (!W.steps.discover) throw new Error("Run discovery first."); return ""; },
   test: async () => {
     if (!W.tests) throw new Error("Run the connection tests first.");
@@ -832,7 +995,7 @@ const KN_TYPES = {
   file: { label: "File upload", hint: "PDF, DOCX, TXT or MD, up to 8 MB. Text-based PDFs only (not scans)." },
   qa: { label: "Q&A snippet", hint: "A short question and the exact answer the copilot should give." },
 };
-const TYPE_LABEL = { website: "Website", docs: "Docs", file: "File", qa: "Q&A" };
+const TYPE_LABEL = { website: "Website", docs: "Docs", file: "File", qa: "Q&A", mcp: "MCP" };
 const kn = { type: "website", timer: null };
 const fileB64 = (file) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] || ""); r.onerror = () => no(new Error("Couldn't read that file")); r.readAsDataURL(file); });
 
@@ -907,7 +1070,7 @@ async function loadKnowledge() {
   const t = K.totals;
   $("#knStats").innerHTML = [["Sources", t.sources], ["Ready", t.ready], ["Passages indexed", t.chunks], ["Failed", t.failed]].map(([l, v]) => `<div><b>${v}</b><span>${l}</span></div>`).join("");
   $("#knList").innerHTML = K.sources.length ? `<table><thead><tr><th>Source</th><th>Type</th><th>Status</th><th>Passages</th><th>Last synced</th><th>Auto re-sync</th><th></th></tr></thead><tbody>${K.sources.map((s) => `<tr data-src="${s.id}">
-      <td><strong>${esc(s.name)}</strong>${s.urls ? `<div class="hint">${s.urls.map(esc).join("<br>")}</div>` : ""}${s.type === "qa" ? `<div class="hint">${esc(s.answer.slice(0, 140))}</div>` : ""}${s.error ? `<div class="err-line">${esc(s.error)}</div>` : ""}</td>
+      <td><strong>${esc(s.name)}</strong>${s.urls ? `<div class="hint">${s.urls.map(esc).join("<br>")}</div>` : ""}${s.type === "qa" ? `<div class="hint">${esc(s.answer.slice(0, 140))}</div>` : ""}${s.type === "mcp" ? `<div class="hint">${s.documentCount || 0} resources, updated each time the MCP server syncs</div>` : ""}${s.error ? `<div class="err-line">${esc(s.error)}</div>` : ""}</td>
       <td>${TYPE_LABEL[s.type]}</td>
       <td><span class="pill ${s.status}">${esc(s.status)}</span>${s.pageCount && (s.type === "website" || s.type === "docs") ? `<div class="hint">${s.pageCount} pages</div>` : ""}</td>
       <td>${s.chunkCount || 0}</td>
@@ -942,6 +1105,7 @@ function answerText(q) {
   if (q.type === "choice") return q.options.find((o) => o.id === a.value)?.label || a.value;
   if (q.type === "multi") return q.options.filter((o) => a.value.includes(o.id)).map((o) => o.label).join(", ");
   if (q.type === "list") return a.value.join(", ") || "None";
+  if (q.type === "tool") return `${a.value.purpose} — ${q.options.find((o) => o.id === a.value.audience)?.label || a.value.audience}${a.value.handoff ? ` · hand over: ${a.value.handoff}` : ""}`;
   if (q.type === "handoff") { const v = a.value, h = v.hours; return [`Team Inbox`, v.email, v.phone && `Phone ${v.phone}`, v.whatsapp && `WhatsApp ${v.whatsapp}`].filter(Boolean).join(" · ") + ` — ${h.always ? "24/7" : `${h.days.map((d) => DAY_NAMES[d]).join(", ")} ${h.from}–${h.to} (${h.timezone})`}`; }
   return a.value;
 }
@@ -952,7 +1116,7 @@ function drawTraining() {
   <div class="tr-grid"><div>
     <section class="panel" id="trReady"><h3>Training readiness ${r.ready ? '<span class="pill ready">Ready to go live</span>' : '<span class="pill missing">Not ready</span>'}</h3>
       <ul class="checklist">${r.items.map((i) => `<li class="${i.done ? "yes" : "no"}">${UI.icon(i.done ? "circleCheck" : "circle")}${esc(i.label)}<span class="req">${i.required ? "required" : "recommended"}</span>${i.done ? "" : ' <span class="sr">(not done)</span>'}</li>`).join("")}</ul>
-      <p class="hint">${S.analyzedAt ? `Last scan ${esc(when(S.analyzedAt))}: ${scan.api.entities} data types and ${scan.api.actions} actions from your API, ${scan.website.chunks} website passages, ${scan.docs.chunks} help-doc passages, ${scan.files.chunks} file passages.${scan.usedAi ? "" : " (AI summary unavailable: drafted from your API and company details.)"}` : "Scans your API, website, help docs and uploaded files. Add docs and files on the Knowledge page first for the best result."}</p>
+      <p class="hint">${S.analyzedAt ? `Last scan ${esc(when(S.analyzedAt))}: ${scan.api.entities} data types and ${scan.api.actions} actions from your API, ${scan.website.chunks} website passages, ${scan.docs.chunks} help-doc passages, ${scan.files.chunks} file passages.${scan.mcp?.servers ? ` MCP: ${scan.mcp.tools} tools${scan.mcp.suspicious ? ` (${scan.mcp.suspicious} flagged)` : ""}, ${scan.mcp.resources.chunks} resource passages, ${scan.mcp.workflows} workflows.` : ""}${scan.usedAi ? "" : " (AI summary unavailable: drafted from your API and company details.)"}` : "Scans your API, website, help docs and uploaded files. Add docs and files on the Knowledge page first for the best result."}</p>
       ${scan?.errors?.length ? `<div class="alert">${esc(scan.errors.slice(0, 3).join(" · "))}</div>` : ""}
       <button class="btn ${S.analyzedAt ? "ghost" : ""}" type="button" id="trScan">${S.analyzedAt ? "Scan again" : "Scan my product"}</button></section>
     <section class="panel tr-q" id="trInterview"><h3>${UI.icon("sparkles")} Interview <span class="hint">${S.progress.answered} of ${S.progress.total} answered</span></h3>
@@ -971,6 +1135,13 @@ function questionHtml(q) {
   else if (q.type === "list") input = `<textarea id="trVal" rows="4" placeholder="${esc(q.placeholder || "")}" aria-label="Your answer">${esc(lines(a))}</textarea>`;
   else if (q.type === "choice") input = `<div class="tr-opts" role="radiogroup">${q.options.map((o) => `<label class="check"><input type="radio" name="trChoice" value="${o.id}" ${a === o.id ? "checked" : ""}/> ${esc(o.label)}</label>`).join("")}</div>`;
   else if (q.type === "multi") { const v = a || ["answer"]; input = `<div class="tr-opts">${q.options.map((o) => `<label class="check"><input type="checkbox" name="trMulti" value="${o.id}" ${v.includes(o.id) || o.locked ? "checked" : ""} ${o.locked ? "disabled" : ""}/> ${esc(o.label)}</label>`).join("")}</div>`; }
+  else if (q.type === "tool") {
+    const v = a || {}, t = q.tool;
+    input = `<p class="hint"><code>${esc(t.name)}</code> on ${esc(t.server)} · risk: ${esc(MCP_RISK[t.riskLevel] || t.riskLevel)}${t.suspicious ? ' · <span class="pill error">Suspicious</span>' : ""}${t.description ? `<br>${esc(t.description)}` : ""}</p>
+      <label for="trPurpose">What is it for?</label><textarea id="trPurpose" rows="2" maxlength="500" placeholder="e.g. Recalculates an invoice's totals after a price change.">${esc(v.purpose || "")}</textarea>
+      <label>Who may use it?</label><div class="tr-opts" role="radiogroup">${q.options.map((o) => `<label class="check"><input type="radio" name="trTool" value="${o.id}" ${v.audience === o.id ? "checked" : ""}/> ${esc(o.label)}</label>`).join("")}</div>
+      ${field("trHandoff", "When should I hand over to your team instead? (optional)", v.handoff || "", 'maxlength="500" placeholder="e.g. For amounts over $1,000"')}`;
+  }
   else if (q.type === "handoff") {
     const v = a || {}, h = v.hours || { always: false, days: [1, 2, 3, 4, 5], from: "09:00", to: "17:00", timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC" };
     input = `<div class="grid2"><div>${field("hoEmail", "Support email", v.email || "", 'type="email" placeholder="support@yourcompany.com"')}</div><div>${field("hoPhone", "Phone", v.phone || "", 'placeholder="+44 20 7946 0000"')}</div></div>
@@ -991,7 +1162,8 @@ function profileHtml(S) {
     <label for="pfTasks">Common customer tasks <span class="hint">(one per line)</span></label><textarea id="pfTasks" rows="5">${esc(lines(p.tasks))}</textarea>
     <label for="pfTerms">Terminology <span class="hint">(one per line, “term: meaning”)</span></label><textarea id="pfTerms" rows="5">${esc(p.terminology.map((t) => `${t.term}: ${t.meaning}`).join("\n"))}</textarea>
     ${p.entities.length ? `<label>Main data in your product</label><table><thead><tr><th>Name</th><th>Description</th></tr></thead><tbody>${p.entities.map((e) => `<tr><td>${esc(e.label)}</td><td><input data-ent="${esc(e.key)}" value="${esc(e.description)}" maxlength="300" aria-label="Description of ${esc(e.label)}" placeholder="What is a ${esc(e.label)}?"/></td></tr>`).join("")}</tbody></table>` : ""}
-    ${p.formsAndActions.length ? `<label style="margin-top:16px">Forms and actions your API offers</label><ul class="tr-ans">${p.formsAndActions.slice(0, 30).map((a) => `<li><div><strong>${esc(a.label)}</strong>${a.fields.length ? `<div class="v">${esc(a.fields.join(", "))}</div>` : ""}</div><span class="pill">${esc(a.kind)}</span></li>`).join("")}</ul><p class="hint">Which of these the copilot may use is set in the interview (“What should I be able to do?”).</p>` : ""}
+    ${p.formsAndActions.length ? `<label style="margin-top:16px">Forms and actions your API and MCP tools offer</label><ul class="tr-ans">${p.formsAndActions.slice(0, 30).map((a) => `<li><div><strong>${esc(a.label)}</strong>${a.fields.length ? `<div class="v">${esc(a.fields.join(", "))}</div>` : ""}<div class="hint">${a.source === "mcp" ? "MCP" : "API"}${a.sourceRef ? `: ${esc(a.sourceRef)}` : ""}${a.duplicateOf ? " · also offered by an MCP tool, which is used instead" : ""}</div></div><span class="pill">${esc(a.kind)}</span></li>`).join("")}</ul><p class="hint">Which of these the copilot may use is set in the interview (“What should I be able to do?”). MCP tools also need your approval on the setup page.</p>` : ""}
+    ${p.workflows?.length ? `<label style="margin-top:16px">Suggested workflows <span class="hint">(from your MCP server's prompts)</span></label><ul class="tr-ans">${p.workflows.map((w) => `<li><div><strong>${esc(w.title)}</strong>${w.description ? `<div class="v">${esc(w.description)}</div>` : ""}<div class="hint">${esc(w.sourceRef)}</div></div></li>`).join("")}</ul>` : ""}
     <div class="error" id="pfErr" role="alert" hidden></div>
     <div class="actions-row"><span class="hint">${S.editedAt ? `Edited ${esc(when(S.editedAt))}` : "Drafted from your scan"}</span><div><button class="btn ghost" type="button" id="pfSave">Save changes</button> <button class="btn" type="button" id="pfConfirm">${S.confirmedAt ? "Save and keep confirmed" : "Save and confirm"}</button></div></div>`;
 }
@@ -999,6 +1171,7 @@ function readAnswer(q) {
   if (q.type === "text" || q.type === "list") return $("#trVal").value;
   if (q.type === "choice") return document.querySelector('[name="trChoice"]:checked')?.value;
   if (q.type === "multi") return [...document.querySelectorAll('[name="trMulti"]:checked')].map((c) => c.value);
+  if (q.type === "tool") return { purpose: $("#trPurpose").value, audience: document.querySelector('[name="trTool"]:checked')?.value, handoff: $("#trHandoff").value };
   if (q.type === "handoff") return { email: $("#hoEmail").value, phone: $("#hoPhone").value, whatsapp: $("#hoWa").value,
     hours: $("#hoAlways").checked ? { always: true } : { days: [...document.querySelectorAll('[name="hoDay"]:checked')].map((c) => +c.value), from: $("#hoFrom").value, to: $("#hoTo").value, timezone: $("#hoTz").value } };
 }
@@ -1025,6 +1198,112 @@ function wireTraining(q) {
   if ($("#pfSave")) $("#pfSave").onclick = saveProfile(false);
   if ($("#pfConfirm")) $("#pfConfirm").onclick = saveProfile(true);
   if ($("#trConfirm")) $("#trConfirm").onclick = (e) => trCall(e.target, $("#trErr"), () => api("PATCH", "/training/profile", { ...profileBody(), confirm: true }));
+}
+
+// ---- AI Actions: every capability (API + MCP) grouped by module; switches saved one by one, all audited ----
+const aa = { v: null, f: { q: "", source: "", risk: "", status: "", module: "" } };
+const AA_RISK = { read: ["success", "Read"], write: ["warning", "Write"], destructive: ["danger", "Destructive"], unknown: ["danger", "Unknown"] };
+async function renderAiActions() {
+  $("#page").classList.add("wide");
+  $("#page").innerHTML = `<h2>AI Actions</h2><p class="lead">Everything the copilot can do in your product, from your API and your MCP servers. Turn actions on or off, decide which ones ask the user first, and which of your users' roles may trigger them.</p>${SKEL}`;
+  aa.v = await api("GET", "/ai-actions");
+  const f = aa.f, v = aa.v;
+  $("#page").innerHTML = `<h2>AI Actions</h2><p class="lead">Everything the copilot can do in your product, from your API and your MCP servers. Turn actions on or off, decide which ones ask the user first, and which of your users' roles may trigger them.</p>
+    <p class="hint">New actions follow their risk: read actions start on without confirmation; write actions start off and ask first; destructive and unknown ones start off and always ask first. Every change is recorded in the change history below.</p>
+    ${v.trainingActions ? `<p class="hint">Company Training also limits what runs: ${esc(v.trainingActions.join(", "))}. Actions outside it are marked “Blocked by Training”.</p>` : ""}
+    <div class="aa-bar">
+      <input id="aaQ" type="search" placeholder="Search actions, modules or endpoints" aria-label="Search actions" value="${esc(f.q)}" />
+      <select id="aaModule" aria-label="Module"><option value="">All modules</option>${v.modules.map((m) => `<option ${f.module === m ? "selected" : ""}>${esc(m)}</option>`).join("")}</select>
+      <select id="aaSource" aria-label="Source"><option value="">API and MCP</option><option value="openapi" ${f.source === "openapi" ? "selected" : ""}>API</option><option value="mcp" ${f.source === "mcp" ? "selected" : ""}>MCP</option></select>
+      <select id="aaRisk" aria-label="Risk"><option value="">Any risk</option>${Object.entries(AA_RISK).map(([k, [, l]]) => `<option value="${k}" ${f.risk === k ? "selected" : ""}>${l}</option>`).join("")}</select>
+      <select id="aaStatus" aria-label="Status"><option value="">Any status</option>${[["on", "On"], ["off", "Off"], ["review", "Needs review"], ["flagged", "Flagged"], ["roles", "Limited to roles"]].map(([k, l]) => `<option value="${k}" ${f.status === k ? "selected" : ""}>${l}</option>`).join("")}</select>
+      <button class="btn ghost sm" type="button" id="aaEnableRead">Enable all read actions</button>
+      <button class="btn ghost sm" type="button" id="aaDisableDestr">Disable all destructive actions</button>
+    </div>
+    <div class="error" id="aaErr" role="alert" hidden></div>
+    <p class="hint" id="aaCount" aria-live="polite"></p>
+    <div id="aaList"></div>
+    <section class="panel"><details id="aaHist"><summary><strong>Change history</strong></summary><div id="aaHistBody" class="hint">Loading…</div></details></section>`;
+  let t;
+  $("#aaQ").oninput = (e) => { clearTimeout(t); t = setTimeout(() => { f.q = e.target.value; drawAiActions(); }, 150); };
+  for (const [id, k] of [["#aaModule", "module"], ["#aaSource", "source"], ["#aaRisk", "risk"], ["#aaStatus", "status"]]) $(id).onchange = (e) => { f[k] = e.target.value; drawAiActions(); };
+  const bulkOp = (op, msg) => async (e) => {
+    if (!await UI.uiConfirm(msg, { title: e.target.textContent, confirmLabel: "Apply", danger: false })) return;
+    aaSave(e.target, () => api("POST", "/ai-actions/bulk", { op }));
+  };
+  $("#aaEnableRead").onclick = bulkOp("enable-read", "Turns on every read-only action that is off (flagged MCP tools are skipped).");
+  $("#aaDisableDestr").onclick = bulkOp("disable-destructive", "Turns off every destructive action, including those whose risk is unknown.");
+  $("#aaHist").ontoggle = (e) => { if (e.target.open) loadAaHistory(); };
+  drawAiActions();
+}
+function aaVisible(a) {
+  const f = aa.f, q = f.q.trim().toLowerCase();
+  if (q && ![a.label, a.module, a.sourceRef, a.description, a.kind].join(" ").toLowerCase().includes(q)) return false;
+  if (f.module && a.module !== f.module) return false;
+  if (f.source && a.source !== f.source) return false;
+  if (f.risk && a.risk !== f.risk) return false;
+  if (f.status === "on" && !a.enabled) return false;
+  if (f.status === "off" && a.enabled) return false;
+  if (f.status === "review" && !(a.reviewState === "new" || a.reviewState === "changed")) return false;
+  if (f.status === "flagged" && !a.suspicious) return false;
+  if (f.status === "roles" && !a.allowedRoles.length) return false;
+  return true;
+}
+function aaRow(a) {
+  const [cls, riskLabel] = AA_RISK[a.risk] || ["info", a.risk];
+  const roles = aa.v.roles, custom = a.allowedRoles.filter((r) => !roles.includes(r));
+  return `<tr data-aa="${esc(a.id)}"><td><strong>${esc(a.label)}</strong> <span class="badge ${a.source === "mcp" ? "info" : "plain"}">${a.source === "mcp" ? "MCP" : "API"}</span>
+      <div class="src"><code>${esc(a.sourceRef)}</code></div>${a.description ? `<div class="hint">${esc(a.description)}</div>` : ""}
+      ${a.warning ? `<div class="error" role="alert">${esc(a.warning)} It stays off until you review it.</div>` : ""}
+      ${a.duplicateOf ? '<div class="hint">An MCP tool does the same thing and is preferred.</div>' : ""}
+      ${a.reviewState === "changed" ? '<div class="hint">Changed on the MCP server since you approved it.</div>' : ""}
+      ${a.blockedByTraining ? '<span class="badge warning">Blocked by Training</span> ' : ""}
+      ${a.updatedBy ? `<div class="hint">Changed by ${esc(a.updatedBy)} ${esc(when(a.updatedAt))}</div>` : ""}</td>
+    <td><span class="badge ${cls}">${esc(riskLabel)}</span>${a.riskConflict ? ' <span class="badge warning" title="The server says it only reads data, but its name says it changes data">Check</span>' : ""}</td>
+    <td class="c"><input type="checkbox" class="toggle" data-f="enabled" ${a.enabled ? "checked" : ""} aria-label="Enabled: ${esc(a.label)}" /></td>
+    <td class="c"><input type="checkbox" class="toggle" data-f="requiresConfirmation" ${a.requiresConfirmation ? "checked" : ""} ${a.confirmationLocked ? `disabled title="${a.suspicious ? "Flagged" : "Destructive and unknown"} actions always ask the user first"` : ""} aria-label="Requires confirmation: ${esc(a.label)}" /></td>
+    <td><details class="aa-roles"><summary>${a.allowedRoles.length ? esc(a.allowedRoles.join(", ")) : "All roles"}</summary>
+      ${roles.length ? `<div class="tr-opts">${roles.map((r) => `<label class="check"><input type="checkbox" name="aaRole" value="${esc(r)}" ${a.allowedRoles.includes(r) ? "checked" : ""}/> ${esc(r)}</label>`).join("")}</div>` : ""}
+      <input data-role-other placeholder="${roles.length ? "Other roles, comma separated" : "Roles, comma separated"}" value="${esc(custom.join(", "))}" aria-label="Other roles" />
+      <p class="hint">None checked = every signed-in role.</p><button class="btn sm" type="button" data-save-roles>Save roles</button></details></td></tr>`;
+}
+function drawAiActions() {
+  const all = aa.v.actions, shown = all.filter(aaVisible);
+  $("#aaCount").textContent = `Showing ${shown.length} of ${all.length} actions · ${all.filter((a) => a.enabled).length} on`;
+  const groups = {};
+  for (const a of shown) (groups[a.module] ||= []).push(a);
+  $("#aaList").innerHTML = Object.keys(groups).sort().map((m) => `<section class="panel"><h3>${esc(m)} <span class="hint">${groups[m].length}</span></h3>
+    <table class="aa-table"><thead><tr><th>Action</th><th>Risk</th><th>Enabled</th><th>Asks first</th><th>Allowed roles</th></tr></thead><tbody>${groups[m].map(aaRow).join("")}</tbody></table></section>`).join("")
+    || `<p class="hint">${all.length ? "No actions match these filters." : "No actions yet. Connect your API or an MCP server on the Setup page."}</p>`;
+  for (const tr of document.querySelectorAll("[data-aa]")) {
+    const a = all.find((x) => x.id === tr.dataset.aa);
+    for (const box of tr.querySelectorAll("input.toggle")) box.onchange = async () => {
+      const body = { ids: [a.id], [box.dataset.f]: box.checked };
+      if (box.dataset.f === "enabled" && box.checked && a.suspicious) {
+        if (!await UI.uiConfirm("Its description looked like it contained instructions to the AI. The suspicious text was removed, but the server wrote it. Only turn it on if you trust this server.", { title: "Turn on a flagged tool?", confirmLabel: "Turn on anyway" })) { box.checked = false; return; }
+        body.acknowledgeWarning = true;
+      }
+      aaSave(box, () => api("PATCH", "/ai-actions", body), () => { box.checked = !box.checked; });
+    };
+    tr.querySelector("[data-save-roles]").onclick = (e) => {
+      const picked = [...tr.querySelectorAll('[name="aaRole"]:checked')].map((c) => c.value);
+      const other = tr.querySelector("[data-role-other]").value.split(",").map((r) => r.trim()).filter(Boolean);
+      aaSave(e.target, () => api("PATCH", "/ai-actions", { ids: [a.id], allowedRoles: [...new Set([...picked, ...other])] }));
+    };
+  }
+}
+async function aaSave(el, fn, revert) {
+  $("#aaErr").hidden = true; el.disabled = true;
+  try { const r = await fn(); aa.v = r; drawAiActions(); if ($("#aaHist").open) loadAaHistory(); if (r.changed && !r.changed.length) UI.toast?.("Nothing to change."); }
+  catch (e) { revert?.(); $("#aaErr").textContent = e.message; $("#aaErr").hidden = false; if (el.isConnected) el.disabled = false; }
+}
+const AA_FIELD = { enabled: "Enabled", requiresConfirmation: "Asks first", allowedRoles: "Allowed roles" };
+const aaVal = (v) => (Array.isArray(v) ? (v.length ? v.join(", ") : "all roles") : v ? "on" : "off");
+async function loadAaHistory() {
+  try {
+    const h = await api("GET", "/ai-actions/history");
+    $("#aaHistBody").innerHTML = h.length ? `<table><thead><tr><th>When</th><th>Who</th><th>Action</th><th>Change</th></tr></thead><tbody>${h.map((r) => `<tr><td>${esc(when(r.time))}</td><td>${esc(r.actorEmail || "—")}</td><td>${esc(r.label || r.target)}${/bulk/.test(r.via) ? ' <span class="hint">(bulk)</span>' : ""}</td><td>${Object.entries(r.changes || {}).map(([k, d]) => `${esc(AA_FIELD[k] || k)}: ${esc(aaVal(d.from))} → ${esc(aaVal(d.to))}`).join("<br>")}</td></tr>`).join("")}</tbody></table>` : "No changes yet.";
+  } catch (e) { $("#aaHistBody").textContent = e.message; }
 }
 
 // ---- AI Settings ----
@@ -1489,6 +1768,142 @@ copilot.identify(null);`, "HTML")}</details>`;
   $("#wgEnforce").onchange = saveId; $("#wgRole").onchange = saveId;
 }
 
+// ---- MCP servers: connection health, "Try a tool" debugger and a generic setup guide ----
+const mc = { tab: "health", conn: "", tool: "", hash: null };
+const MC_ERRORS = [
+  ["AUTH_FAILED", "The server rejected the credentials (HTTP 401/403 while connecting).", "Check the key or token, or click Reconnect to sign in again. Make sure the key hasn't expired or been revoked."],
+  ["NOT_FOUND", "Nothing answered as an MCP server at that URL (HTTP 404/410).", "Copy the URL again from the vendor's docs. Most servers end in /mcp; older ones in /sse."],
+  ["PERMISSION_DENIED", "Connected, but the account isn't allowed to do this (HTTP 403 on a call).", "Give the connected account more access on the vendor's side, or sign in with a different account."],
+  ["TIMEOUT", "The server didn't answer in time.", "Try again. If it keeps happening, raise the tool timeout on the connection."],
+  ["RATE_LIMITED", "The server is limiting how often it can be called (HTTP 429).", "Wait and try again; the copilot retries read-only calls after the delay the server asks for."],
+  ["PROTOCOL_ERROR", "The server didn't speak MCP the way we expected, or its answer was too large.", "Check the transport: try Streamable HTTP first, then SSE (legacy). Check the URL path."],
+  ["SERVER_ERROR", "The server had an internal error (HTTP 5xx) or couldn't be reached.", "Usually temporary on the vendor's side. Try again later or check their status page."],
+  ["TOOL_ERROR", "The tool ran but reported a problem (missing record, invalid value, …).", "Read the message in the raw result; usually the arguments need a fix."],
+  ["INVALID_CONFIG", "We refused the URL or settings before contacting anyone.", "Use a public https URL. Private, local and internal addresses are blocked for safety."],
+  ["TOOL_GONE", "The copilot tried a tool the server no longer has.", "The server will be re-synced automatically; you can also click Re-sync now."],
+];
+const fmtTime = (t) => t ? new Date(t).toLocaleString() : "Never";
+async function renderMcpServers(sub) {
+  if (sub && ["health", "try", "guide"].includes(sub)) mc.tab = sub;
+  $("#page").classList.add("wide");
+  $("#page").innerHTML = `<h2>MCP servers</h2><p class="lead">See how each connected MCP server is doing, try its tools by hand, and get help setting one up. Add or edit servers in Setup → Connect MCP server.</p>
+    <div class="mc-tabs" role="tablist">${[["health", "Connection health"], ["try", "Try a tool"], ["guide", "Setup guide"]].map(([k, l]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${mc.tab === k}">${l}</button>`).join("")}</div>
+    <div class="error" id="mcErr" role="alert" hidden></div><div id="mcBody">${SKEL}</div>`;
+  for (const b of document.querySelectorAll(".mc-tabs button")) b.onclick = () => { location.hash = `#/mcp-servers/${b.dataset.tab}`; };
+  if (mc.tab === "guide") return drawMcGuide();
+  const health = await api("GET", "/onboarding/mcp/health");
+  if (!health.length) { $("#mcBody").innerHTML = `<div class="placeholder">No MCP servers yet. Add one in <a href="#/setup">Setup → Connect MCP server</a>, or read the <a href="#/mcp-servers/guide">setup guide</a>.</div>`; return; }
+  return mc.tab === "try" ? drawMcTry(health) : drawMcHealth(health);
+}
+function mcError(err) { const e = $("#mcErr"); if (!e) return; e.hidden = !err; e.textContent = err ? err.message || String(err) : ""; }
+function drawMcHealth(list) {
+  const pct = (v) => v == null ? "—" : `${Math.round(v * 1000) / 10}%`;
+  $("#mcBody").innerHTML = list.map((c) => `<section class="panel" data-id="${esc(c.id)}">
+    <h3>${esc(c.name)} <span class="pill ${c.status === "connected" ? "connected" : c.status === "error" ? "error" : "pending"}">${esc(c.status)}</span>${c.needsResync ? ` <span class="pill pending">Re-sync needed</span>` : ""}</h3>
+    <p class="hint">${esc(c.serverUrl)}${c.serverName ? ` · ${esc(c.serverName)}${c.serverVersion ? ` ${esc(c.serverVersion)}` : ""}` : ""}</p>
+    ${c.lastError ? `<p class="error">${esc(c.errorType ? `${c.errorType}: ` : "")}${esc(c.lastError)}</p>` : ""}
+    ${c.instructionsWarning ? `<p class="error">${esc(c.instructionsWarning)}</p>` : ""}
+    ${c.toolsCapped ? `<p class="hint">This server lists more tools than we keep; ${esc(c.toolsSkipped)} were skipped.</p>` : ""}
+    <dl class="mc-stats">
+      <div><dt>Last sync</dt><dd>${esc(fmtTime(c.lastSyncedAt))}</dd></div>
+      <div><dt>Last test</dt><dd>${esc(fmtTime(c.lastTestedAt))}</dd></div>
+      <div><dt>Protocol</dt><dd>${esc(c.protocolVersion || "—")}</dd></div>
+      <div><dt>Transport</dt><dd>${c.transport === "sse_legacy" ? "SSE (legacy)" : "Streamable HTTP"}</dd></div>
+      <div><dt>Sign-in</dt><dd>${esc(c.authStatus)}</dd></div>
+      <div><dt>Tools</dt><dd>${esc(c.enabledTools)} on / ${esc(c.toolCount)}</dd></div>
+      <div><dt>Calls (24h)</dt><dd>${esc(c.calls24h)}</dd></div>
+      <div><dt>Error rate (24h)</dt><dd>${pct(c.errorRate24h)}</dd></div>
+      <div><dt>Avg latency (24h)</dt><dd>${c.avgLatencyMs24h == null ? "—" : `${esc(c.avgLatencyMs24h)} ms`}</dd></div>
+    </dl>
+    ${Object.keys(c.errorsByType24h).length ? `<p class="hint">Errors: ${Object.entries(c.errorsByType24h).map(([k, n]) => `${esc(k)} × ${n}`).join(", ")}</p>` : ""}
+    <div class="actions-row"><div>
+      <button class="btn sm" type="button" data-act="test">Re-sync</button>
+      <button class="btn ghost sm" type="button" data-act="ping">Test connection</button>
+      <button class="btn ghost sm" type="button" data-act="reconnect">Reconnect</button>
+    </div><a class="btn ghost sm" href="#/mcp-servers/try" data-act="try">Try a tool</a></div></section>`).join("");
+  for (const sec of document.querySelectorAll("#mcBody section")) {
+    const id = sec.dataset.id, c = list.find((x) => x.id === id);
+    sec.querySelector('[data-act="try"]').onclick = () => { mc.conn = id; mc.tool = ""; };
+    for (const b of sec.querySelectorAll("button[data-act]")) b.onclick = async () => {
+      mcError(null); b.disabled = true; const label = b.textContent; b.textContent = "Working…";
+      try {
+        if (b.dataset.act === "reconnect" && c.authType === "oauth") {
+          const r = await api("POST", `/onboarding/mcp/${id}/oauth`, { reconnect: true });
+          if (r.authorizationUrl) { location.href = r.authorizationUrl; return; }
+        } else await api("POST", `/onboarding/mcp/${id}/${b.dataset.act === "test" ? "test" : "ping"}`);
+        UI.toast(b.dataset.act === "test" ? "Re-synced" : "Connection checked");
+        drawMcHealth(await api("GET", "/onboarding/mcp/health"));
+      } catch (err) { mcError(err); b.disabled = false; b.textContent = label; }
+    };
+  }
+}
+async function drawMcTry(health) {
+  const conns = await api("GET", "/onboarding/mcp");
+  if (!conns.some((c) => c.id === mc.conn)) mc.conn = conns[0].id;
+  const conn = conns.find((c) => c.id === mc.conn);
+  const tools = conn.tools.slice().sort((a, b) => a.name.localeCompare(b.name));
+  if (!tools.some((t) => t.id === mc.tool)) mc.tool = tools[0]?.id || "";
+  $("#mcBody").innerHTML = `<p class="hint">Runs a tool on the real server with the arguments you give, even if it is turned off for the copilot. Read-only tools run at once; anything that can change data asks you to confirm first. Each run is recorded in the tool-call log.</p>
+    <div class="grid2"><label>Server<select id="mcConn">${conns.map((c) => `<option value="${esc(c.id)}" ${c.id === mc.conn ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></label>
+    <label>Tool<select id="mcTool">${tools.map((t) => `<option value="${esc(t.id)}" ${t.id === mc.tool ? "selected" : ""}>${esc(t.title || t.name)} (${esc(t.riskLevel)}${t.enabled ? "" : ", off"})</option>`).join("") || "<option>No tools</option>"}</select></label></div>
+    <div id="mcToolBody">${mc.tool ? SKEL : `<p class="hint">This server has no tools. Re-sync it from Connection health.</p>`}</div>`;
+  $("#mcConn").onchange = (e) => { mc.conn = e.target.value; mc.tool = ""; drawMcTry(health); };
+  $("#mcTool").onchange = (e) => { mc.tool = e.target.value; drawMcTry(health); };
+  if (!mc.tool) return;
+  const t = await api("GET", `/onboarding/mcp/${mc.conn}/tools/${mc.tool}`);
+  mc.hash = null;
+  $("#mcToolBody").innerHTML = `<section class="panel"><h3>${esc(t.title || t.name)} <span class="pill ${t.write ? "pending" : "connected"}">${esc(t.riskLevel)}</span>${t.enabled ? "" : ` <span class="pill">off for the copilot</span>`}</h3>
+      <p class="hint"><code>${esc(t.name)}</code> — ${esc(t.description || "No description.")}</p>${t.warning ? `<p class="error">${esc(t.warning)}</p>` : ""}
+      <details><summary>Input schema (as the server sent it)</summary><pre class="mc-raw">${esc(JSON.stringify(t.inputSchema, null, 2))}</pre></details>
+      <details><summary>Schema the model sees</summary><pre class="mc-raw">${esc(JSON.stringify(t.modelSchema, null, 2))}</pre></details>
+      <label>Arguments (JSON)<textarea id="mcArgs" class="mc-args" spellcheck="false">${esc(JSON.stringify(t.example, null, 2))}</textarea></label>
+      <div class="actions-row"><div><button class="btn" type="button" id="mcRun">${t.write ? "Review and run" : "Run"}</button></div></div>
+      <div id="mcConfirm"></div><div id="mcOut"></div></section>`;
+  $("#mcArgs").oninput = () => { mc.hash = null; $("#mcConfirm").innerHTML = ""; };
+  $("#mcRun").onclick = () => mcRun(null);
+}
+async function mcRun(confirmHash) {
+  mcError(null);
+  let args;
+  try { args = JSON.parse($("#mcArgs").value || "{}"); } catch { return mcError(new Error("Arguments aren't valid JSON.")); }
+  const btn = $("#mcRun"); btn.disabled = true;
+  $("#mcOut").innerHTML = `<p class="hint">Running…</p>`;
+  try {
+    const r = await api("POST", `/onboarding/mcp/${mc.conn}/tools/${mc.tool}/try`, { args, confirmHash });
+    if (r.validationErrors) { $("#mcOut").innerHTML = `<p class="error">${r.validationErrors.map(esc).join("<br>")}</p>`; return; }
+    if (r.needsConfirmation) {
+      $("#mcOut").innerHTML = "";
+      $("#mcConfirm").innerHTML = `<div class="panel ${r.destructive ? "error" : ""}"><p><strong>${esc(r.summary)}</strong></p>
+        ${(r.details || []).length ? `<dl class="mc-stats">${r.details.map((d) => `<div><dt>${esc(d.label)}</dt><dd>${esc(d.value)}</dd></div>`).join("")}</dl>` : ""}
+        <p class="hint">This runs on the real server and may change data.</p><button class="btn ${r.destructive ? "danger" : ""}" type="button" id="mcYes">Confirm and run</button></div>`;
+      $("#mcYes").onclick = () => { $("#mcConfirm").innerHTML = ""; mcRun(r.confirmHash); };
+      return;
+    }
+    $("#mcOut").innerHTML = `<p class="${r.ok ? "hint" : "error"}">${r.ok ? "Done" : `${esc(r.error?.type)}: ${esc(r.error?.message)}`} · ${esc(r.durationMs)} ms</p>
+      ${r.raw != null ? `<h4>Raw result</h4><pre class="mc-raw">${esc(JSON.stringify(r.raw, null, 2))}</pre>` : ""}
+      ${r.modelView ? `<details><summary>What the copilot's model would see</summary><pre class="mc-raw">${esc(JSON.stringify(r.modelView, null, 2))}</pre></details>` : ""}`;
+  } catch (err) { $("#mcOut").innerHTML = ""; mcError(err); }
+  finally { btn.disabled = false; }
+}
+function drawMcGuide() {
+  $("#mcBody").innerHTML = `<section class="panel"><h3>1. Find the server URL</h3>
+    <p>Look in your vendor's docs or developer settings for “MCP”, “Model Context Protocol” or “AI integrations”. The URL is usually https and ends in <code>/mcp</code> (newer servers) or <code>/sse</code> (older servers). Use the remote (hosted) URL: commands like <code>npx …</code> are for desktop apps and won't work here.</p></section>
+    <section class="panel"><h3>2. Pick the transport</h3>
+    <p><strong>Streamable HTTP</strong> is the current standard; start with it. Choose <strong>SSE (legacy)</strong> only if the URL ends in <code>/sse</code> or the vendor says so. If Streamable HTTP fails with a protocol error, we try SSE automatically.</p></section>
+    <section class="panel"><h3>3. Choose the sign-in type</h3><ul>
+      <li><strong>None</strong> — the server is public, or the key is already part of the URL.</li>
+      <li><strong>Key in URL</strong> — the vendor gave you a URL that contains a secret. We store the whole URL encrypted.</li>
+      <li><strong>Bearer token</strong> — the vendor gave you an API key or personal access token to send as <code>Authorization: Bearer …</code>.</li>
+      <li><strong>Custom headers</strong> — the vendor asks for a specific header such as <code>X-API-Key</code>.</li>
+      <li><strong>OAuth</strong> — you sign in with the vendor in a pop-up (“Connect with …”). Pick this when the docs mention OAuth or there is no key to copy. A client ID is only needed if the vendor asks you to register an app.</li>
+      <li><strong>Client credentials</strong> — machine-to-machine OAuth with a client ID and secret from the vendor's developer console.</li></ul>
+    <p class="hint">Connect with an account that has only the access the copilot needs. Each end user's actions are still checked against their own role in AI Actions.</p></section>
+    <section class="panel"><h3>4. Test, review, turn on</h3>
+    <p>Testing connects, lists the server's tools, resources and prompts, and checks their text for hidden instructions. Read-only tools start on; tools that change data start off until you turn them on in AI Actions. Flagged tools stay off until you review them.</p></section>
+    <section class="panel"><h3>What each error means</h3><table><thead><tr><th>Error</th><th>Meaning</th><th>What to do</th></tr></thead><tbody>
+      ${MC_ERRORS.map(([k, m, d]) => `<tr><td><code>${k}</code></td><td>${esc(m)}</td><td>${esc(d)}</td></tr>`).join("")}</tbody></table></section>`;
+}
+
 function route() {
   if ($("#shell").hidden) return;
   const [id, sub] = location.hash.replace(/^#\//, "").split("/");
@@ -1505,6 +1920,8 @@ function route() {
   if (page.id === "inbox") { if (ib.es && $("#ibList") && sub) return openConversation(sub); return renderInbox(sub).catch((e) => { $("#page").innerHTML = `<div class="error">${esc(e.message)}</div>`; }); }
   if (ib.es) { ib.es.close(); ib.es = null; }
   if (page.id === "analytics") return renderAnalytics().catch((e) => { $("#page").innerHTML = `<div class="error">${esc(e.message)}</div>`; });
+  if (page.id === "mcp-servers") return renderMcpServers(sub).catch((e) => { $("#page").innerHTML = `<div class="error">${esc(e.message)}</div>`; });
+  if (page.id === "ai-actions") return renderAiActions().catch((e) => { $("#page").innerHTML = `<div class="error">${esc(e.message)}</div>`; });
   if (page.id === "ai-settings") return renderAiSettings().catch((e) => { $("#page").innerHTML = `<div class="error">${esc(e.message)}</div>`; });
   $("#page").innerHTML = `<h2>${esc(page.label)}</h2><p class="lead">${esc(page.lead)}</p><div class="placeholder">Coming soon.</div>`;
   document.title = `${page.label} · Copilot Admin`;

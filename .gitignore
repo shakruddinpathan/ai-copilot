@@ -2,6 +2,7 @@ node_modules/
 .env
 .env.*
 .vercel/
+.claude/
 # Local data: database file and the local encryption key
 .copilot/data/
 .vercel

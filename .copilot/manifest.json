@@ -1,10 +1,10 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-08T02:26:09.115Z",
+  "generatedAt": "2026-12-08T07:55:26.282Z",
   "source": {
     "root": "/Users/shakruddeen/Work/ai-copilot",
-    "hash": "cff8768e6cf1b7190a03ebd96eab1d7899e95291",
-    "files": 34
+    "hash": "d5acddaabc9a92a6bb9f1ef92c643afc9d96a11b",
+    "files": 48
   },
   "app": {
     "name": "Demo Ad Panel API",

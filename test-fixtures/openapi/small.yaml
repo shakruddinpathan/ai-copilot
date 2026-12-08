@@ -1,0 +1,43 @@
+# Small invoicing API: 5 endpoints on one resource (fixture for analyzer tests)
+openapi: 3.0.3
+info: { title: Invoicing API, version: 1.0.0 }
+servers: [{ url: https://api.example.test/v1 }]
+security: [{ bearerAuth: [] }]
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer }
+  schemas:
+    Invoice:
+      type: object
+      required: [customer, amount]
+      properties:
+        id: { type: string, readOnly: true }
+        number: { type: string, example: INV-1001 }
+        customer: { type: string }
+        amount: { type: number }
+        currency: { type: string, enum: [INR, USD, EUR] }
+        status: { type: string, enum: [draft, sent, paid, void] }
+        dueDate: { type: string, format: date-time }
+paths:
+  /invoices:
+    get:
+      summary: List invoices
+      parameters:
+        - { name: status, in: query, schema: { type: string } }
+      responses: { "200": { description: OK } }
+    post:
+      summary: Create an invoice
+      requestBody: { content: { application/json: { schema: { $ref: "#/components/schemas/Invoice" } } } }
+      responses: { "201": { description: Created } }
+  /invoices/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    get:
+      summary: Get an invoice
+      responses: { "200": { description: OK } }
+    patch:
+      summary: Update an invoice
+      requestBody: { content: { application/json: { schema: { $ref: "#/components/schemas/Invoice" } } } }
+      responses: { "200": { description: OK } }
+    delete:
+      summary: Delete an invoice
+      responses: { "204": { description: Deleted } }

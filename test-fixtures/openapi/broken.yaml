@@ -1,0 +1,8 @@
+# Invalid on purpose: bad indentation and an unclosed flow map (fixture: the analyzer must give a clean error)
+openapi: 3.0.3
+info:
+  title: Broken API
+   version: 1.0.0
+paths:
+  /things:
+    get: { summary: List things

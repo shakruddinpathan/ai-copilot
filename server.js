@@ -21,6 +21,9 @@ import * as inbox from "./lib/saas/inbox.js";
 import { defaultTransport } from "./lib/saas/mailer.js";
 import { handleAdminApi, getSettings, getManifest } from "./lib/saas/admin-api.js";
 import { initSecrets } from "./lib/saas/secrets.js";
+import { initMcpSecrets } from "./lib/mcp/secrets.js";
+import { finishOAuth as finishMcpOAuth, resyncDue as resyncMcp } from "./lib/saas/mcp.js";
+import { CALLBACK_PATH as MCP_CALLBACK_PATH, CLIENT_METADATA_PATH as MCP_CLIENT_METADATA_PATH, clientMetadataDocument } from "./lib/mcp/oauth.js";
 import { handleGoogleAuth } from "./lib/saas/google-auth.js";
 import { encryptStoredSecrets, allowedDomains, authHeaders, getState as setupState } from "./lib/saas/onboarding.js";
 import * as widgetId from "./lib/saas/widget.js";
@@ -31,6 +34,9 @@ import { startScheduler, knowledgeFor, runDueSyncs } from "./lib/saas/knowledge.
 import { createPgStore, connectPg } from "./lib/saas/pg-store.js";
 import { background, onBackgroundDone } from "./lib/saas/background.js";
 import * as training from "./lib/saas/training.js";
+import { applyAiActions } from "./lib/saas/ai-actions.js";
+import { createMcpRuntime } from "./lib/copilot/mcp-runtime.js";
+import { createMcpService } from "./lib/mcp/service.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 // Load .env for local runs (Vercel injects env vars itself). Skipped under `node --test` so tests never touch your real database or keys.
@@ -54,6 +60,7 @@ function trimHistory(h) {
 
 export async function createApp({ port = Number(process.env.PORT || 3000), root = process.env.HOST_PROJECT_DIR || HERE, apiBaseUrl = process.env.API_BASE_URL, model = defaultModel, dataDir = process.env.DATA_DIR || (process.env.VERCEL ? path.join(os.tmpdir(), "copilot-data") : path.join(HERE, ".copilot", "data")), seedDemo = process.env.SEED_DEMO !== "0", rateLimits = {}, scheduler = false, mailer = defaultTransport(), publicUrl = process.env.PUBLIC_URL, databaseUrl = process.env.DATABASE_URL, pgClient, multiInstance = !!process.env.VERCEL } = {}) {
   initSecrets({ dataDir }); // production needs COPILOT_ENCRYPTION_KEY; a missing key fails with a clear message
+  initMcpSecrets({ dataDir }); // MCP_ENCRYPTION_KEY; when missing in production only MCP actions fail (503)
   // All data lives in Postgres (DATABASE_URL, or an injected client in tests). Migrations run on startup.
   const sql = pgClient || await connectPg(databaseUrl);
   const store = await createPgStore(sql);
@@ -138,7 +145,11 @@ export async function createApp({ port = Number(process.env.PORT || 3000), root 
       const me = await getCurrentUser({ manifest, http: httpClient });
       if (me.authenticated) user = me; else httpClient = noApi;
     }
-    return { tenant, db, manifest, user, baseUrl, http: httpClient, audit: createTenantAuditLog(db, auditMeta), model, cache: new Map(), knowledge: knowledgeFor(db), settings, training: trained };
+    // AI Actions: disabled actions and actions limited to other roles are removed for this user.
+    // MCP tools (signed-in users only); an API action duplicated by an MCP tool this user can use is hidden (MCP preferred).
+    const mcp = user.authenticated && db.all("mcpConnections").length ? createMcpRuntime({ db, tenant, user, service: createMcpService(db, { publicUrl: publicUrl || ownBaseUrl }), meta: { channel: auditMeta.channel, sessionId: auditMeta.sessionId } }) : null;
+    const allowed = applyAiActions(manifest, db, user);
+    return { tenant, db, manifest: mcp ? mcp.hideDuplicates(allowed) : allowed, mcp, user, baseUrl, http: httpClient, audit: createTenantAuditLog(db, auditMeta), model, cache: new Map(), knowledge: knowledgeFor(db), settings, training: trained };
   }
 
   const handle = async (req, res) => {
@@ -160,7 +171,9 @@ export async function createApp({ port = Number(process.env.PORT || 3000), root 
       if (req.method === "GET" && url.pathname === "/cron/knowledge") {
         if (!process.env.CRON_SECRET || req.headers.authorization !== `Bearer ${process.env.CRON_SECRET}`) return send(res, 401, { error: "Unauthorized" });
         await runDueSyncs(store);
-        return send(res, 200, { ok: true });
+        // MCP servers: re-sync the ones a chat flagged (tool gone) or not synced for a day
+        const mcpResynced = await resyncMcp(store, { publicUrl: publicUrl || ownBaseUrl }).catch((e) => { console.warn("[cron] mcp re-sync:", e.message); return 0; });
+        return send(res, 200, { ok: true, mcpResynced });
       }
       // The demo Ad Panel API's OpenAPI spec, so setup discovery can read it like a real company's API
       if (req.method === "GET" && url.pathname === "/openapi.json") return send(res, 200, await readFile(path.join(HERE, "openapi.json")), "application/json; charset=utf-8", { "Cache-Control": "public, max-age=300" });
@@ -169,6 +182,15 @@ export async function createApp({ port = Number(process.env.PORT || 3000), root 
       // "Sign in with Google" for the admin panel
       const google = await handleGoogleAuth(store, req, url);
       if (google) return send(res, google.status, "", "text/plain", google.headers);
+
+      // MCP OAuth: the vendor sends the admin's browser back here (no session cookie: the single-use state identifies the connection)
+      const ownUrl = publicUrl || `${proto}://${req.headers["x-forwarded-host"] || req.headers.host}`;
+      if (req.method === "GET" && url.pathname === MCP_CALLBACK_PATH) {
+        const r = await finishMcpOAuth(store, url.searchParams, { publicUrl: ownUrl });
+        return send(res, 302, "", "text/plain", { Location: `/admin?mcp=${r.ok ? "connected" : "error"}#/setup`, "Cache-Control": "no-store" });
+      }
+      // Client ID Metadata Document for MCP OAuth (its URL is our client_id when PUBLIC_URL is https)
+      if (req.method === "GET" && url.pathname === MCP_CLIENT_METADATA_PATH) return send(res, 200, clientMetadataDocument(ownUrl), "application/json", { "Cache-Control": "public, max-age=3600" });
 
       const body = ["POST", "PATCH", "PUT"].includes(req.method) ? await readBody(req, url.pathname.startsWith("/admin/api/knowledge/sources") || url.pathname === "/admin/api/onboarding/connection" ? MAX_UPLOAD_BODY : MAX_BODY) : {};
 
@@ -232,23 +254,23 @@ export async function createApp({ port = Number(process.env.PORT || 3000), root 
         const messages = db.all("messages", { conversationId: conv.id }).filter((m) => (m.role === "agent" || m.role === "system") && m.createdAt > after).map(inbox.visitorMessage);
         return send(res, 200, { ...inbox.visitorState(conv, agent), messages });
       }
-      const ctx = await context(req, db, ownBaseUrl, { channel: "widget", ip, origin: origin.origin, keyId: key.keyId });
-      const { manifest } = ctx;
       const sessionId = String(body.sessionId || url.searchParams.get("sessionId") || "default").slice(0, 100);
+      const ctx = await context(req, db, ownBaseUrl, { channel: "widget", ip, origin: origin.origin, keyId: key.keyId, sessionId });
+      const { manifest } = ctx;
       const sessionKey = `${db.tenantId}:${ctx.user.id}:${sessionId}`;
       const session = sessions.get(db, sessionKey);
 
       if (req.method === "GET" && url.pathname === "/copilot/capabilities") return send(res, 200, { user: ctx.user, capabilities: capabilitiesFor(ctx) });
       if (req.method === "GET" && url.pathname === "/copilot/manifest") return send(res, 200, manifest);
       if (req.method === "POST" && url.pathname === "/copilot/chat") {
-        const hasApi = ctx.baseUrl && Object.keys(manifest.entities).length;
+        const hasApi = (ctx.baseUrl && Object.keys(manifest.entities).length) || ctx.mcp?.hasTools();
         // A knowledge-only copilot (no API connected yet) answers guests from the knowledge base
         // End users get friendly text only; raw tool calls go to the server log, and to the widget only in debug mode
         const debug = ctx.settings.debugMode === "on" || (ctx.settings.debugMode === "url" && body.debug === true);
         const out = (status, data) => {
           sessions.save(db, sessionKey, session);
           for (const a of data.actions || []) console.log(`[copilot] tenant=${db.info().slug} user=${ctx.user.id} tool=${a.tool} ok=${a.ok} args=${JSON.stringify(a.args ?? {}).slice(0, 500)}${a.error ? ` error=${String(a.error).slice(0, 300)}` : ""}`);
-          const pub = status >= 400 ? data : { ...data, actions: (data.actions || []).map((a) => ({ ok: a.ok })), pending: data.pending ? { summary: data.pending.summary, destructive: !!data.pending.destructive } : undefined,
+          const pub = status >= 400 ? data : { ...data, actions: (data.actions || []).map((a) => ({ ok: a.ok })), pending: data.pending ? { summary: data.pending.summary, destructive: !!data.pending.destructive, ...(data.pending.details && { details: data.pending.details, requireButton: true }) } : undefined,
             ...(debug && { debug: { actions: data.actions || [], pending: data.pending || null } }) };
           if (!res.headersSent) return send(res, status, pub);
           res.end(JSON.stringify(status >= 400 ? { error: pub.error } : { result: pub }) + "\n");

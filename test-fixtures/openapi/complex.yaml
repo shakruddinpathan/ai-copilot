@@ -1,0 +1,111 @@
+# Complex spec: $ref chains, allOf, oneOf + discriminator, deep nesting, arrays of objects, enums, path/query/header
+# params, several auth schemes, pagination, file upload, deprecated endpoints and a circular reference.
+openapi: 3.1.0
+info: { title: Complex Commerce API, version: 2.0.0 }
+security: [{ oauth: [orders:read] }, { apiKey: [] }]
+components:
+  securitySchemes:
+    oauth:
+      type: oauth2
+      flows: { clientCredentials: { tokenUrl: https://auth.example.test/token, scopes: { orders:read: Read orders, orders:write: Write orders } } }
+    apiKey: { type: apiKey, in: header, name: X-API-Key }
+    basic: { type: http, scheme: basic }
+  parameters:
+    OrderId: { name: orderId, in: path, required: true, schema: { type: string } }
+    Cursor: { name: cursor, in: query, schema: { type: string }, description: Pagination cursor }
+    Limit: { name: limit, in: query, schema: { type: integer, maximum: 100 } }
+    Tenant: { name: X-Tenant-Id, in: header, required: true, schema: { type: string } }
+  schemas:
+    # $ref chain: OrderRef -> OrderAlias -> Order
+    OrderRef: { $ref: "#/components/schemas/OrderAlias" }
+    OrderAlias: { $ref: "#/components/schemas/Order" }
+    Audit:
+      type: object
+      properties:
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time, readOnly: true }
+    Money:
+      type: object
+      required: [amount, currency]
+      properties: { amount: { type: number }, currency: { type: string, enum: [INR, USD, EUR] } }
+    Address:
+      type: object
+      properties:
+        line1: { type: string }
+        geo: { type: object, properties: { lat: { type: number }, lng: { type: number }, accuracy: { type: object, properties: { meters: { type: number }, source: { type: string, enum: [gps, ip] } } } } }
+    Order:
+      allOf:
+        - $ref: "#/components/schemas/Audit"
+        - type: object
+          required: [customerId, items]
+          properties:
+            id: { type: string, readOnly: true }
+            customerId: { type: string }
+            status: { type: string, enum: [pending, paid, shipped, cancelled] }
+            total: { $ref: "#/components/schemas/Money" }
+            shipTo: { $ref: "#/components/schemas/Address" }
+            items: { type: array, items: { $ref: "#/components/schemas/LineItem" } }
+            payment: { $ref: "#/components/schemas/Payment" }
+            legacyCode: { type: string, deprecated: true }
+    LineItem:
+      type: object
+      properties:
+        sku: { type: string }
+        qty: { type: integer }
+        bundle: { $ref: "#/components/schemas/LineItem" }   # circular reference
+    Payment:
+      oneOf:
+        - $ref: "#/components/schemas/CardPayment"
+        - $ref: "#/components/schemas/UpiPayment"
+      discriminator:
+        propertyName: method
+        mapping: { card: "#/components/schemas/CardPayment", upi: "#/components/schemas/UpiPayment" }
+    CardPayment: { type: object, required: [method], properties: { method: { type: string, enum: [card] }, last4: { type: string } } }
+    UpiPayment: { type: object, required: [method], properties: { method: { type: string, enum: [upi] }, vpa: { type: string } } }
+    Customer:
+      type: object
+      properties: { id: { type: string }, name: { type: string }, nameLocal: { type: string, description: "नाम (Hindi name)" }, orders: { type: array, items: { $ref: "#/components/schemas/Order" } } }
+paths:
+  /orders:
+    get:
+      summary: List orders
+      parameters: [{ $ref: "#/components/parameters/Cursor" }, { $ref: "#/components/parameters/Limit" }, { $ref: "#/components/parameters/Tenant" }, { name: status, in: query, schema: { type: string, enum: [pending, paid] } }]
+      responses: { "200": { description: A page of orders, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: "#/components/schemas/Order" } }, nextCursor: { type: [string, "null"] } } } } } } }
+    post:
+      summary: Create an order
+      security: [{ oauth: [orders:write] }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/OrderRef" } } } }
+      responses: { "201": { description: Created } }
+  /orders/{orderId}:
+    parameters: [{ $ref: "#/components/parameters/OrderId" }, { $ref: "#/components/parameters/Tenant" }]
+    get: { summary: Get an order, responses: { "200": { description: OK } } }
+    patch:
+      summary: Update an order
+      requestBody: { content: { application/merge-patch+json: { schema: { $ref: "#/components/schemas/Order" } } } }
+      responses: { "200": { description: OK } }
+    delete: { summary: Cancel and delete an order, responses: { "204": { description: Deleted } } }
+  /orders/{orderId}/refund:
+    parameters: [{ $ref: "#/components/parameters/OrderId" }]
+    post:
+      summary: Refund an order
+      requestBody: { content: { application/json: { schema: { type: object, properties: { amount: { $ref: "#/components/schemas/Money" }, reason: { type: string, enum: [damaged, late, other] } } } } } }
+      responses: { "200": { description: OK } }
+  /orders/{orderId}/attachments:
+    parameters: [{ $ref: "#/components/parameters/OrderId" }]
+    post:
+      summary: Upload an attachment to an order
+      requestBody: { content: { multipart/form-data: { schema: { type: object, properties: { file: { type: string, format: binary }, note: { type: string } } } } } }
+      responses: { "201": { description: Uploaded } }
+  /customers:
+    get: { summary: List customers, parameters: [{ $ref: "#/components/parameters/Cursor" }], responses: { "200": { description: OK } } }
+    post:
+      summary: Create a customer
+      requestBody: { content: { application/json: { schema: { $ref: "#/components/schemas/Customer" } } } }
+      responses: { "201": { description: Created } }
+  /customers/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    get: { summary: Get a customer, responses: { "200": { description: OK } } }
+  /legacy-orders:
+    get: { summary: Old order list, deprecated: true, responses: { "200": { description: OK } } }
+  /legacy-orders/{id}:
+    get: { summary: Old order detail, deprecated: true, parameters: [{ name: id, in: path, required: true, schema: { type: string } }], responses: { "200": { description: OK } } }

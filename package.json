@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "discover": "node scripts/discover.js",
-    "build": "node scripts/discover.js && node --check server.js && for f in api/*.js lib/*.js lib/ai/*.js lib/copilot/*.js lib/saas/*.js scripts/*.js; do node --check $f || exit 1; done",
+    "build": "node scripts/discover.js && node --check server.js && for f in api/*.js lib/*.js lib/ai/*.js lib/copilot/*.js lib/mcp/*.js lib/saas/*.js scripts/*.js; do node --check $f || exit 1; done",
     "test": "node --test test/",
     "test:e2e": "node scripts/e2e.js",
     "step1": "node step1-chat.mjs",
@@ -14,14 +14,17 @@
     "seed": "node scripts/seed.js"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=20"
   },
   "dependencies": {
+    "@modelcontextprotocol/client": "^2.4.0",
     "@vercel/functions": "^2.2.13",
     "dotenv": "^18.0.10",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "yaml": "^2.9.1"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.6.2"
+    "@electric-sql/pglite": "^0.6.2",
+    "@modelcontextprotocol/server": "^2.4.0"
   }
 }

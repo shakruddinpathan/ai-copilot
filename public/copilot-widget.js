@@ -189,6 +189,11 @@
   .chips.inline .chip { min-height: 40px; justify-content: center; }
   .chips.inline .chip.primary { background: var(--cw-brand); color: var(--cw-on-brand); box-shadow: none; }
   .chips.inline .chip.primary svg { color: inherit; }
+  .confirm-card { margin-top: 8px; padding: 12px 14px; border-radius: 12px; background: var(--cw-bg); box-shadow: inset 0 0 0 1px var(--cw-border); font-size: 14px; max-width: 82%; }
+  .confirm-card.danger { box-shadow: inset 0 0 0 1px var(--cw-err-bd); }
+  .confirm-card strong { display: block; margin-bottom: 6px; }
+  .confirm-card dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; }
+  .confirm-card dt { color: var(--cw-muted, inherit); opacity: .75; } .confirm-card dd { margin: 0; overflow-wrap: anywhere; }
 
   .foot { padding: 12px 14px 14px; border-top: 1px solid var(--cw-border); flex-shrink: 0; background: var(--cw-bg); }
   .composer { display: flex; align-items: flex-end; gap: 8px; padding: 6px 6px 6px 16px; border-radius: 24px; background: var(--cw-surface);
@@ -503,13 +508,32 @@
     }
 
     confirmChips(pending) {
+      // Connected-service actions: a card with exactly what will be sent; only the Confirm button runs it
+      if (pending.details?.length) {
+        const card = document.createElement("div");
+        card.className = `confirm-card confirm${pending.destructive ? " danger" : ""}`;
+        card.setAttribute("role", "group"); card.setAttribute("aria-label", "Confirm this action");
+        card.innerHTML = `<strong>${esc(pending.destructive ? "Please confirm: this can't be undone" : "Please confirm")}</strong><dl>${pending.details.map((x) => `<dt>${esc(x.label)}</dt><dd>${esc(x.value)}</dd>`).join("")}</dl>`;
+        this.$body.appendChild(card);
+      }
       const d = document.createElement("div");
       d.className = "chips inline confirm";
       d.innerHTML = `<button type="button" class="chip primary">${svg("check", 15)}<span>${pending.destructive ? "Confirm delete" : "Confirm"}</span></button>
         <button type="button" class="chip">${svg("x", 15)}<span>Cancel</span></button>`;
       const [ok, no] = d.querySelectorAll("button");
-      ok.onclick = () => this.send(pending.destructive ? "confirm delete" : "yes", true);
+      ok.onclick = () => this.send(pending.requireButton ? "Confirm" : pending.destructive ? "confirm delete" : "yes", true);
       no.onclick = () => this.send("no", false);
+      this.$body.appendChild(d); this.scrollDown();
+    }
+
+    // After repeated failures: one tap asks for a person (the server hands the conversation to the team)
+    handoffChip() {
+      const d = document.createElement("div");
+      d.className = "chips inline confirm";
+      d.innerHTML = `<button type="button" class="chip primary"><span>Talk to a person</span></button><button type="button" class="chip"><span>No thanks</span></button>`;
+      const [yes, no] = d.querySelectorAll("button");
+      yes.onclick = () => this.send("I'd like to talk to a person");
+      no.onclick = () => d.remove();
       this.$body.appendChild(d); this.scrollDown();
     }
 
@@ -551,6 +575,7 @@
         if (data.queued) { if (data.handoff && this.handoff) this.setHandoff({ ...this.handoff, ...data.handoff }); return; }
         this.push({ role: "ai", text: data.reply || "(Empty response)", sources: (data.sources || []).slice(0, 4).map(({ title, url, sourceName }) => ({ title, url, sourceName })) });
         if (data.pending) this.confirmChips(data.pending);
+        if (data.handoffOffer && !data.handoff) this.handoffChip();
         if (data.handoff?.token) { this.setHandoff({ conversationId: data.handoff.conversationId, token: data.handoff.token, status: data.handoff.status, since: new Date().toISOString(), seen: [] }); this.follow(); }
         this.opts.onReply?.(data);
       } catch (e) {
