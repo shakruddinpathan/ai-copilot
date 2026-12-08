@@ -1,5 +1,6 @@
 // End-to-end through the HTTP server with a scripted model, so the server-side logic
 // (resolution, value mapping, permissions, confirmation, audit) is tested deterministically.
+import { PGlite } from "@electric-sql/pglite";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp } from "node:fs/promises";
@@ -33,7 +34,7 @@ async function fakeModel(messages) {
 
 let app, base;
 before(async () => {
-  app = await createApp({ model: fakeModel, dataDir: await mkdtemp(path.join(tmpdir(), "copilot-data-")) });
+  app = await createApp({ pgClient: new PGlite(), model: fakeModel, dataDir: await mkdtemp(path.join(tmpdir(), "copilot-data-")) });
   base = `http://127.0.0.1:${await app.listen(0)}`;
 });
 after(() => app.server.close());

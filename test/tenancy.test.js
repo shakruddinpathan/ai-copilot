@@ -1,21 +1,23 @@
 // Multi-tenancy: signup/login, tenant-scoped admin API, widget keys, and isolation between tenants.
+import { PGlite } from "@electric-sql/pglite";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createApp, DEMO_KEY } from "../server.js";
-import { createStore } from "../lib/saas/store.js";
+import { createPgStore } from "../lib/saas/pg-store.js";
 
 const SPEC = { openapi: "3.0.0", info: { title: "Helpdesk" }, paths: {
   "/tickets": { get: { operationId: "listTickets" }, post: { operationId: "createTicket", requestBody: { content: { "application/json": { schema: { $ref: "#/components/schemas/Ticket" } } } } } },
   "/tickets/{id}": { get: { operationId: "getTicket" } },
 }, components: { schemas: { Ticket: { type: "object", properties: { id: { type: "integer" }, subject: { type: "string" } }, required: ["subject"] } } } };
 
-let app, base, dataDir;
+let app, base, dataDir, pg;
 before(async () => {
   dataDir = await mkdtemp(path.join(tmpdir(), "tenancy-"));
-  app = await createApp({ model: async () => ({ content: "ok" }), dataDir });
+  pg = new PGlite();
+  app = await createApp({ pgClient: pg, model: async () => ({ content: "ok" }), dataDir });
   base = `http://127.0.0.1:${await app.listen(0)}`;
 });
 after(() => app.server.close());
@@ -127,13 +129,14 @@ test("store: scoped queries cannot read or write other tenants' rows", () => {
   assert.throws(() => a.all("tenants"), /Unknown tenant table/);
 });
 
-test("data persists across restarts", () => {
-  const reloaded = createStore(path.join(dataDir, "db.json"));
+test("data persists across restarts", async () => {
+  await app.store.flush();
+  const reloaded = await createPgStore(pg);
   assert.ok(reloaded.findAdminByEmail("gus@globex.test"));
 });
 
 test("restarting reuses the seeded demo tenant instead of creating another", async () => {
-  const again = await createApp({ model: async () => ({ content: "ok" }), dataDir });
+  const again = await createApp({ pgClient: pg, model: async () => ({ content: "ok" }), dataDir });
   assert.equal(again.demoTenant.id, app.demoTenant.id);
   again.server.close();
 });

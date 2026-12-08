@@ -13,7 +13,7 @@ let pg, A, B, baseA, baseB;
 const model = async (messages) => ({ content: /refund/i.test(messages.at(-1).content) ? "I'm not sure about that." : "Sure, happy to help." });
 before(async () => {
   pg = new PGlite();
-  const opts = async () => ({ model, pgClient: pg, seedDemo: false, dataDir: await mkdtemp(path.join(tmpdir(), "pg-")) });
+  const opts = async () => ({ model, pgClient: pg, multiInstance: true, seedDemo: false, dataDir: await mkdtemp(path.join(tmpdir(), "pg-")) });
   A = await createApp(await opts()); B = await createApp(await opts());
   baseA = `http://127.0.0.1:${await A.listen(0)}`; baseB = `http://127.0.0.1:${await B.listen(0)}`;
 });

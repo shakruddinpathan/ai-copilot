@@ -1,11 +1,9 @@
 #!/usr/bin/env node
 // Live test with the configured model (AI_PROVIDER: ollama must be running, or groq needs GROQ_API_KEY): npm run test:e2e
-import { mkdtemp } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import path from "node:path";
 import { createApp } from "../server.js";
 
-const app = await createApp({ auditFile: path.join(await mkdtemp(path.join(tmpdir(), "e2e-")), "audit.log") });
+const app = await createApp();
 const base = `http://127.0.0.1:${await app.listen(0)}`;
 const db = async () => (await fetch(`${base}/panel-data`)).json();
 let sid = 0;

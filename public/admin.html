@@ -23,6 +23,10 @@
   .auth-card > p { color: var(--muted); margin-bottom: var(--space-2); }
   .auth-card .btn.block { margin-top: var(--space-5); min-height: 40px; }
   .switch { margin-top: var(--space-5); font-size: var(--text-sm); color: var(--muted); text-align: center; }
+  .btn-google { display: flex; width: 100%; min-height: 40px; margin-top: var(--space-4); gap: var(--space-3); font-weight: 500; text-decoration: none; }
+  .btn-google svg { width: 18px; height: 18px; flex: none; }
+  .or { display: flex; align-items: center; gap: var(--space-3); margin: var(--space-5) 0 var(--space-1); color: var(--subtle); font-size: var(--text-sm); }
+  .or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--border); }
   .auth-foot { margin-top: var(--space-5); text-align: center; font-size: var(--text-sm); color: var(--subtle); }
   .auth-foot a { color: var(--muted); }
 
@@ -328,6 +332,11 @@
     <form class="card auth-card" id="auth-form" novalidate>
       <h1 id="auth-title">Log in</h1>
       <p id="auth-sub">Sign in to your company's copilot admin.</p>
+      <a class="btn secondary btn-google" href="/auth/google" id="google-btn">
+        <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+        <span>Continue with Google</span>
+      </a>
+      <div class="or" role="separator"><span>or</span></div>
       <div id="signup-fields" hidden>
         <label for="company">Company name</label><input id="company" name="company" autocomplete="organization" placeholder="Acme Inc." />
         <label for="name">Your name</label><input id="name" name="name" autocomplete="name" placeholder="Jane Doe" />
@@ -411,6 +420,17 @@ function setMode(m) {
 }
 $("#switch-mode").onclick = () => setMode(mode === "login" ? "signup" : "login");
 
+// Errors coming back from "Continue with Google" (/admin?auth_error=...)
+const GOOGLE_ERRORS = {
+  cancelled: "Google sign-in was cancelled. You can try again or use your email and password.",
+  state: "Your Google sign-in session expired. Please try again.",
+  not_configured: "Google sign-in is not available right now. Please use your email and password.",
+  account_mismatch: "This email is linked to a different Google account. Please sign in with your password.",
+  google_failed: "We couldn't sign you in with Google. Please try again.",
+};
+let googleError = new URLSearchParams(location.search).get("auth_error");
+if (googleError) history.replaceState(null, "", location.pathname + location.hash);
+
 $("#auth-form").onsubmit = async (e) => {
   e.preventDefault();
   const f = Object.fromEntries(new FormData(e.target));
@@ -441,7 +461,10 @@ const SKEL = `<div class="skel-stack" aria-busy="true" aria-label="Loading"><div
 
 $("#logout").onclick = async () => { await api("POST", "/logout", {}).catch(() => {}); showAuth(); };
 
-function showAuth() { $("#shell").hidden = true; $("#auth").hidden = false; setMode("login"); $("#email").focus(); }
+function showAuth() {
+  $("#shell").hidden = true; $("#auth").hidden = false; setMode("login"); $("#email").focus();
+  if (googleError) { $("#auth-error").textContent = GOOGLE_ERRORS[googleError] || GOOGLE_ERRORS.google_failed; $("#auth-error").hidden = false; googleError = null; }
+}
 function showShell(me) {
   $("#auth").hidden = true; $("#shell").hidden = false;
   $("#tenant-name").textContent = me.tenant.name;

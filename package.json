@@ -10,7 +10,8 @@
     "test": "node --test test/",
     "test:e2e": "node scripts/e2e.js",
     "step1": "node step1-chat.mjs",
-    "db:migrate": "node scripts/migrate-to-postgres.js"
+    "migrate": "node scripts/migrate.js",
+    "seed": "node scripts/seed.js"
   },
   "engines": {
     "node": ">=18"

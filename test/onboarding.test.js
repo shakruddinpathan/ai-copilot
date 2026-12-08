@@ -5,13 +5,14 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { PGlite } from "@electric-sql/pglite";
 import { createApp } from "../server.js";
 import { readOnlyHttp } from "../lib/saas/onboarding.js";
 
 let app, base, dataDir, spec;
 before(async () => {
   dataDir = await mkdtemp(path.join(tmpdir(), "onboarding-"));
-  app = await createApp({ model: async () => ({ content: "Hi from the playground" }), dataDir });
+  app = await createApp({ pgClient: new PGlite(), model: async () => ({ content: "Hi from the playground" }), dataDir });
   base = `http://127.0.0.1:${await app.listen(0)}`;
   spec = await readFile(new URL("../openapi.json", import.meta.url), "utf8");
 });

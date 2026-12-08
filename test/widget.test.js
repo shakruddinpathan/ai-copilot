@@ -1,5 +1,6 @@
 // Widget settings + identity verification: appearance/page rules validation, HMAC-verified users act with their
 // role's permissions, bad signatures are rejected, anonymous visitors never get tools or actions.
+import { PGlite } from "@electric-sql/pglite";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp } from "node:fs/promises";
@@ -31,7 +32,7 @@ before(async () => {
     if (tools.length && /create campaign/.test(last.content)) return toolCall("create_record", { entity: "campaign", data: { name: "X" } });
     return { content: "I can only answer questions right now." };
   };
-  app = await createApp({ model, dataDir: await mkdtemp(path.join(tmpdir(), "widget-")) });
+  app = await createApp({ pgClient: new PGlite(), model, dataDir: await mkdtemp(path.join(tmpdir(), "widget-")) });
   base = `http://127.0.0.1:${await app.listen(0)}`;
   demoDb = app.store.tenant(app.demoTenant.id);
 });

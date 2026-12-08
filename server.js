@@ -6,24 +6,23 @@ import dotenv from "dotenv";
 import http from "node:http";
 import path from "node:path";
 import os from "node:os";
-import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { logAiConfig } from "./lib/ai/provider.js";
-import { handlePanelApi, getDb, USERS, exportPanelState, importPanelState } from "./lib/panel-api.js";
-import { ensureManifest } from "./lib/copilot/discovery.js";
+import { handlePanelApi, panelData, panelUsers } from "./lib/panel-api.js";
+import { seedDemo as seedDemoData } from "./lib/demo-seed.js";
 import { createHttp } from "./lib/copilot/records.js";
 import { getCurrentUser, hostHeaders } from "./lib/copilot/permissions.js";
 import { handleMessage, defaultModel } from "./lib/copilot/agent.js";
 import { capabilitiesFor } from "./lib/copilot/tools.js";
 import { createTenantAuditLog } from "./lib/copilot/audit.js";
-import { createStore } from "./lib/saas/store.js";
 import { resolveApiKey, resolveSession, readCookie, SESSION_COOKIE } from "./lib/saas/auth.js";
 import * as inbox from "./lib/saas/inbox.js";
 import { defaultTransport } from "./lib/saas/mailer.js";
 import { DEFAULT_HANDOFF_MESSAGE } from "./lib/saas/ai-settings.js";
-import { handleAdminApi, signupTenant, getSettings, getManifest } from "./lib/saas/admin-api.js";
+import { handleAdminApi, getSettings, getManifest } from "./lib/saas/admin-api.js";
 import { initSecrets } from "./lib/saas/secrets.js";
+import { handleGoogleAuth } from "./lib/saas/google-auth.js";
 import { encryptStoredSecrets, allowedDomains, authHeaders, getState as setupState } from "./lib/saas/onboarding.js";
 import * as widgetId from "./lib/saas/widget.js";
 import { createRateLimiter, DEFAULT_LIMITS, clientIp } from "./lib/saas/rate-limit.js";
@@ -39,16 +38,6 @@ if (!process.env.NODE_TEST_CONTEXT) dotenv.config({ quiet: true });
 export const DEMO_KEY = process.env.DEMO_KEY || "pk_demo_local";
 const MAX_BODY = 12 * 1024 * 1024; // room for an 8 MB knowledge file upload (base64)
 
-// Demo tenant: the bundled ad panel, with its manifest discovered from this server's own project dir.
-// Only the operator-seeded demo tenant may fall back to this server's own API.
-async function seedDemoTenant(store, root) {
-  let t = store.findTenantBySlug("demo");
-  if (!t) t = signupTenant(store, { company: "Demo Ad Panel", name: "Demo Admin", email: process.env.DEMO_EMAIL || "demo@example.com", password: process.env.DEMO_PASSWORD || "demo-password" }, { demo: true, apiKey: DEMO_KEY, slug: "demo" }).tenant;
-  const { manifest } = await ensureManifest({ root, outDir: HERE, log: console.log });
-  store.tenant(t.id).upsert("manifests", {}, { manifest });
-  return t;
-}
-
 // Agent history per chat session, kept in the store so any function instance can continue a conversation
 // (including a pending "confirm?" step). Trimmed to recent turns, starting at a user message.
 const MAX_HISTORY = 40;
@@ -58,24 +47,19 @@ function trimHistory(h) {
   return from < 0 ? [] : h.slice(from);
 }
 
-export async function createApp({ port = Number(process.env.PORT || 3000), root = process.env.HOST_PROJECT_DIR || HERE, apiBaseUrl = process.env.API_BASE_URL, model = defaultModel, dataDir = process.env.DATA_DIR || (process.env.VERCEL ? path.join(os.tmpdir(), "copilot-data") : path.join(HERE, ".copilot", "data")), seedDemo = process.env.SEED_DEMO !== "0", rateLimits = {}, scheduler = false, mailer = defaultTransport(), publicUrl = process.env.PUBLIC_URL, databaseUrl = process.env.DATABASE_URL, pgClient } = {}) {
-  // Serverless without a database: run on temporary per-instance storage instead of crashing.
-  // Only /tmp is writable on Vercel, and data there resets whenever the instance is recycled.
-  const noDb = !databaseUrl && !pgClient;
-  if (noDb && process.env.VERCEL) console.warn(`[startup] WARNING: DATABASE_URL is not set. Using temporary storage in ${dataDir}: accounts, settings and chats reset when the instance restarts. Add DATABASE_URL in Vercel → Settings → Environment Variables.`);
-  if (noDb && process.env.VERCEL && !process.env.COPILOT_ENCRYPTION_KEY) {
-    console.warn("[startup] WARNING: COPILOT_ENCRYPTION_KEY is not set. Using a temporary key (fine for the demo, not for real data).");
-    initSecrets({ dataDir, key: randomBytes(32).toString("hex") });
-  } else initSecrets({ dataDir }); // with a database the key must be stable: a missing key fails with a clear message
-  const store = databaseUrl || pgClient ? await createPgStore(pgClient || await connectPg(databaseUrl)) : createStore(path.join(dataDir, "db.json"));
-  const serverless = !!store.flush;
-  if (serverless) onBackgroundDone(() => store.flush());
+export async function createApp({ port = Number(process.env.PORT || 3000), root = process.env.HOST_PROJECT_DIR || HERE, apiBaseUrl = process.env.API_BASE_URL, model = defaultModel, dataDir = process.env.DATA_DIR || (process.env.VERCEL ? path.join(os.tmpdir(), "copilot-data") : path.join(HERE, ".copilot", "data")), seedDemo = process.env.SEED_DEMO !== "0", rateLimits = {}, scheduler = false, mailer = defaultTransport(), publicUrl = process.env.PUBLIC_URL, databaseUrl = process.env.DATABASE_URL, pgClient, multiInstance = !!process.env.VERCEL } = {}) {
+  initSecrets({ dataDir }); // production needs COPILOT_ENCRYPTION_KEY; a missing key fails with a clear message
+  // All data lives in Postgres (DATABASE_URL, or an injected client in tests). Migrations run on startup.
+  const store = await createPgStore(pgClient || await connectPg(databaseUrl));
+  // Several Vercel instances share the database: push events by polling, and no in-process scheduler (Vercel Cron instead)
+  const serverless = multiInstance;
+  onBackgroundDone(() => store.flush());
   for (const id of store.tenantIds()) encryptStoredSecrets(store.tenant(id));
   const limits = { ...DEFAULT_LIMITS, ...rateLimits };
   const hit = createRateLimiter();
   const limit = (name, bucket) => hit(`${name}:${bucket}`, limits[name]);
-  const demoTenant = seedDemo ? await seedDemoTenant(store, root) : null;
-  await store.flush?.();
+  const demoTenant = seedDemo ? (await seedDemoData(store, { root, outDir: HERE, apiKey: DEMO_KEY, log: console.log })).tenant : null;
+  await store.flush();
   const sessions = {
     get: (db, key) => { const { id: _i, tenantId: _t, createdAt: _c, key: _k, state } = db.get("chatSessions", { key }) || {}; return { history: [], pending: null, ...state }; },
     save: (db, key, s) => db.upsert("chatSessions", { key }, { state: structuredClone({ ...s, history: trimHistory(s.history), pending: s.pending || null }) }),
@@ -84,10 +68,8 @@ export async function createApp({ port = Number(process.env.PORT || 3000), root 
   const stopScheduler = scheduler && !serverless ? startScheduler(store) : () => {};
   // One long-lived process: push events in memory. Serverless: each stream polls the database instead.
   const hub = serverless ? inbox.createPollingHub(store) : inbox.createHub();
-  // Demo panel data lives in memory; on serverless it is kept in the demo tenant's store between instances
-  const demoDb = () => (serverless && demoTenant ? store.tenant(demoTenant.id) : null);
-  const loadPanel = () => { const row = demoDb()?.get("panelState"); if (row) importPanelState(row.state); };
-  const savePanel = () => demoDb()?.upsert("panelState", {}, { state: exportPanelState() });
+  // Demo Ad Panel data lives in the demo tenant's tables (seeded by `npm run seed` or on startup)
+  const demoDb = () => { const t = demoTenant || store.findTenantBySlug("demo"); return t ? store.tenant(t.id) : null; };
 
   const send = (res, status, data, type = "application/json", headers = {}) => {
     res.writeHead(status, { "Content-Type": type, ...headers });
@@ -153,6 +135,10 @@ export async function createApp({ port = Number(process.env.PORT || 3000), root 
       }
       if (req.method === "GET" && url.pathname === "/copilot-widget.js") return send(res, 200, await readFile(path.join(HERE, "public/copilot-widget.js")), "text/javascript; charset=utf-8");
 
+      // "Sign in with Google" for the admin panel
+      const google = await handleGoogleAuth(store, req, url);
+      if (google) return send(res, google.status, "", "text/plain", google.headers);
+
       const body = ["POST", "PATCH", "PUT"].includes(req.method) ? await readBody(req) : {};
 
       // ---- Tenant admin API (signup, login, settings, keys, manifest, logs) ----
@@ -167,11 +153,13 @@ export async function createApp({ port = Number(process.env.PORT || 3000), root 
       if (admin) return send(res, admin.status, admin.body, "application/json", admin.headers);
 
       // ---- Demo host app (stands in for a tenant's own backend) ----
-      if (url.pathname.startsWith("/api/") || url.pathname === "/panel-data") loadPanel();
-      const panel = handlePanelApi(req.method, url.pathname, body, req.headers, Object.fromEntries(url.searchParams));
-      if (panel) { if (req.method !== "GET") savePanel(); return send(res, panel.status, panel.body); }
-      if (req.method === "GET" && url.pathname === "/panel-data") return send(res, 200, getDb());
-      if (req.method === "GET" && url.pathname === "/demo-users") return send(res, 200, USERS.map(({ name, role, token }) => ({ name, role, token })));
+      const panel = handlePanelApi(demoDb(), req.method, url.pathname, body, req.headers, Object.fromEntries(url.searchParams));
+      if (panel) return send(res, panel.status, panel.body);
+      if (req.method === "GET" && (url.pathname === "/panel-data" || url.pathname === "/demo-users")) {
+        const d = demoDb();
+        if (!d) return send(res, 503, { error: "The demo panel is not set up. Run: npm run seed" });
+        return send(res, 200, url.pathname === "/panel-data" ? panelData(d) : panelUsers(d).map(({ name, role, token }) => ({ name, role, token })));
+      }
 
       // ---- Copilot (called cross-origin by the embedded widget; the site key is public) ----
       if (!url.pathname.startsWith("/copilot/")) return send(res, 404, { error: "Not found" });
@@ -274,13 +262,11 @@ export async function createApp({ port = Number(process.env.PORT || 3000), root 
     }
   };
 
-  // Postgres store: apply other instances' changes first; write this request's changes before the response ends
+  // Apply other instances' changes first; write this request's changes before the response ends
   const handler = async (req, res) => {
-    if (serverless) {
-      await store.pull();
-      const end = res.end.bind(res);
-      res.end = (...args) => { store.flush().catch((e) => console.error("[store] flush failed", e)).finally(() => end(...args)); return res; };
-    }
+    await store.pull();
+    const end = res.end.bind(res);
+    res.end = (...args) => { store.flush().catch((e) => console.error("[store] flush failed", e)).finally(() => end(...args)); return res; };
     return handle(req, res);
   };
   const server = http.createServer(handler);

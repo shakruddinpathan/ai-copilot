@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { PGlite } from "@electric-sql/pglite";
 import { createApp } from "../server.js";
 import { validateAiSettings, avoidedTopic, personaPrompt } from "../lib/saas/ai-settings.js";
 import { buildSystemPrompt } from "../lib/copilot/agent.js";
@@ -34,7 +35,7 @@ test("system prompt carries name, tone, length, instructions and topics; instruc
 let app, base, calls = [];
 before(async () => {
   const model = async (messages) => { calls.push(messages[0].content); return { content: `Hello from ${/Your name is "([^"]+)"/.exec(messages[0].content)?.[1]}` }; };
-  app = await createApp({ model, dataDir: await mkdtemp(path.join(tmpdir(), "ai-settings-")), seedDemo: false });
+  app = await createApp({ pgClient: new PGlite(), model, dataDir: await mkdtemp(path.join(tmpdir(), "ai-settings-")), seedDemo: false });
   base = `http://127.0.0.1:${await app.listen(0)}`;
 });
 after(() => app.server.close());

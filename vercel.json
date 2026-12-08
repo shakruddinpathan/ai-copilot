@@ -18,6 +18,7 @@
     { "source": "/api/:__vp*", "destination": "/api/index?__path=/api/:__vp*" },
     { "source": "/panel-data", "destination": "/api/index?__path=/panel-data" },
     { "source": "/demo-users", "destination": "/api/index?__path=/demo-users" },
+    { "source": "/auth/:__vp*", "destination": "/api/index?__path=/auth/:__vp*" },
     { "source": "/cron/:__vp*", "destination": "/api/index?__path=/cron/:__vp*" }
   ],
   "headers": [

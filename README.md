@@ -89,7 +89,7 @@ Run `npm run discover -- --root ../their-saas --print` to see what was detected.
 | `PORT` | `3000` | Server port |
 | `HOST_PROJECT_DIR` | this folder | Project to discover |
 | `API_BASE_URL` | this server | Host API that confirmed actions are sent to |
-| `DATA_DIR` | `.copilot/data` | Multi-tenant store (`db.json`: tenants, admins, keys, settings, manifests, chat logs, audit) |
+| `DATA_DIR` | `.copilot/data` | Local development only: holds `master.key` when `COPILOT_ENCRYPTION_KEY` is not set. All app data is in Postgres. |
 | `SEED_DEMO` | on | Set to `0` to skip the demo tenant (login `demo@example.com` / `demo-password`, widget key `pk_demo_local`) |
 | `DEMO_KEY`, `DEMO_EMAIL`, `DEMO_PASSWORD` | see above | Override the demo tenant's credentials |
 
@@ -105,7 +105,7 @@ Run `npm run discover -- --root ../their-saas --print` to see what was detected.
 ## Deploy to Vercel
 
 - `api/index.js` runs the same app as `server.js` as one serverless function; `vercel.json` routes `/copilot/*`, `/admin/api/*`, the demo API and cron to it and serves `public/` as static files.
-- Storage: with `DATABASE_URL` set, data is kept in Postgres (`lib/saas/pg-store.js`); without it, in `.copilot/data/db.json` (local only).
+- Storage: all data is in Postgres (`DATABASE_URL`, e.g. Neon), one table per entity with `tenant_id` (see `migrations/`). Run `npm run migrate` and `npm run seed` once per database; the app also applies pending migrations on startup.
 - Environment variables: see `.env.example`.
-- Move existing local data: `DATABASE_URL=… npm run db:migrate`, then set `COPILOT_ENCRYPTION_KEY` to the contents of `.copilot/data/master.key`.
+- `COPILOT_ENCRYPTION_KEY` must be the same everywhere that uses the same database (locally and on Vercel), or stored credentials cannot be decrypted.
 - Local check: `vercel dev` (reads `.env`).

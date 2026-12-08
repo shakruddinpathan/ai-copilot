@@ -5,16 +5,17 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { PGlite } from "@electric-sql/pglite";
 import { createApp } from "../server.js";
 import { encrypt, decrypt, initSecrets } from "../lib/saas/secrets.js";
 import { normalizeDomains, hostAllowed } from "../lib/saas/domains.js";
 
 const SECRET = "sk_live_super_secret_value_123";
-let app, base, dataDir, admin, siteKey;
+let app, base, dataDir, admin, siteKey, pg;
 
 before(async () => {
   dataDir = await mkdtemp(path.join(tmpdir(), "security-"));
-  app = await createApp({ model: async () => ({ content: "ok" }), dataDir, seedDemo: false, rateLimits: {
+  app = await createApp({ pgClient: (pg = new PGlite()), model: async () => ({ content: "ok" }), dataDir, seedDemo: false, rateLimits: {
     widgetPerClient: { limit: 5, windowMs: 60_000 }, authPerEmail: { limit: 3, windowMs: 60_000 } } });
   base = `http://127.0.0.1:${await app.listen(0)}`;
   let cookie = "";
@@ -42,7 +43,9 @@ test("secrets round-trip and use authenticated encryption", () => {
 test("company API credentials are encrypted at rest and never returned", async () => {
   const r = await admin("PATCH", "/onboarding/connection", { baseUrl: "https://api.shop.test", authType: "apiKey", credentials: { headerName: "X-Key", apiKey: SECRET } });
   assert.equal(r.status, 200);
-  const raw = await readFile(path.join(dataDir, "db.json"), "utf8");
+  await app.store.flush();
+  // Everything stored in the database, as raw text
+  const raw = JSON.stringify((await pg.query("SELECT data FROM onboarding UNION ALL SELECT data FROM audit_log")).rows);
   assert.ok(!raw.includes(SECRET), "plaintext secret must not be on disk");
   assert.match(raw, /enc:v1:/);
   const state = JSON.stringify((await admin("GET", "/onboarding")).body);
