@@ -24,7 +24,8 @@ export default async function handler(req, res) {
     res.statusCode = 503;
     res.setHeader("Content-Type", "application/json; charset=utf-8");
     res.setHeader("Cache-Control", "no-store");
-    return res.end(JSON.stringify({ error: "The server is not configured correctly. Please try again later.", detail: e.message }));
+    const dev = process.env.NODE_ENV !== "production" && !process.env.VERCEL_ENV?.match(/production|preview/);
+    return res.end(JSON.stringify({ error: "The server is not configured correctly. Please try again later.", ...(dev && { detail: e.message }) }));
   }
   return ready.handler(req, res);
 }

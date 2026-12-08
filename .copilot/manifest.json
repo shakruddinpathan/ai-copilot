@@ -1,10 +1,10 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-08T01:22:18.130Z",
+  "generatedAt": "2026-12-08T02:26:09.115Z",
   "source": {
     "root": "/Users/shakruddeen/Work/ai-copilot",
-    "hash": "29c3bc811dd7bdaad491dcdc16928f0e846bfefa",
-    "files": 30
+    "hash": "cff8768e6cf1b7190a03ebd96eab1d7899e95291",
+    "files": 34
   },
   "app": {
     "name": "Demo Ad Panel API",
@@ -58,7 +58,12 @@
           "permission": "advertisers:read",
           "permissionSource": "declared",
           "auth": true,
-          "description": "List all advertisers"
+          "description": "List advertisers. Search, filter and sort advertisers.",
+          "query": [
+            "q",
+            "sort",
+            "limit"
+          ]
         },
         "read": {
           "kind": "read",
@@ -67,7 +72,8 @@
           "scope": "item",
           "permission": "advertisers:read",
           "permissionSource": "declared",
-          "auth": true
+          "auth": true,
+          "description": "Get one advertiser by id"
         },
         "create": {
           "kind": "create",
@@ -91,6 +97,7 @@
           "permission": "advertisers:update",
           "permissionSource": "declared",
           "auth": true,
+          "description": "Update a advertiser (only the fields sent change)",
           "fields": [
             "name",
             "email"
@@ -103,7 +110,8 @@
           "scope": "item",
           "permission": "advertisers:delete",
           "permissionSource": "declared",
-          "auth": true
+          "auth": true,
+          "description": "Delete a advertiser"
         }
       },
       "fields": {
@@ -117,8 +125,7 @@
           "description": "Company name"
         },
         "email": {
-          "type": "string",
-          "description": "Contact email"
+          "type": "string"
         },
         "createdAt": {
           "type": "date",
@@ -147,7 +154,13 @@
           "permission": "publishers:read",
           "permissionSource": "declared",
           "auth": true,
-          "description": "List all publishers"
+          "description": "List publishers. Search, filter and sort publishers.",
+          "query": [
+            "q",
+            "status",
+            "sort",
+            "limit"
+          ]
         },
         "read": {
           "kind": "read",
@@ -156,7 +169,8 @@
           "scope": "item",
           "permission": "publishers:read",
           "permissionSource": "declared",
-          "auth": true
+          "auth": true,
+          "description": "Get one publisher by id"
         },
         "create": {
           "kind": "create",
@@ -169,7 +183,9 @@
           "description": "Create a new publisher",
           "fields": [
             "name",
-            "email"
+            "email",
+            "website",
+            "status"
           ]
         },
         "update": {
@@ -180,6 +196,7 @@
           "permission": "publishers:update",
           "permissionSource": "declared",
           "auth": true,
+          "description": "Update a publisher (only the fields sent change)",
           "fields": [
             "name",
             "email",
@@ -194,7 +211,8 @@
           "scope": "item",
           "permission": "publishers:delete",
           "permissionSource": "declared",
-          "auth": true
+          "auth": true,
+          "description": "Delete a publisher"
         }
       },
       "fields": {
@@ -204,12 +222,10 @@
         },
         "name": {
           "type": "string",
-          "required": true,
-          "description": "Publisher name"
+          "required": true
         },
         "email": {
-          "type": "string",
-          "description": "Contact email"
+          "type": "string"
         },
         "website": {
           "type": "string"
@@ -251,7 +267,14 @@
           "permission": "campaigns:read",
           "permissionSource": "declared",
           "auth": true,
-          "description": "List all campaigns"
+          "description": "List campaigns. Search, filter and sort campaigns.",
+          "query": [
+            "q",
+            "advertiserId",
+            "status",
+            "sort",
+            "limit"
+          ]
         },
         "read": {
           "kind": "read",
@@ -260,7 +283,8 @@
           "scope": "item",
           "permission": "campaigns:read",
           "permissionSource": "declared",
-          "auth": true
+          "auth": true,
+          "description": "Get one campaign by id"
         },
         "create": {
           "kind": "create",
@@ -270,10 +294,11 @@
           "permission": "campaigns:create",
           "permissionSource": "declared",
           "auth": true,
-          "description": "Create a new campaign for an advertiser",
+          "description": "Create a new campaign",
           "fields": [
             "name",
             "advertiserId",
+            "publisherIds",
             "payout",
             "status"
           ]
@@ -286,12 +311,13 @@
           "permission": "campaigns:update",
           "permissionSource": "declared",
           "auth": true,
-          "description": "Edit an existing campaign (name, payout, status or assigned publishers)",
+          "description": "Update a campaign (only the fields sent change)",
           "fields": [
             "name",
+            "advertiserId",
+            "publisherIds",
             "payout",
-            "status",
-            "publisherIds"
+            "status"
           ]
         },
         "delete": {
@@ -301,7 +327,8 @@
           "scope": "item",
           "permission": "campaigns:delete",
           "permissionSource": "declared",
-          "auth": true
+          "auth": true,
+          "description": "Delete a campaign"
         }
       },
       "fields": {
@@ -311,21 +338,18 @@
         },
         "name": {
           "type": "string",
-          "required": true,
-          "description": "Campaign name"
+          "required": true
         },
         "advertiserId": {
           "type": "number",
           "required": true,
-          "ref": "advertiser",
-          "description": "ID of the advertiser who owns this campaign"
+          "ref": "advertiser"
         },
         "publisherIds": {
           "type": "number",
           "many": true,
           "ref": "publisher",
-          "default": [],
-          "description": "IDs of publishers assigned to this campaign"
+          "default": []
         },
         "payout": {
           "type": "number",
@@ -340,8 +364,7 @@
             "paused",
             "ended"
           ],
-          "default": "active",
-          "description": "Campaign status"
+          "default": "active"
         },
         "createdAt": {
           "type": "date",
@@ -380,7 +403,14 @@
           "permission": "invoices:read",
           "permissionSource": "declared",
           "auth": true,
-          "description": "List all invoices"
+          "description": "List invoices. Search, filter and sort invoices.",
+          "query": [
+            "q",
+            "advertiserId",
+            "status",
+            "sort",
+            "limit"
+          ]
         },
         "read": {
           "kind": "read",
@@ -389,7 +419,8 @@
           "scope": "item",
           "permission": "invoices:read",
           "permissionSource": "declared",
-          "auth": true
+          "auth": true,
+          "description": "Get one invoice by id"
         },
         "create": {
           "kind": "create",
@@ -399,11 +430,12 @@
           "permission": "invoices:create",
           "permissionSource": "declared",
           "auth": true,
-          "description": "Create an invoice for an advertiser",
+          "description": "Create a new invoice",
           "fields": [
             "advertiserId",
             "amount",
-            "month"
+            "month",
+            "status"
           ]
         },
         "update": {
@@ -414,6 +446,7 @@
           "permission": "invoices:update",
           "permissionSource": "declared",
           "auth": true,
+          "description": "Update a invoice (only the fields sent change)",
           "fields": [
             "advertiserId",
             "amount",
@@ -428,7 +461,8 @@
           "scope": "item",
           "permission": "invoices:delete",
           "permissionSource": "declared",
-          "auth": true
+          "auth": true,
+          "description": "Delete a invoice"
         },
         "mark_paid": {
           "kind": "custom",
@@ -455,8 +489,7 @@
         "advertiserId": {
           "type": "number",
           "required": true,
-          "ref": "advertiser",
-          "description": "Advertiser ID"
+          "ref": "advertiser"
         },
         "amount": {
           "type": "number",

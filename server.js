@@ -19,24 +19,29 @@ import { createTenantAuditLog } from "./lib/copilot/audit.js";
 import { resolveApiKey, resolveSession, readCookie, SESSION_COOKIE } from "./lib/saas/auth.js";
 import * as inbox from "./lib/saas/inbox.js";
 import { defaultTransport } from "./lib/saas/mailer.js";
-import { DEFAULT_HANDOFF_MESSAGE } from "./lib/saas/ai-settings.js";
 import { handleAdminApi, getSettings, getManifest } from "./lib/saas/admin-api.js";
 import { initSecrets } from "./lib/saas/secrets.js";
 import { handleGoogleAuth } from "./lib/saas/google-auth.js";
 import { encryptStoredSecrets, allowedDomains, authHeaders, getState as setupState } from "./lib/saas/onboarding.js";
 import * as widgetId from "./lib/saas/widget.js";
-import { createRateLimiter, DEFAULT_LIMITS, clientIp } from "./lib/saas/rate-limit.js";
+import { createPgRateLimiter, DEFAULT_LIMITS, clientIp } from "./lib/saas/rate-limit.js";
+import { securityHeaders } from "./lib/saas/security-headers.js";
 import { hostAllowed, requestOrigin } from "./lib/saas/domains.js";
 import { startScheduler, knowledgeFor, runDueSyncs } from "./lib/saas/knowledge.js";
 import { createPgStore, connectPg } from "./lib/saas/pg-store.js";
 import { background, onBackgroundDone } from "./lib/saas/background.js";
+import * as training from "./lib/saas/training.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 // Load .env for local runs (Vercel injects env vars itself). Skipped under `node --test` so tests never touch your real database or keys.
 if (!process.env.NODE_TEST_CONTEXT) dotenv.config({ quiet: true });
 
 export const DEMO_KEY = process.env.DEMO_KEY || "pk_demo_local";
-const MAX_BODY = 12 * 1024 * 1024; // room for an 8 MB knowledge file upload (base64)
+const MAX_BODY = 1024 * 1024; // 1 MB for every JSON body…
+const MAX_UPLOAD_BODY = 12 * 1024 * 1024; // …except file uploads: knowledge files (8 MB, base64) and API specs / Postman collections
+export const MAX_MESSAGE = 2000; // characters per chat message
+const isProd = () => process.env.NODE_ENV === "production" || !!process.env.VERCEL;
+const httpError = (status, message) => Object.assign(new Error(message), { status });
 
 // Agent history per chat session, kept in the store so any function instance can continue a conversation
 // (including a pending "confirm?" step). Trimmed to recent turns, starting at a user message.
@@ -50,14 +55,16 @@ function trimHistory(h) {
 export async function createApp({ port = Number(process.env.PORT || 3000), root = process.env.HOST_PROJECT_DIR || HERE, apiBaseUrl = process.env.API_BASE_URL, model = defaultModel, dataDir = process.env.DATA_DIR || (process.env.VERCEL ? path.join(os.tmpdir(), "copilot-data") : path.join(HERE, ".copilot", "data")), seedDemo = process.env.SEED_DEMO !== "0", rateLimits = {}, scheduler = false, mailer = defaultTransport(), publicUrl = process.env.PUBLIC_URL, databaseUrl = process.env.DATABASE_URL, pgClient, multiInstance = !!process.env.VERCEL } = {}) {
   initSecrets({ dataDir }); // production needs COPILOT_ENCRYPTION_KEY; a missing key fails with a clear message
   // All data lives in Postgres (DATABASE_URL, or an injected client in tests). Migrations run on startup.
-  const store = await createPgStore(pgClient || await connectPg(databaseUrl));
+  const sql = pgClient || await connectPg(databaseUrl);
+  const store = await createPgStore(sql);
   // Several Vercel instances share the database: push events by polling, and no in-process scheduler (Vercel Cron instead)
   const serverless = multiInstance;
   onBackgroundDone(() => store.flush());
   for (const id of store.tenantIds()) encryptStoredSecrets(store.tenant(id));
   const limits = { ...DEFAULT_LIMITS, ...rateLimits };
-  const hit = createRateLimiter();
-  const limit = (name, bucket) => hit(`${name}:${bucket}`, limits[name]);
+  // Shared across instances (Postgres). checks: [[limitName, bucket], …] → { ok, retryAfter, key }
+  const hit = createPgRateLimiter(sql);
+  const limit = (checks) => hit(checks.map(([name, bucket]) => ({ key: `${name}:${bucket}`, ...limits[name] })));
   const demoTenant = seedDemo ? (await seedDemoData(store, { root, outDir: HERE, apiKey: DEMO_KEY, log: console.log })).tenant : null;
   await store.flush();
   const sessions = {
@@ -75,23 +82,44 @@ export async function createApp({ port = Number(process.env.PORT || 3000), root 
     res.writeHead(status, { "Content-Type": type, ...headers });
     res.end(type === "application/json" ? JSON.stringify(data) : data);
   };
-  const readBody = async (req) => {
+  // JSON object bodies only, size-limited (413), malformed JSON refused (400)
+  const readBody = async (req, max = MAX_BODY) => {
+    const tooLarge = () => httpError(413, "Request body too large");
+    if (Number(req.headers["content-length"]) > max) throw tooLarge();
+    // Only JSON is parsed; any other body is ignored (the admin API then answers 415)
+    const json = /json/i.test(String(req.headers["content-type"] || ""));
+    const parse = (text) => {
+      if (!json || !text.trim()) return {};
+      let v;
+      try { v = JSON.parse(text); } catch { throw httpError(400, "Request body must be valid JSON"); }
+      if (!v || typeof v !== "object" || Array.isArray(v)) throw httpError(400, "Request body must be a JSON object");
+      return v;
+    };
     // Vercel's Node runtime has already read and parsed the body into req.body
     if (Object.getOwnPropertyDescriptor(req, "body")) {
       const b = req.body;
-      if (b && typeof b === "object" && !Buffer.isBuffer(b)) return b;
-      try { return b ? JSON.parse(Buffer.isBuffer(b) ? b.toString("utf8") : String(b)) : {}; } catch { return {}; }
+      if (b == null) return {};
+      if (typeof b === "object" && !Buffer.isBuffer(b)) {
+        if (Array.isArray(b)) throw httpError(400, "Request body must be a JSON object");
+        if (JSON.stringify(b).length > max) throw tooLarge();
+        return b;
+      }
+      const text = Buffer.isBuffer(b) ? b.toString("utf8") : String(b);
+      if (text.length > max) throw tooLarge();
+      return parse(text);
     }
-    let raw = "";
-    for await (const chunk of req) { raw += chunk; if (raw.length > MAX_BODY) throw Object.assign(new Error("Request body too large"), { status: 413 }); }
-    try { return raw ? JSON.parse(raw) : {}; } catch { return {}; }
+    let raw = "", size = 0;
+    for await (const chunk of req) { size += chunk.length; if (size > max) throw tooLarge(); raw += chunk; }
+    return parse(raw);
   };
 
   // Per-request copilot context, scoped to the tenant that owns the widget key.
   // The end user's own credentials are forwarded to that tenant's host API.
   async function context(req, db, ownBaseUrl, auditMeta) {
     const tenant = db.info();
-    const manifest = getManifest(db);
+    // Company Training: allowed actions are enforced by removing the rest from the manifest
+    const trained = training.trainingFor(db);
+    const manifest = training.restrictManifest(getManifest(db), trained);
     const settings = getSettings(db);
     const baseUrl = settings.apiBaseUrl || setupState(db).connection?.baseUrl || (tenant.demo ? apiBaseUrl || ownBaseUrl : null);
     const noApi = async () => ({ ok: false, status: 503, data: { error: "Copilot API URL not configured" } });
@@ -110,12 +138,13 @@ export async function createApp({ port = Number(process.env.PORT || 3000), root 
       const me = await getCurrentUser({ manifest, http: httpClient });
       if (me.authenticated) user = me; else httpClient = noApi;
     }
-    return { tenant, db, manifest, user, baseUrl, http: httpClient, audit: createTenantAuditLog(db, auditMeta), model, cache: new Map(), knowledge: knowledgeFor(db), settings };
+    return { tenant, db, manifest, user, baseUrl, http: httpClient, audit: createTenantAuditLog(db, auditMeta), model, cache: new Map(), knowledge: knowledgeFor(db), settings, training: trained };
   }
 
   const handle = async (req, res) => {
     const url = new URL(req.url, `http://${req.headers.host}`);
     const proto = String(req.headers["x-forwarded-proto"] || "http").split(",")[0];
+    for (const [k, v] of Object.entries(securityHeaders(url.pathname))) res.setHeader(k, v);
     // The demo tenant calls this same app's panel API: over loopback locally, via the public URL on Vercel
     const ownBaseUrl = server.listening ? `http://127.0.0.1:${server.address().port}` : publicUrl || `${proto}://${req.headers["x-forwarded-host"] || req.headers.host}`;
     try {
@@ -133,13 +162,15 @@ export async function createApp({ port = Number(process.env.PORT || 3000), root 
         await runDueSyncs(store);
         return send(res, 200, { ok: true });
       }
+      // The demo Ad Panel API's OpenAPI spec, so setup discovery can read it like a real company's API
+      if (req.method === "GET" && url.pathname === "/openapi.json") return send(res, 200, await readFile(path.join(HERE, "openapi.json")), "application/json; charset=utf-8", { "Cache-Control": "public, max-age=300" });
       if (req.method === "GET" && url.pathname === "/copilot-widget.js") return send(res, 200, await readFile(path.join(HERE, "public/copilot-widget.js")), "text/javascript; charset=utf-8");
 
       // "Sign in with Google" for the admin panel
       const google = await handleGoogleAuth(store, req, url);
       if (google) return send(res, google.status, "", "text/plain", google.headers);
 
-      const body = ["POST", "PATCH", "PUT"].includes(req.method) ? await readBody(req) : {};
+      const body = ["POST", "PATCH", "PUT"].includes(req.method) ? await readBody(req, url.pathname.startsWith("/admin/api/knowledge/sources") || url.pathname === "/admin/api/onboarding/connection" ? MAX_UPLOAD_BODY : MAX_BODY) : {};
 
       // ---- Tenant admin API (signup, login, settings, keys, manifest, logs) ----
       const ip = clientIp(req);
@@ -149,7 +180,7 @@ export async function createApp({ port = Number(process.env.PORT || 3000), root 
         if (!s) return send(res, 401, { error: "Not logged in" });
         return hub.subscribe(inbox.tenantTopic(store.tenant(s.tenantId)), res);
       }
-      const admin = await handleAdminApi(store, req, url.pathname, body, { model, limit, ip, hub });
+      const admin = await handleAdminApi(store, req, url.pathname, body, { model, limit, ip, hub, sql, mailer, baseUrl: publicUrl || `${proto}://${req.headers["x-forwarded-host"] || req.headers.host}` });
       if (admin) return send(res, admin.status, admin.body, "application/json", admin.headers);
 
       // ---- Demo host app (stands in for a tenant's own backend) ----
@@ -177,9 +208,14 @@ export async function createApp({ port = Number(process.env.PORT || 3000), root 
       // The public site key only works from the company's allowed domains (the demo tenant also from this server itself)
       const domains = [...allowedDomains(db), ...(db.info().demo ? [String(req.headers.host || "").replace(/:\d+$/, "")] : [])];
       if (!origin || !hostAllowed(origin.hostname, domains)) return send(res, 403, { error: "This site key is not allowed on this domain." });
-      for (const [name, bucket] of [["widgetPerKey", key.keyId], ["widgetPerClient", `${key.keyId}:${ip}`], ...(url.pathname === "/copilot/chat" ? [["chatPerClient", `${key.keyId}:${ip}`]] : [])]) {
-        const r = limit(name, bucket);
-        if (!r.ok) return send(res, 429, { error: "Too many requests. Please slow down." }, "application/json", { "Retry-After": String(r.retryAfter) });
+      // Chat: 20 messages a minute per visitor (site key + IP) and 200 a day per site key
+      const isChat = req.method === "POST" && url.pathname === "/copilot/chat";
+      const rl = await limit([["widgetPerKey", key.keyId], ["widgetPerClient", `${key.keyId}:${ip}`], ...(isChat ? [["chatPerClient", `${key.keyId}:${ip}`], ["chatPerKeyDay", key.keyId]] : [])]);
+      if (!rl.ok) return send(res, 429, { error: isChat ? "You're sending messages too fast. Please wait a moment." : "Too many requests. Please wait a moment." }, "application/json", { "Retry-After": String(rl.retryAfter) });
+      if (isChat) {
+        if (body.message !== undefined && typeof body.message !== "string") return send(res, 400, { error: "message must be text" });
+        if ((body.message || "").length > MAX_MESSAGE) return send(res, 422, { error: `Your message is too long. Please keep it under ${MAX_MESSAGE} characters.` });
+        if (body.sessionId !== undefined && typeof body.sessionId !== "string") return send(res, 400, { error: "sessionId must be text" });
       }
       if (req.method === "GET" && url.pathname === "/copilot/config") {
         const st = getSettings(db);
@@ -223,7 +259,7 @@ export async function createApp({ port = Number(process.env.PORT || 3000), root 
           res.write(JSON.stringify({ status: text }) + "\n");
         };
         if (!hasApi && !ctx.knowledge.size()) return out(503, { error: "This copilot isn't set up yet." });
-        const message = String(body.message || "").slice(0, 4000);
+        const message = String(body.message || "");
         const conv = inbox.ensureConversation(db, { sessionId, user: ctx.user });
         inbox.addMessage(db, hub, conv, { role: "user", text: message || (body.confirm ? "(confirmed)" : "") });
         // A teammate has (or will) take over: the AI stays out of it
@@ -232,17 +268,19 @@ export async function createApp({ port = Number(process.env.PORT || 3000), root 
           return out(200, { reply: null, queued: true, actions: [], sources: [], handoff: inbox.visitorState(conv, agent) });
         }
         const st = ctx.settings, handoffOn = st.handoffEnabled !== false;
-        const asked = handoffOn && message && !session.pending && inbox.wantsHuman(message);
+        // A human is asked for, or (once handoff is trained) the user is upset: straight to the team
+        const upset = handoffOn && message && !session.pending && !!ctx.training?.handoff && training.isUpset(message);
+        const asked = handoffOn && message && !session.pending && (inbox.wantsHuman(message) || upset);
         const result = asked ? { reply: "", actions: [], sources: [] } : await handleMessage({ session, message, confirm: body.confirm, ctx });
         const who = { sessionId, userId: String(ctx.user.id), userName: ctx.user.name };
         db.insert("chatLogs", { ...who, role: "user", text: message || (body.confirm ? "(confirmed)" : "") });
         db.insert("chatLogs", { ...who, role: "assistant", text: result.reply ?? "", conversationId: conv.id, unanswered: !asked && inbox.aiUnsure(result), actions: (result.actions || []).map((a) => ({ tool: a.tool, ok: a.ok })) });
         if (result.reply) inbox.addMessage(db, hub, conv, { role: "ai", text: result.reply, authorName: st.assistantName, sources: result.sources });
-        const reason = asked ? "user_asked" : handoffOn && inbox.aiCannotHelp(result) ? ((result.actions || []).length >= 2 && !/not sure|can.?t help|unable/i.test(result.reply || "") ? "ai_failed" : "ai_unsure") : null;
+        const reason = asked ? (upset && !inbox.wantsHuman(message) ? "user_upset" : "user_asked") : handoffOn && inbox.aiCannotHelp(result) ? ((result.actions || []).length >= 2 && !/not sure|can.?t help|unable/i.test(result.reply || "") ? "ai_failed" : "ai_unsure") : null;
         if (reason) {
           const h = await inbox.handoff(db, hub, conv, { reason, mailer, adminUrl: publicUrl || `${proto}://${req.headers.host}`, settings: st });
           if (h.email) background(h.email);
-          const note = st.handoffMessage || DEFAULT_HANDOFF_MESSAGE;
+          const note = training.handoffNote(ctx.training, st);
           inbox.addMessage(db, hub, h.conversation, { role: "ai", text: note, authorName: st.assistantName });
           session.pending = null;
           return out(200, { ...result, pending: undefined, reply: result.reply ? `${result.reply}\n\n${note}` : note, handoff: { ...inbox.visitorState(h.conversation), token: h.token } });
@@ -256,7 +294,10 @@ export async function createApp({ port = Number(process.env.PORT || 3000), root 
       if (!err.aiError && (!err.status || err.status >= 500)) console.error(err);
       // Widget visitors never see internal errors; admins still get the detail
       const visitor = new URL(req.url, "http://x").pathname.startsWith("/copilot/");
-      const error = err.aiError ? err.message : visitor && (!err.status || err.status >= 500) && err.status !== 504 ? "Sorry, something went wrong on our side. Please try again in a moment." : err.message;
+      // In production nobody sees internal error details (stack traces, SQL, file paths): only deliberate 4xx messages
+      const internal = !err.status || err.status >= 500;
+      const error = err.aiError ? err.message : visitor && internal && err.status !== 504 ? "Sorry, something went wrong on our side. Please try again in a moment."
+        : isProd() && internal ? "Something went wrong on our side. Please try again." : err.message;
       if (res.headersSent) return res.end(JSON.stringify({ error }) + "\n");
       send(res, err.status || 500, { error });
     }

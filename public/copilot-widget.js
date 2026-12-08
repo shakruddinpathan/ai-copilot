@@ -285,7 +285,7 @@
           <form class="foot">
             <div class="composer">
               <label class="sr" for="cw-input">Message ${esc(o.title)}</label>
-              <textarea id="cw-input" rows="1" placeholder="${esc(o.placeholder)}" enterkeyhint="send"></textarea>
+              <textarea id="cw-input" rows="1" maxlength="2000" placeholder="${esc(o.placeholder)}" enterkeyhint="send"></textarea>
               <button class="send" type="submit" aria-label="Send message" disabled>${svg("send", 17)}</button>
             </div>
             ${o.hint ? `<p class="hint">${esc(o.hint)}</p>` : ""}
@@ -525,7 +525,8 @@
         const debug = this.opts.debug ?? new URLSearchParams(location.search).get("debug") === "1";
         const r = await fetch(this.opts.endpoint + "/chat", { method: "POST", headers: this.headers(), body: JSON.stringify({ message: text, sessionId: this.sessionId, confirm, stream: true, ...(debug && { debug: true }) }) });
         let data;
-        if ((r.headers.get("content-type") || "").includes("ndjson") && r.body) {
+        if (r.status === 429) data = { error: "You're sending messages too fast. Please wait a moment." };
+        else if ((r.headers.get("content-type") || "").includes("ndjson") && r.body) {
           // Streamed: status lines while tools run, then the final result
           const reader = r.body.getReader(), dec = new TextDecoder();
           let buf = "";

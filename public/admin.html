@@ -23,6 +23,7 @@
   .auth-card > p { color: var(--muted); margin-bottom: var(--space-2); }
   .auth-card .btn.block { margin-top: var(--space-5); min-height: 40px; }
   .switch { margin-top: var(--space-5); font-size: var(--text-sm); color: var(--muted); text-align: center; }
+  .forgot-row { display: flex; justify-content: flex-end; margin-top: var(--space-2); font-size: var(--text-sm); }
   .btn-google { display: flex; width: 100%; min-height: 40px; margin-top: var(--space-4); gap: var(--space-3); font-weight: 500; text-decoration: none; }
   .btn-google svg { width: 18px; height: 18px; flex: none; }
   .or { display: flex; align-items: center; gap: var(--space-3); margin: var(--space-5) 0 var(--space-1); color: var(--subtle); font-size: var(--text-sm); }
@@ -109,6 +110,16 @@
   .icon-pick svg { width: 20px; height: 20px; }
   fieldset { border: 0; padding: 0; margin: var(--space-5) 0 0; min-width: 0; }
   legend { font-weight: 500; font-size: var(--text-sm); padding: 0; margin-bottom: 2px; }
+  .tr-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-5); align-items: start; }
+  @media (max-width: 1100px) { .tr-grid { grid-template-columns: 1fr; } }
+  .tr-grid .panel + .panel { margin-top: var(--space-5); }
+  .tr-q .msg { max-width: 100%; margin-bottom: var(--space-3); }
+  .tr-opts { display: grid; gap: var(--space-2); margin: var(--space-2) 0; }
+  .tr-ans { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+  .tr-ans li { display: flex; justify-content: space-between; gap: var(--space-3); align-items: flex-start; padding: var(--space-2) 0; border-bottom: 1px solid var(--border); font-size: var(--text-sm); }
+  .tr-ans li .v { color: var(--muted); white-space: pre-wrap; }
+  .tr-days { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: var(--space-2) 0; }
+  .checklist .req { font-size: var(--text-xs); color: var(--muted); margin-left: 4px; }
   .section-title { margin-top: var(--space-6) !important; padding-top: var(--space-5); border-top: 1px solid var(--border); }
 
   /* Chat surfaces */
@@ -311,6 +322,7 @@
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-setup" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/></symbol>
   <symbol id="i-knowledge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></symbol>
+  <symbol id="i-training" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></symbol>
   <symbol id="i-ai" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z"/></symbol>
   <symbol id="i-inbox" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1z"/></symbol>
   <symbol id="i-analytics" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></symbol>
@@ -345,9 +357,31 @@
       <p class="field-error" id="email-err" hidden></p>
       <label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" minlength="8" required aria-describedby="password-err" placeholder="At least 8 characters" />
       <p class="field-error" id="password-err" hidden></p>
+      <div class="forgot-row" id="forgot-row"><button class="link" type="button" id="forgot-link">Forgot password?</button></div>
       <div class="error" id="auth-error" role="alert" hidden></div>
+      <div class="ok-msg" id="auth-ok" role="status" hidden></div>
       <button class="btn block" type="submit" id="auth-submit">Log in</button>
       <div class="switch"><span id="switch-text">New here?</span> <button class="link" type="button" id="switch-mode">Create an account</button></div>
+    </form>
+    <!-- Forgot password: request a reset link -->
+    <form class="card auth-card" id="forgot-form" novalidate hidden>
+      <h1>Reset your password</h1>
+      <p>Enter your account email and we'll send you a link to choose a new password.</p>
+      <label for="forgot-email">Work email</label><input id="forgot-email" name="email" type="email" autocomplete="email" maxlength="254" placeholder="you@company.com" required />
+      <div class="error" id="forgot-error" role="alert" hidden></div>
+      <div class="ok-msg" id="forgot-done" role="status" hidden></div>
+      <button class="btn block" type="submit" id="forgot-submit">Send reset link</button>
+      <div class="switch"><button class="link" type="button" data-back-login>Back to log in</button></div>
+    </form>
+    <!-- Reset password: /admin/reset-password#token=… from the email -->
+    <form class="card auth-card" id="reset-form" novalidate hidden>
+      <h1>Choose a new password</h1>
+      <p>This signs you out on all other devices.</p>
+      <label for="new-password">New password</label><input id="new-password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="200" required placeholder="At least 8 characters" />
+      <label for="new-password2">Confirm new password</label><input id="new-password2" name="password2" type="password" autocomplete="new-password" minlength="8" maxlength="200" required />
+      <div class="error" id="reset-error" role="alert" hidden></div>
+      <button class="btn block" type="submit" id="reset-submit">Set new password</button>
+      <div class="switch"><button class="link" type="button" data-back-login>Back to log in</button></div>
     </form>
     <p class="auth-foot"><a href="/">Back to home</a></p>
   </div>
@@ -397,6 +431,7 @@ const api = async (method, path, body) => {
 // Placeholder sections; each will be built out in a later step
 const PAGES = [
   { id: "setup", label: "Setup", icon: "setup", lead: "Connect your product to the copilot." },
+  { id: "training", label: "Training", icon: "training", lead: "Teach the copilot about your company before it goes live." },
   { id: "knowledge", label: "Knowledge", icon: "knowledge", lead: "Help articles and documents the copilot can answer from." },
   { id: "ai-settings", label: "AI Settings", icon: "ai", lead: "Assistant name, avatar, tone and guardrails." },
   { id: "inbox", label: "Inbox", icon: "inbox", lead: "Conversations, handoffs and replies to your users." },
@@ -415,10 +450,46 @@ function setMode(m) {
   $("#switch-text").textContent = signup ? "Already have an account?" : "New here?";
   $("#switch-mode").textContent = signup ? "Log in" : "Create an account";
   $("#password").autocomplete = signup ? "new-password" : "current-password";
-  $("#auth-error").hidden = true;
+  $("#forgot-row").hidden = signup;
+  $("#auth-error").hidden = true; $("#auth-ok").hidden = true;
   for (const k of ["email", "password"]) { $("#" + k).removeAttribute("aria-invalid"); $("#" + k + "-err").hidden = true; }
 }
 $("#switch-mode").onclick = () => setMode(mode === "login" ? "signup" : "login");
+
+// ---- Forgot / reset password ----
+const authView = (v) => { for (const [id, show] of [["auth-form", v === "login"], ["forgot-form", v === "forgot"], ["reset-form", v === "reset"]]) $("#" + id).hidden = !show; };
+const showMsg = (el, text) => { el.textContent = text; el.hidden = !text; };
+function backToLogin(okText = "") {
+  if (location.pathname !== "/admin") history.replaceState(null, "", "/admin");
+  authView("login"); setMode("login"); showMsg($("#auth-ok"), okText); $("#email").focus();
+}
+for (const b of document.querySelectorAll("[data-back-login]")) b.onclick = () => backToLogin();
+$("#forgot-link").onclick = () => {
+  authView("forgot"); $("#forgot-email").value = $("#email").value;
+  showMsg($("#forgot-error"), ""); showMsg($("#forgot-done"), ""); $("#forgot-email").focus();
+};
+$("#forgot-form").onsubmit = async (e) => {
+  e.preventDefault();
+  const email = $("#forgot-email").value.trim();
+  showMsg($("#forgot-error"), ""); showMsg($("#forgot-done"), "");
+  if (!/^\S+@\S+\.\S+$/.test(email)) { showMsg($("#forgot-error"), "Enter a valid email address."); return $("#forgot-email").focus(); }
+  $("#forgot-submit").disabled = true;
+  try { showMsg($("#forgot-done"), (await api("POST", "/password/forgot", { email })).message); }
+  catch (err) { showMsg($("#forgot-error"), err.message); }
+  finally { $("#forgot-submit").disabled = false; }
+};
+let resetToken = null;
+$("#reset-form").onsubmit = async (e) => {
+  e.preventDefault();
+  const password = $("#new-password").value;
+  showMsg($("#reset-error"), "");
+  if (password.length < 8) { showMsg($("#reset-error"), "Password must be at least 8 characters."); return $("#new-password").focus(); }
+  if (password !== $("#new-password2").value) { showMsg($("#reset-error"), "The passwords don't match."); return $("#new-password2").focus(); }
+  $("#reset-submit").disabled = true;
+  try { await api("POST", "/password/reset", { token: resetToken, password }); resetToken = null; $("#reset-form").reset(); backToLogin("Your password was changed. Log in with your new password."); }
+  catch (err) { showMsg($("#reset-error"), err.message); }
+  finally { $("#reset-submit").disabled = false; }
+};
 
 // Errors coming back from "Continue with Google" (/admin?auth_error=...)
 const GOOGLE_ERRORS = {
@@ -462,7 +533,7 @@ const SKEL = `<div class="skel-stack" aria-busy="true" aria-label="Loading"><div
 $("#logout").onclick = async () => { await api("POST", "/logout", {}).catch(() => {}); showAuth(); };
 
 function showAuth() {
-  $("#shell").hidden = true; $("#auth").hidden = false; setMode("login"); $("#email").focus();
+  $("#shell").hidden = true; $("#auth").hidden = false; authView("login"); setMode("login"); $("#email").focus();
   if (googleError) { $("#auth-error").textContent = GOOGLE_ERRORS[googleError] || GOOGLE_ERRORS.google_failed; $("#auth-error").hidden = false; googleError = null; }
 }
 function showShell(me) {
@@ -641,8 +712,15 @@ const VIEWS = {
   company: () => { const c = W.company; return `<div class="grid2"><div>${field("companyName", "Company name", c.companyName || $("#tenant-name").textContent, 'required maxlength="120" autocomplete="organization"')}</div><div>${field("productName", "Product name", c.productName, 'required maxlength="120"')}</div></div>${field("websiteUrl", "Website URL", c.websiteUrl, 'type="url" placeholder="https://example.com" autocomplete="url"')}<label for="description">Short description</label><textarea id="description" maxlength="500" placeholder="What your product does, in a sentence or two.">${esc(c.description)}</textarea>`; },
   connect: () => { const c = W.connection; return `${field("baseUrl", "API base URL", c.baseUrl, 'type="url" required placeholder="https://api.example.com"', "Endpoint paths from your spec are called relative to this URL.")}
     <div class="grid2"><div>${field("specUrl", "OpenAPI / Swagger URL (optional)", c.specUrl, 'placeholder="/openapi.json or a full URL"')}</div>
-    <div><label for="specFile">…or upload the spec file (optional)</label><input id="specFile" type="file" accept=".json,.yaml,.yml,application/json" />${c.hasSpecFile && !wiz.removeSpec ? `<p class="hint">Using ${esc(c.specName)}. <button class="link" type="button" id="rmSpec">Remove</button></p>` : ""}</div></div>
+    <div><label for="specFile">…or upload the spec or a Postman collection (optional)</label><input id="specFile" type="file" accept=".json,.yaml,.yml,application/json" />${c.hasSpecFile && !wiz.removeSpec ? `<p class="hint">Using ${esc(c.specName)}. <button class="link" type="button" id="rmSpec">Remove</button></p>` : ""}</div></div>
     <p class="hint">Leave both empty and we'll look for the spec at common paths such as /openapi.json and /swagger.json.</p>
+    <details ${c.endpointsText ? "open" : ""}><summary>No spec? List your main endpoints instead</summary>
+      <label for="endpointsText" class="sr">Your main endpoints</label><textarea id="endpointsText" rows="7" spellcheck="false" style="font-family:var(--font-mono, monospace)" placeholder="GET    /api/orders                 List orders
+GET    /api/orders/:id             Get one order
+POST   /api/orders {customerId*, total:number, status: pending|paid}   Create an order
+PATCH  /api/orders/:id {status: pending|paid|refunded}
+POST   /api/orders/:id/refund      Refund an order">${esc(c.endpointsText || "")}</textarea>
+      <p class="hint">One per line: method, path, optional fields in <code>{ }</code>, then a short description. <code>*</code> = required, <code>status: a|b</code> = allowed values. Used only when no spec is found.</p></details>
     <label for="authType">Authentication</label><select id="authType">${[["none", "None"], ["apiKey", "API key"], ["bearer", "Bearer token"], ["oauth", "OAuth 2.0 (client credentials)"], ["basic", "Basic auth"]].map(([v, l]) => `<option value="${v}" ${c.authType === v ? "selected" : ""}>${l}</option>`).join("")}</select>
     <p class="hint">Use a read-only service account if you can. These credentials are used for discovery, tests and the playground. Your live users always use their own credentials.</p>
     <div id="cred-fields"></div>`; },
@@ -666,14 +744,16 @@ const VIEWS = {
     ${roles.length ? `<label for="asRole">Test as</label><select id="asRole"><option value="">The user behind my saved credentials</option>${roles.map((r) => `<option value="${esc(r)}" ${wiz.asRole === r ? "selected" : ""}>Role: ${esc(r)}</option>`).join("")}</select>` : ""}
     <div class="chat" id="chat" aria-live="polite" style="margin-top:12px"></div>
     <div class="chat-form"><input id="chatInput" placeholder="Ask something, e.g. What can you do?" aria-label="Message" /><button class="btn" type="button" id="chatSend">Send</button><button class="btn ghost" type="button" id="chatReset">New chat</button></div>`; },
-  live: () => { const l = W.live, s = W.steps, ready = s.connect && s.discover;
+  live: () => { const l = W.live, s = W.steps, tr = W.training || { ready: true, items: [] }, ready = s.connect && s.discover && tr.ready;
     const checks = [["company", "Company basics"], ["connect", "API connected"], ["discover", "Capabilities discovered"], ["test", "Connection tests passing"], ["review", "Entities reviewed"], ["permissions", "Permissions configured"], ["playground", "Tried in the playground"]];
-    return `<ul class="checklist">${checks.map(([k, t]) => `<li class="${s[k] ? "yes" : "no"}">${UI.icon(s[k] ? "circleCheck" : "circle")}${t}${s[k] ? "" : ' <span class="sr">(not done)</span>'}</li>`).join("")}</ul>
+    return `<ul class="checklist">${checks.map(([k, t]) => `<li class="${s[k] ? "yes" : "no"}">${UI.icon(s[k] ? "circleCheck" : "circle")}${t}${s[k] ? "" : ' <span class="sr">(not done)</span>'}</li>`).join("")}
+      ${tr.items.filter((i) => i.required).map((i) => `<li class="${i.done ? "yes" : "no"}">${UI.icon(i.done ? "circleCheck" : "circle")}Training: ${esc(i.label)}${i.done ? "" : ' <span class="sr">(not done)</span>'}</li>`).join("")}</ul>
+    ${tr.ready ? "" : '<p class="hint">Your copilot must finish <a href="#/training">Company Training</a> before it can go live.</p>'}
     ${field("allowedDomains", "Allowed website domains", (W.allowedDomains || []).join(", "), 'placeholder="example.com, *.example.com" autocomplete="off"', "The site key only works on these domains. Use *.example.com for all subdomains.")}
     ${wiz.snippet ? `<p style="margin-top:20px"><strong>Embed snippet</strong></p>${UI.codeBlock(wiz.snippet, "HTML", "snippet")}
       <p class="hint">Paste it before <code>&lt;/body&gt;</code> on every page where the copilot should appear. The site key is public: it only identifies your company. It's shown once, so copy it now.<br>To let the copilot act as the signed-in user, define <code>window.CopilotConfig = { headers: () =&gt; ({ Authorization: "Bearer …" }) }</code> before the tag.</p>`
     : l ? `<p>Live since ${esc(when(l.at))} with site key <code>${esc(l.keyPrefix)}…</code></p><button class="btn ghost" type="button" id="goLive">Generate a new snippet</button><p class="hint">This revokes the current site key. Update your website right after.</p>`
-    : `<button class="btn" type="button" id="goLive" ${ready ? "" : "disabled"}>Go live and generate snippet</button>${ready ? "" : '<p class="hint">Connect your API and run discovery first.</p>'}`}`; },
+    : `<button class="btn" type="button" id="goLive" ${ready ? "" : "disabled"}>Go live and generate snippet</button>${s.connect && s.discover ? "" : '<p class="hint">Connect your API and run discovery first.</p>'}`}`; },
 };
 
 const WIRE = {
@@ -714,7 +794,7 @@ const SAVE = {
   company: async () => { await api("PATCH", "/onboarding/company", vals("companyName", "productName", "websiteUrl", "description")); return "Company details saved."; },
   connect: async () => {
     const t = $("#authType").value, file = $("#specFile").files[0];
-    const body = { ...vals("baseUrl", "specUrl"), authType: t, credentials: Object.fromEntries(CRED_FIELDS[t].map(([k]) => [k, $("#cred-" + k).value])), removeSpecFile: wiz.removeSpec };
+    const body = { ...vals("baseUrl", "specUrl", "endpointsText"), authType: t, credentials: Object.fromEntries(CRED_FIELDS[t].map(([k]) => [k, $("#cred-" + k).value])), removeSpecFile: wiz.removeSpec };
     if (file) { if (file.size > 1.8e6) throw new Error("Spec file is too large (about 1.8 MB max)"); body.specText = await file.text(); body.specName = file.name; }
     await api("PATCH", "/onboarding/connection", body);
     wiz.removeSpec = false;
@@ -845,6 +925,108 @@ async function loadKnowledge() {
   if (K.sources.some((s) => s.status === "syncing" || s.status === "pending")) kn.timer = setTimeout(loadKnowledge, 3000);
 }
 
+// ---- Company Training: scan → profile → interview (one question at a time) → readiness ----
+const tr = { s: null, editing: null };
+const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const lines = (v) => (v || []).join("\n");
+async function renderTraining() {
+  $("#page").classList.add("wide");
+  $("#page").innerHTML = `<h2>Training</h2><p class="lead">Before your copilot goes live, it learns your company: what you do, what it may do, and who takes over when it can't help.</p>${SKEL}`;
+  tr.s = await api("GET", "/training"); tr.editing = null;
+  drawTraining();
+}
+function answerText(q) {
+  const a = q.answer; if (!a) return "";
+  if (a.skipped) return "Skipped";
+  if (q.type === "profile") return "Confirmed";
+  if (q.type === "choice") return q.options.find((o) => o.id === a.value)?.label || a.value;
+  if (q.type === "multi") return q.options.filter((o) => a.value.includes(o.id)).map((o) => o.label).join(", ");
+  if (q.type === "list") return a.value.join(", ") || "None";
+  if (q.type === "handoff") { const v = a.value, h = v.hours; return [`Team Inbox`, v.email, v.phone && `Phone ${v.phone}`, v.whatsapp && `WhatsApp ${v.whatsapp}`].filter(Boolean).join(" · ") + ` — ${h.always ? "24/7" : `${h.days.map((d) => DAY_NAMES[d]).join(", ")} ${h.from}–${h.to} (${h.timezone})`}`; }
+  return a.value;
+}
+function drawTraining() {
+  const S = tr.s, r = S.readiness, scan = S.scan;
+  const q = S.questions.find((x) => x.id === (tr.editing || S.next));
+  $("#page").innerHTML = `<h2>Training</h2><p class="lead">Before your copilot goes live, it learns your company: what you do, what it may do, and who takes over when it can't help.</p>
+  <div class="tr-grid"><div>
+    <section class="panel" id="trReady"><h3>Training readiness ${r.ready ? '<span class="pill ready">Ready to go live</span>' : '<span class="pill missing">Not ready</span>'}</h3>
+      <ul class="checklist">${r.items.map((i) => `<li class="${i.done ? "yes" : "no"}">${UI.icon(i.done ? "circleCheck" : "circle")}${esc(i.label)}<span class="req">${i.required ? "required" : "recommended"}</span>${i.done ? "" : ' <span class="sr">(not done)</span>'}</li>`).join("")}</ul>
+      <p class="hint">${S.analyzedAt ? `Last scan ${esc(when(S.analyzedAt))}: ${scan.api.entities} data types and ${scan.api.actions} actions from your API, ${scan.website.chunks} website passages, ${scan.docs.chunks} help-doc passages, ${scan.files.chunks} file passages.${scan.usedAi ? "" : " (AI summary unavailable: drafted from your API and company details.)"}` : "Scans your API, website, help docs and uploaded files. Add docs and files on the Knowledge page first for the best result."}</p>
+      ${scan?.errors?.length ? `<div class="alert">${esc(scan.errors.slice(0, 3).join(" · "))}</div>` : ""}
+      <button class="btn ${S.analyzedAt ? "ghost" : ""}" type="button" id="trScan">${S.analyzedAt ? "Scan again" : "Scan my product"}</button></section>
+    <section class="panel tr-q" id="trInterview"><h3>${UI.icon("sparkles")} Interview <span class="hint">${S.progress.answered} of ${S.progress.total} answered</span></h3>
+      ${q ? questionHtml(q) : `<div class="msg ai">That's everything I need. You can change any answer below.</div>`}
+      <div class="error" id="trErr" role="alert" hidden></div></section>
+    <section class="panel"><h3>Your answers</h3><ul class="tr-ans">${S.questions.filter((x) => x.answer).map((x) => `<li><div><strong>${esc(x.ask)}</strong><div class="v">${esc(answerText(x))}</div></div><button class="btn ghost sm" type="button" data-edit="${esc(x.id)}">Edit</button></li>`).join("") || '<li class="hint">No answers yet.</li>'}</ul></section>
+  </div>
+  <section class="panel" id="trProfile">${profileHtml(S)}</section></div>`;
+  wireTraining(q);
+}
+function questionHtml(q) {
+  const a = q.answer && !q.answer.skipped ? q.answer.value : null;
+  let input = "";
+  if (q.type === "profile") input = tr.s.analyzedAt ? `<p class="hint">Check the company profile${innerWidth > 1100 ? " on the right" : " below"}, fix anything wrong, then confirm.</p><button class="btn" type="button" id="trConfirm">Confirm profile</button>` : `<button class="btn" type="button" id="trScan2">Scan my product</button>`;
+  else if (q.type === "text") input = `<textarea id="trVal" rows="3" maxlength="1000" placeholder="${esc(q.placeholder || "")}" aria-label="Your answer">${esc(a || "")}</textarea>`;
+  else if (q.type === "list") input = `<textarea id="trVal" rows="4" placeholder="${esc(q.placeholder || "")}" aria-label="Your answer">${esc(lines(a))}</textarea>`;
+  else if (q.type === "choice") input = `<div class="tr-opts" role="radiogroup">${q.options.map((o) => `<label class="check"><input type="radio" name="trChoice" value="${o.id}" ${a === o.id ? "checked" : ""}/> ${esc(o.label)}</label>`).join("")}</div>`;
+  else if (q.type === "multi") { const v = a || ["answer"]; input = `<div class="tr-opts">${q.options.map((o) => `<label class="check"><input type="checkbox" name="trMulti" value="${o.id}" ${v.includes(o.id) || o.locked ? "checked" : ""} ${o.locked ? "disabled" : ""}/> ${esc(o.label)}</label>`).join("")}</div>`; }
+  else if (q.type === "handoff") {
+    const v = a || {}, h = v.hours || { always: false, days: [1, 2, 3, 4, 5], from: "09:00", to: "17:00", timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC" };
+    input = `<div class="grid2"><div>${field("hoEmail", "Support email", v.email || "", 'type="email" placeholder="support@yourcompany.com"')}</div><div>${field("hoPhone", "Phone", v.phone || "", 'placeholder="+44 20 7946 0000"')}</div></div>
+      ${field("hoWa", "WhatsApp", v.whatsapp || "", 'placeholder="+44 7700 900000"')}
+      <label class="check" style="margin-top:12px"><input type="checkbox" id="hoAlways" ${h.always ? "checked" : ""}/> Our team is available 24/7</label>
+      <div id="hoHours" ${h.always ? "hidden" : ""}><div class="tr-days">${DAY_NAMES.map((d, i) => `<label class="check"><input type="checkbox" name="hoDay" value="${i}" ${(h.days || []).includes(i) ? "checked" : ""}/> ${d}</label>`).join("")}</div>
+      <div class="grid2"><div>${field("hoFrom", "From", h.from || "09:00", 'type="time"')}</div><div>${field("hoTo", "To", h.to || "17:00", 'type="time"')}</div></div>${field("hoTz", "Time zone", h.timezone || "UTC", 'placeholder="Europe/London"')}</div>`;
+  }
+  const btns = q.type === "profile" ? "" : `<div class="actions-row"><span></span><div>${tr.editing ? '<button class="btn ghost" type="button" id="trCancel">Cancel</button>' : ""}${q.required ? "" : '<button class="btn ghost" type="button" id="trSkip">Skip</button>'} <button class="btn" type="button" id="trSave">Save answer</button></div></div>`;
+  return `<div class="msg ai">${esc(q.ask)}${q.help ? `<div class="hint" style="margin-top:6px">${esc(q.help)}</div>` : ""}</div>${input}${btns}`;
+}
+function profileHtml(S) {
+  const p = S.profile;
+  if (!p) return `<h3>Company profile</h3><p class="hint">Scan your product to draft your company profile. You'll check and confirm it before going live.</p>`;
+  return `<h3>Company profile ${S.confirmedAt ? `<span class="pill ready">Confirmed</span>` : '<span class="pill missing">Draft: please confirm</span>'}</h3>
+    <label for="pfSummary">What your company does</label><textarea id="pfSummary" rows="4" maxlength="2000">${esc(p.summary)}</textarea>
+    <label for="pfProducts">Products and services <span class="hint">(one per line)</span></label><textarea id="pfProducts" rows="3">${esc(lines(p.products))}</textarea>
+    <label for="pfTasks">Common customer tasks <span class="hint">(one per line)</span></label><textarea id="pfTasks" rows="5">${esc(lines(p.tasks))}</textarea>
+    <label for="pfTerms">Terminology <span class="hint">(one per line, “term: meaning”)</span></label><textarea id="pfTerms" rows="5">${esc(p.terminology.map((t) => `${t.term}: ${t.meaning}`).join("\n"))}</textarea>
+    ${p.entities.length ? `<label>Main data in your product</label><table><thead><tr><th>Name</th><th>Description</th></tr></thead><tbody>${p.entities.map((e) => `<tr><td>${esc(e.label)}</td><td><input data-ent="${esc(e.key)}" value="${esc(e.description)}" maxlength="300" aria-label="Description of ${esc(e.label)}" placeholder="What is a ${esc(e.label)}?"/></td></tr>`).join("")}</tbody></table>` : ""}
+    ${p.formsAndActions.length ? `<label style="margin-top:16px">Forms and actions your API offers</label><ul class="tr-ans">${p.formsAndActions.slice(0, 30).map((a) => `<li><div><strong>${esc(a.label)}</strong>${a.fields.length ? `<div class="v">${esc(a.fields.join(", "))}</div>` : ""}</div><span class="pill">${esc(a.kind)}</span></li>`).join("")}</ul><p class="hint">Which of these the copilot may use is set in the interview (“What should I be able to do?”).</p>` : ""}
+    <div class="error" id="pfErr" role="alert" hidden></div>
+    <div class="actions-row"><span class="hint">${S.editedAt ? `Edited ${esc(when(S.editedAt))}` : "Drafted from your scan"}</span><div><button class="btn ghost" type="button" id="pfSave">Save changes</button> <button class="btn" type="button" id="pfConfirm">${S.confirmedAt ? "Save and keep confirmed" : "Save and confirm"}</button></div></div>`;
+}
+function readAnswer(q) {
+  if (q.type === "text" || q.type === "list") return $("#trVal").value;
+  if (q.type === "choice") return document.querySelector('[name="trChoice"]:checked')?.value;
+  if (q.type === "multi") return [...document.querySelectorAll('[name="trMulti"]:checked')].map((c) => c.value);
+  if (q.type === "handoff") return { email: $("#hoEmail").value, phone: $("#hoPhone").value, whatsapp: $("#hoWa").value,
+    hours: $("#hoAlways").checked ? { always: true } : { days: [...document.querySelectorAll('[name="hoDay"]:checked')].map((c) => +c.value), from: $("#hoFrom").value, to: $("#hoTo").value, timezone: $("#hoTz").value } };
+}
+async function trCall(btn, errEl, fn) {
+  errEl.hidden = true; btn.disabled = true; const label = btn.textContent; btn.textContent = "Working…";
+  try { tr.s = await fn(); tr.editing = null; drawTraining(); }
+  catch (e) { errEl.textContent = e.message; errEl.hidden = false; if (btn.isConnected) { btn.disabled = false; btn.textContent = label; } }
+}
+const profileBody = () => ({ summary: $("#pfSummary").value, products: $("#pfProducts").value, tasks: $("#pfTasks").value, terminology: $("#pfTerms").value,
+  entities: [...document.querySelectorAll("[data-ent]")].map((i) => ({ key: i.dataset.ent, description: i.value })) });
+function wireTraining(q) {
+  const scan = async (e) => {
+    if (tr.s.confirmedAt && !await UI.uiConfirm("A new scan replaces the draft profile, and you'll confirm it again. Your interview answers are kept.", { title: "Scan again?", confirmLabel: "Scan", danger: false })) return;
+    trCall(e.target, $("#trErr"), () => api("POST", "/training/analyze", {}));
+  };
+  $("#trScan").onclick = scan; if ($("#trScan2")) $("#trScan2").onclick = scan;
+  for (const b of document.querySelectorAll("[data-edit]")) b.onclick = () => { tr.editing = b.dataset.edit; drawTraining(); $("#trInterview").scrollIntoView({ behavior: "smooth", block: "start" }); };
+  if ($("#trCancel")) $("#trCancel").onclick = () => { tr.editing = null; drawTraining(); };
+  if ($("#hoAlways")) $("#hoAlways").onchange = (e) => { $("#hoHours").hidden = e.target.checked; };
+  const put = (body) => api("PUT", `/training/answers/${encodeURIComponent(q.id)}`, body);
+  if ($("#trSave")) $("#trSave").onclick = (e) => trCall(e.target, $("#trErr"), () => put({ value: readAnswer(q) }));
+  if ($("#trSkip")) $("#trSkip").onclick = (e) => trCall(e.target, $("#trErr"), () => put({ skip: true }));
+  const saveProfile = (confirm) => (e) => trCall(e.target, $("#pfErr"), () => api("PATCH", "/training/profile", { ...profileBody(), confirm }));
+  if ($("#pfSave")) $("#pfSave").onclick = saveProfile(false);
+  if ($("#pfConfirm")) $("#pfConfirm").onclick = saveProfile(true);
+  if ($("#trConfirm")) $("#trConfirm").onclick = (e) => trCall(e.target, $("#trErr"), () => api("PATCH", "/training/profile", { ...profileBody(), confirm: true }));
+}
+
 // ---- AI Settings ----
 const TONE_OPTS = { friendly: "Warm and approachable", formal: "Professional and polite", concise: "Straight to the point" };
 const LEN_OPTS = { short: "1-2 sentences", medium: "3-5 sentences", detailed: "Paragraphs or steps" };
@@ -947,7 +1129,7 @@ async function previewSend() {
 // ---- Inbox ----
 const IB_FILTERS = [["open", "Open"], ["waiting", "Waiting for human"], ["resolved", "AI resolved"], ["closed", "Closed"], ["all", "All"]];
 const IB_STATUS = { open: "AI handling", waiting: "Waiting for human", human: "With a human", resolved: "AI resolved", closed: "Closed" };
-const REASONS = { user_asked: "User asked for a human", ai_unsure: "AI wasn't sure", ai_failed: "AI couldn't complete it" };
+const REASONS = { user_asked: "User asked for a human", user_upset: "User seemed upset", ai_unsure: "AI wasn't sure", ai_failed: "AI couldn't complete it" };
 const ib = { filter: "waiting", mine: false, q: "", id: null, team: [], me: null, data: null, mode: "reply", es: null, t: null };
 
 async function renderInbox(convId) {
@@ -1318,6 +1500,7 @@ function route() {
   $("#page").classList.remove("wide");
   if (page.id === "setup") return renderSetup();
   if (page.id === "knowledge") return renderKnowledge();
+  if (page.id === "training") return renderTraining().catch((e) => { $("#page").innerHTML = `<div class="error">${esc(e.message)}</div>`; });
   if (page.id === "widget") return renderWidget().catch((e) => { $("#page").innerHTML = `<div class="error">${esc(e.message)}</div>`; });
   if (page.id === "inbox") { if (ib.es && $("#ibList") && sub) return openConversation(sub); return renderInbox(sub).catch((e) => { $("#page").innerHTML = `<div class="error">${esc(e.message)}</div>`; }); }
   if (ib.es) { ib.es.close(); ib.es = null; }
@@ -1328,7 +1511,14 @@ function route() {
 }
 addEventListener("hashchange", route);
 
-api("GET", "/me").then(showShell).catch(showAuth);
+if (location.pathname === "/admin/reset-password") {
+  // Take the token out of the address bar (and history) right away
+  resetToken = new URLSearchParams(location.hash.slice(1)).get("token");
+  history.replaceState(null, "", location.pathname);
+  $("#auth").hidden = false;
+  if (resetToken) { authView("reset"); $("#new-password").focus(); }
+  else { authView("forgot"); showMsg($("#forgot-error"), "This reset link is invalid or has expired. Please request a new one."); }
+} else api("GET", "/me").then(showShell).catch(showAuth);
 </script>
 </body>
 </html>

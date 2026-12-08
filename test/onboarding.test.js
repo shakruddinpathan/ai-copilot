@@ -108,6 +108,14 @@ test("step 6: role mapping drives what end users may do", async () => {
 
 let siteKey;
 test("step 8: go live returns a one-tag snippet with a working public site key", async () => {
+  // Company Training must be finished first
+  const blocked = await acme("POST", "/onboarding/go-live", {});
+  assert.equal(blocked.status, 422);
+  assert.match(blocked.body.error, /Finish Company Training first: Product scanned, Company profile confirmed, Allowed actions chosen, Human handoff set/);
+  assert.equal((await acme("POST", "/training/analyze", {})).status, 200);
+  assert.equal((await acme("POST", "/training/profile/confirm", {})).status, 200);
+  await acme("PUT", "/training/answers/actions", { value: ["answer", "create", "update", "submit", "delete"] });
+  await acme("PUT", "/training/answers/handoff", { value: { email: "help@acme.test", hours: { always: true } } });
   const r = await acme("POST", "/onboarding/go-live", {});
   assert.equal(r.status, 201);
   siteKey = r.body.siteKey;
