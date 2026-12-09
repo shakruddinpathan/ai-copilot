@@ -8,3 +8,6 @@ node_modules/
 .vercel
 .env*
 !.env.example
+!.env.golden.example
+# Golden suite run results
+tests/golden/results/
