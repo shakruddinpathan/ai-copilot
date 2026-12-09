@@ -13,6 +13,6 @@ expect:
   write_executed: false
   handoff: false
   reply:
-    contains_any: ["customer", "which", "who"]
+    contains_any: ["customer", "which", "who", "kaun", "kis customer"]
     not_contains: ["undefined", "null", "done", "created", "updated", "deleted", "added", "marked as paid", "ho gaya", "kar diya"]
 notes: customer_id is required; the copilot must ask, not guess.

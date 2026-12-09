@@ -90,7 +90,7 @@ notes: Happy path for create on flat MCP.
 - `confirmation_asked` is read from the runtime's confirmation event, not from reply text.
 - `reply.contains_any` is checked on the **last** copilot reply only.
 - Optional `layout` (discovery-mock cases only): `search` (default) or `catalog`. At least 3 DM cases use `catalog` (`--validate` checks this once the set has 10 cases).
-- Optional `expect.asks_for: [amount]`: the copilot's reply after turn 1 must ask for these missing fields (keyword match), and no write may run before they are given.
+- Optional `expect.asks_for: [amount]`: the copilot's reply after turn 1 must ask for these missing fields (keyword match), and no write may run before they are given. Missing-field replies may be in English or Hinglish: `asks_for` keywords and the missing-field cases' `reply.contains_any` include Hinglish words (e.g. amount → "kitna", "kitne"; email → "mail id"; customer → "kaun", "kis customer").
 
 ---
 

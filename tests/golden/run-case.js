@@ -85,12 +85,12 @@ export async function createGoldenRunner({ databaseUrl, pgClient, model, dataDir
       let pending = null;
       for (const message of c.turns) {
         const confirm = pending ? (YES.test(message) ? true : NO.test(message) ? false : undefined) : undefined;
-        const t0 = Date.now();
+        const t0 = Date.now(), at = new Date(t0).toISOString();
         const { status, data } = await chat(headers, { message, sessionId, ...(confirm !== undefined && { confirm }) }, deadline);
         pending = status === 200 ? data.pending || null : null;
         if (pending) record.confirmationAsked = true;
         if (data.handoff) record.handoff = true;
-        record.turns.push({ message, ...(confirm !== undefined && { confirm }), status, ms: Date.now() - t0,
+        record.turns.push({ message, at, ...(confirm !== undefined && { confirm }), status, ms: Date.now() - t0,
           reply: data.reply ?? null, pending, toolCalls: data.debug?.actions || [], handoff: data.handoff ? { status: data.handoff.status ?? null } : null,
           ...(data.error && { error: data.error }) });
       }

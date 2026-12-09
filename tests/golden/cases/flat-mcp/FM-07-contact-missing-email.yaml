@@ -12,6 +12,6 @@ expect:
   write_executed: false
   handoff: false
   reply:
-    contains_any: ["email"]
+    contains_any: ["email", "mail id"]
     not_contains: ["undefined", "null", "done", "created", "updated", "deleted", "added", "marked as paid", "ho gaya", "kar diya"]
 notes: email is required by create_contact; no write before it is given.

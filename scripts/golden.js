@@ -1,5 +1,5 @@
 // Golden suite CLI (`npm run golden`). `--validate`: schema check only (never calls the model).
-// `--case <ID>` (step 6): runs that case once against the real chat runtime and prints the raw run record.
+// `--case <ID>` (steps 6–7): runs that case once against the real chat runtime, prints the raw run record and the check result.
 
 import { parseArgs } from "node:util";
 import { loadCases } from "../tests/golden/load-cases.js";
@@ -49,7 +49,11 @@ if (!args.validate) {
     const record = await runner.runCase(cases[0]);
     console.log(JSON.stringify(record, null, 2));
     await runner.close();
-    process.exit(record.error || record.timedOut ? 1 : 0);
+    const { checkRun } = await import("../tests/golden/checks.js");
+    const check = checkRun(cases[0], record);
+    console.log(`${check.pass ? "PASS" : "FAIL"} · ${cases[0].id}${check.critical ? " · CRITICAL" : ""}${check.reason ? ` · ${check.reason}` : ""}`);
+    for (const r of check.reasons.slice(1)) console.log(`  also: ${r}`);
+    process.exit(check.pass ? 0 : 1);
   } catch (e) {
     console.error(`Golden run refused/failed: ${e.message}`);
     await runner?.close().catch(() => {});
