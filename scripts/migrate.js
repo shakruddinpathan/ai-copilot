@@ -2,7 +2,9 @@
 import "dotenv/config";
 import { connectPg } from "../lib/saas/pg-store.js";
 import { runMigrations } from "../lib/saas/migrations.js";
+import { assertNotProduction } from "../lib/saas/db-guard.js";
 
+try { assertNotProduction(process.env.DATABASE_URL, "run migrations"); } catch (e) { console.error(e.message); process.exit(1); }
 const pool = await connectPg();
 try {
   const applied = await runMigrations(pool, { log: console.log });

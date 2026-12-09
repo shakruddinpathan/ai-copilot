@@ -33,6 +33,7 @@ import { securityHeaders } from "./lib/saas/security-headers.js";
 import { hostAllowed, requestOrigin } from "./lib/saas/domains.js";
 import { startScheduler, knowledgeFor, runDueSyncs } from "./lib/saas/knowledge.js";
 import { createPgStore, connectPg } from "./lib/saas/pg-store.js";
+import { assertNotProduction } from "./lib/saas/db-guard.js";
 import { background, onBackgroundDone } from "./lib/saas/background.js";
 import * as training from "./lib/saas/training.js";
 import { applyAiActions } from "./lib/saas/ai-actions.js";
@@ -76,6 +77,8 @@ export async function createApp({ port = Number(process.env.PORT || 3000), root 
   initSecrets({ dataDir }); // production needs COPILOT_ENCRYPTION_KEY; a missing key fails with a clear message
   initMcpSecrets({ dataDir }); // MCP_ENCRYPTION_KEY; when missing in production only MCP actions fail (503)
   // All data lives in Postgres (DATABASE_URL, or an injected client in tests). Migrations run on startup.
+  // Never migrate or seed the production database by accident (PRODUCTION_DATABASE_URL, override ALLOW_PROD_MIGRATIONS=true)
+  if (!pgClient) assertNotProduction(databaseUrl, seedDemo ? "run migrations or seed the demo data" : "run migrations");
   const sql = pgClient || await connectPg(databaseUrl);
   const store = await createPgStore(sql);
   // Several Vercel instances share the database: push events by polling, and no in-process scheduler (Vercel Cron instead)

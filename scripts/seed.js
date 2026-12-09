@@ -5,6 +5,9 @@ import { fileURLToPath } from "node:url";
 import { connectPg, createPgStore } from "../lib/saas/pg-store.js";
 import { initSecrets } from "../lib/saas/secrets.js";
 import { seedDemo } from "../lib/demo-seed.js";
+import { assertNotProduction } from "../lib/saas/db-guard.js";
+
+try { assertNotProduction(process.env.DATABASE_URL, "run migrations or seed the demo data"); } catch (e) { console.error(e.message); process.exit(1); }
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 initSecrets({ dataDir: process.env.DATA_DIR || path.join(ROOT, ".copilot", "data") });

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, writeFile, mkdir } from "node:fs/promises";
+import { mkdtemp, writeFile, mkdir, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -73,4 +73,27 @@ test("manifest is cached and regenerated only when the project changes", async (
   const c = await ensureManifest({ root: dir });
   assert.equal(c.regenerated, true);
   assert.ok(c.manifest.entities.note.actions.delete);
+});
+
+test("forced rebuild (npm run build) never rewrites an unchanged manifest; a code-only edit doesn't either", async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "copilot-stable-"));
+  await writeFile(path.join(dir, "app.js"), `app.get('/api/notes', h); app.post('/api/notes', h);`);
+  const first = await ensureManifest({ root: dir });
+  const file = first.file, before = await readFile(file, "utf8");
+  await new Promise((r) => setTimeout(r, 5)); // a later build would get a different generatedAt
+  const forced = await ensureManifest({ root: dir, force: true });
+  assert.equal(forced.regenerated, false);
+  assert.equal(await readFile(file, "utf8"), before, "byte-identical");
+  // A comment changes the source hash but not the manifest: still not rewritten
+  await writeFile(path.join(dir, "app.js"), `// notes routes\napp.get('/api/notes', h); app.post('/api/notes', h);`);
+  assert.equal((await ensureManifest({ root: dir })).regenerated, false);
+  assert.equal(await readFile(file, "utf8"), before);
+  // A new file without endpoints changes the file count, not the manifest
+  await writeFile(path.join(dir, "util.js"), `export const add = (a, b) => a + b;`);
+  assert.equal((await ensureManifest({ root: dir, force: true })).regenerated, false);
+  assert.equal(await readFile(file, "utf8"), before);
+  // A real change is written
+  await writeFile(path.join(dir, "app.js"), `app.get('/api/notes', h); app.delete('/api/notes/:id', h);`);
+  assert.equal((await ensureManifest({ root: dir, force: true })).regenerated, true);
+  assert.notEqual(await readFile(file, "utf8"), before);
 });

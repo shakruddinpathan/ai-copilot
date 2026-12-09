@@ -45,6 +45,7 @@
 - `lib/saas/store.js` — in-memory tenant-scoped store API (`store.tenant(id)`).
 - `lib/saas/pg-store.js` — Postgres persistence (load/pull/flush), `SQL_TABLES` map.
 - `lib/saas/migrations.js` — migration runner (advisory lock, `schema_migrations`).
+- `lib/saas/db-guard.js` — production guard: migrations / demo seed refuse a `DATABASE_URL` matching `PRODUCTION_DATABASE_URL` (same host w/o `-pooler`, port, db) unless `ALLOW_PROD_MIGRATIONS=true`; used by `createApp`, `scripts/migrate.js`, `scripts/seed.js`.
 - `lib/saas/*` (others) — auth, google-auth, secrets (encryption), rate-limit, domains, security-headers, mailer, password-reset, analytics, ai-settings, background.
 - `lib/panel-api.js`, `lib/panel-models.js`, `lib/demo-seed.js`, `openapi.json` — demo host app (copilot never imports these).
 - `migrations/NNN_name.sql` — DB schema.
@@ -67,7 +68,7 @@
 - Deploy: push to Vercel (build = `npm run build`); set env in Vercel project settings.
 
 ## Env variable names
-- Core: `DATABASE_URL`, `COPILOT_ENCRYPTION_KEY`, `MCP_ENCRYPTION_KEY`, `PUBLIC_URL`, `PORT`, `TRUST_PROXY`, `CRON_SECRET`, `NODE_ENV`
+- Core: `DATABASE_URL` (locally a Neon **dev branch**, never production), `PRODUCTION_DATABASE_URL` + `ALLOW_PROD_MIGRATIONS` (guard, see Rules), `COPILOT_ENCRYPTION_KEY`, `MCP_ENCRYPTION_KEY`, `PUBLIC_URL`, `PORT`, `TRUST_PROXY`, `CRON_SECRET`, `NODE_ENV`
 - AI: `AI_PROVIDER` (the only switch: `ollama` default, or `groq`), `GROQ_API_KEY`, `GROQ_MODEL`, `OLLAMA_URL` (older name `OLLAMA_BASE_URL` still read), `OLLAMA_MODEL` (default `qwen2.5:7b`), `OLLAMA_API_KEY`, `EMBED_MODEL`, `AI_TIMEOUT_MS`. `.env` is loaded by `lib/load-env.js`, the first import of `server.js`; shell variables win and are warned about.
 - Auth: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
 - Mail: `SMTP_URL`, `SMTP_FROM`
@@ -107,6 +108,8 @@
 - Do not re-read a file you just edited.
 - After a task: list files changed + one line each. No long explanations.
 - Ask before adding any dependency.
+- Databases: work locally against a Neon dev branch (`DATABASE_URL` in `.env`); put the production URL in `PRODUCTION_DATABASE_URL` so the server, `npm run migrate` and `npm run seed` refuse it. Override only on purpose with `ALLOW_PROD_MIGRATIONS=true` (Vercel production: leave `PRODUCTION_DATABASE_URL` unset or set the override).
+- `npm run build` / discovery rewrite `.copilot/manifest.json` only when its content changes (time/hash-only changes are not written).
 - Update CLAUDE.md when structure or a key flow changes.
 - MCP hardening (vendor-neutral): up to 2000 tools synced (paginated; extra → `toolsCapped`/`toolsSkipped`); tool embeddings built after sync (`embedTools`). Results: text + structuredContent shown; image/audio/blob/resource_link summarised, unknown blocks skipped. Missing required args → plain-language question (`needs_input`). A tool the server no longer has → `TOOL_GONE` + `needsResync`; `/cron/knowledge` re-syncs flagged or >20h-old servers. Sanitized server `instructions` go to the analyzer inside `<untrusted>`.
 - Admin "MCP servers" page (`#/mcp-servers`): Health (`GET /admin/api/onboarding/mcp/health`; Re-sync = `/test`, Test = `/ping`, Reconnect = `/oauth`), Try a tool (`GET .../tools/:toolId`, `POST .../tools/:toolId/try`; reads run at once, others need `confirmHash`; logged as `channel: admin-try`), generic Setup guide.
