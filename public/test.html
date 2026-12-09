@@ -31,58 +31,115 @@
   .band p { color: #4b5563; max-width: 720px; }
   footer { border-top: 1px solid #e5e7eb; padding: 28px 0; color: #9ca3af; font-size: 14px; }
   @media (max-width: 640px) { nav { display: none; } .hero h1 { font-size: 32px; } }
+  /* Test bar: not part of the client's site, only on our test page */
+  .testbar { background: #111827; color: #f9fafb; font-size: 14px; }
+  .testbar .wrap { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 14px; padding: 10px 24px; }
+  .testbar label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: #9ca3af; }
+  .testbar select, .testbar input { font: inherit; padding: 6px 8px; border-radius: 6px; border: 1px solid #374151; background: #1f2937; color: #f9fafb; min-width: 140px; }
+  .testbar button { font: inherit; font-weight: 600; padding: 7px 14px; border-radius: 6px; border: 0; background: #2563eb; color: #fff; cursor: pointer; }
+  .testbar .msg { padding: 8px 0; }
+  .testbar a { color: #93c5fd; text-decoration: underline; }
+  .banner { background: #fef3c7; color: #78350f; border-bottom: 1px solid #fcd34d; font-size: 14px; }
+  .banner .wrap { padding: 8px 24px; }
 </style>
 </head>
 <body>
+<!-- Test bar: who the copilot thinks you are. Uses your admin session; no end-user sign up or login exists here. -->
+<div class="testbar" role="region" aria-label="Test as"><div class="wrap" id="testbar"><span class="msg">Loading…</span></div></div>
+<div class="banner" id="banner" role="status" hidden><div class="wrap" id="banner-text"></div></div>
 <header>
   <div class="wrap">
     <a class="logo" href="#">Client <span>Test Site</span></a>
     <nav aria-label="Main">
       <a href="#features">Features</a>
-      <a href="#pricing">Pricing</a>
       <a href="#about">About</a>
       <a href="#contact">Contact</a>
     </nav>
-    <a class="btn" href="#signup">Sign up</a>
   </div>
 </header>
 
 <main>
   <section class="hero">
     <div class="wrap">
-      <h1>Run your campaigns from one simple dashboard</h1>
-      <p>Plan, launch and track every campaign in one place. Invite your team, manage invoices and see results in real time.</p>
-      <div class="ctas"><a class="btn" href="#signup">Start free trial</a><a class="btn ghost" href="#features">See features</a></div>
+      <h1>A sample client website</h1>
+      <p>This page stands in for a company's own site with the copilot widget embedded. Pick a company and role above, then open the chat in the bottom-right corner.</p>
+      <div class="ctas"><a class="btn ghost" href="#features">How testing works</a></div>
     </div>
   </section>
 
   <section class="features" id="features">
     <div class="wrap grid">
-      <div class="card"><h3>Campaigns</h3><p>Create and schedule campaigns in minutes, with budgets and targets for each one.</p></div>
-      <div class="card"><h3>Publishers</h3><p>Keep every publisher, contact and contract in one searchable list.</p></div>
-      <div class="card"><h3>Invoices</h3><p>Send invoices, track payments and mark them paid with one click.</p></div>
-      <div class="card"><h3>Team roles</h3><p>Give admins, managers and finance the access they need, and nothing more.</p></div>
-    </div>
-  </section>
-
-  <section class="band" id="pricing">
-    <div class="wrap">
-      <h2>Simple pricing</h2>
-      <p>Starter is free for up to 3 users. Pro is $29 per user per month and includes unlimited campaigns, invoices and priority support.</p>
+      <div class="card"><h3>Your admin session</h3><p>The page asks our API for a signed test identity for the company and role you pick. It expires after an hour.</p></div>
+      <div class="card"><h3>Same as a real site</h3><p>The identity reaches the widget as <code>window.CopilotSettings = { userToken }</code>, exactly as a client's site passes it.</p></div>
+      <div class="card"><h3>Real permissions</h3><p>The copilot acts with that role's permissions. Changes still ask for confirmation first.</p></div>
+      <div class="card"><h3>Kept out of analytics</h3><p>Conversations from this page are marked as tests and never count in your analytics.</p></div>
     </div>
   </section>
 
   <section class="features" id="about">
     <div class="wrap">
       <h2>About us</h2>
-      <p>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Integer posuere erat a ante venenatis dapibus. Donec ullamcorper nulla non metus auctor fringilla. Questions? Use the chat in the bottom-right corner.</p>
+      <p>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Integer posuere erat a ante venenatis dapibus. Questions? Use the chat in the bottom-right corner.</p>
     </div>
   </section>
 </main>
 
 <footer id="contact"><div class="wrap">© 2026 Client Test Site · hello@client-test.example</div></footer>
 
-<!-- Same-origin embed: works on localhost and on the deployed domain. pk_demo_local is the demo tenant's site key (DEMO_KEY). -->
-<script src="/copilot-widget.js" data-site-key="pk_demo_local" async></script>
+<script src="/copilot-widget.js"></script>
+<script>
+// Test page: the logged-in admin picks a company + role; our API signs a 1-hour test identity for it, and the
+// widget gets it the same way a client's site passes one: window.CopilotSettings = { userToken }.
+(() => {
+  const bar = document.getElementById("testbar");
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const api = async (method, path, body) => {
+    const r = await fetch("/admin/api" + path, { method, credentials: "same-origin", headers: { "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw Object.assign(new Error(j.error || `HTTP ${r.status}`), { status: r.status });
+    return j;
+  };
+  let opts, refresh;
+  const banner = (text) => { document.getElementById("banner-text").textContent = text; document.getElementById("banner").hidden = !text; };
+
+  async function start() {
+    const companyId = document.getElementById("tb-company").value;
+    const company = opts.companies.find((c) => c.id === companyId);
+    const role = document.getElementById("tb-role").value;
+    try {
+      const r = await api("POST", "/test-identity", { companyId, role, userName: document.getElementById("tb-name").value, userEmail: document.getElementById("tb-email").value });
+      window.CopilotSettings = { userToken: r.userToken };
+      if (window.copilot) window.copilot.setUserToken(r.userToken);
+      else window.copilot = CopilotWidget.mount({ endpoint: "/copilot", userToken: r.userToken, title: `${company.name} Copilot`, storageKey: "copilot-test", hint: "Test identity: changes still ask for confirmation." });
+      banner(`Testing as ${r.role || "a signed-in user with no role"} in ${r.company.name}. Write actions still need confirmation.`);
+      clearInterval(refresh);
+      refresh = setInterval(start, (r.expiresIn - 300) * 1000); // a fresh token before this one expires
+    } catch (e) { banner(""); bar.querySelector(".err")?.remove(); bar.insertAdjacentHTML("beforeend", `<span class="msg err">${esc(e.message)}</span>`); }
+  }
+
+  function drawRoles() {
+    const c = opts.companies.find((x) => x.id === document.getElementById("tb-company").value);
+    document.getElementById("tb-role").innerHTML = (c?.roles || []).map((r) => `<option>${esc(r)}</option>`).join("") || '<option value="">No roles yet</option>';
+  }
+
+  api("GET", "/test-identity").then((o) => {
+    opts = o;
+    bar.innerHTML = `<strong style="align-self:center">Test as</strong>
+      <label>Company<select id="tb-company">${o.companies.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("")}</select></label>
+      <label>Role<select id="tb-role"></select></label>
+      <label>Test user name (optional)<input id="tb-name" maxlength="120" value="${esc(o.admin?.name || "")}" /></label>
+      <label>Email (optional)<input id="tb-email" type="email" maxlength="200" value="${esc(o.admin?.email || "")}" /></label>
+      <button type="button" id="tb-start">Use this identity</button>`;
+    drawRoles();
+    document.getElementById("tb-company").onchange = drawRoles;
+    document.getElementById("tb-start").onclick = start;
+    start();
+  }).catch((e) => {
+    bar.innerHTML = e.status === 401
+      ? '<span class="msg">Log in to the admin panel to use the test page. <a href="/admin">Open the admin panel</a></span>'
+      : `<span class="msg">Couldn't load the test identity options: ${esc(e.message)}</span>`;
+  });
+})();
+</script>
 </body>
 </html>

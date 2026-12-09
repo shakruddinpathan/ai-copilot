@@ -21,10 +21,10 @@
  *   <script src="https://YOUR-COPILOT-HOST/copilot-widget.js" data-site-key="pk_..." async></script>
  *   Auto-mounts with the tenant's name, colour, logo, position, launcher icon and page rules. The instance is window.copilot.
  *
- * Identity verification (signed-in users; anonymous visitors only get answers from the knowledge base):
- *   window.CopilotConfig = { user: { id: "42", email: "ann@acme.com", role: "admin", name: "Ann", hash: "<from your server>" } };
- *   hash = hex HMAC-SHA256(identity secret, `${id}|${email}|${role}`), computed on YOUR server, never in the browser.
- *   After login/logout in a single-page app: copilot.identify({ ...user, hash }) / copilot.identify(null).
+ * Identity (signed-in users; anonymous visitors only get knowledge answers and lookups the admin allowed):
+ *   window.CopilotSettings = { userToken: "<JWT from your server>" };   // before the install snippet
+ *   userToken = HS256 JWT signed on YOUR server with the widget secret: { user_id, email, name, role, exp (≤ 24 h) }.
+ *   After login/logout in a single-page app: copilot.setUserToken(token) / copilot.setUserToken(null).
  *
  * Theme: follows <html data-theme="dark|light"> if present, else prefers-color-scheme.
  * Override with opts.theme = "light" | "dark".
@@ -246,13 +246,14 @@
         examples: [],
         headers: () => ({}),
         apiKey: "",                                 // tenant's publishable widget key (sent as X-Copilot-Key)
+        userToken: "",                              // signed end-user JWT from the site's backend (X-Copilot-User-Token)
         storageKey: "copilot-widget",
         ...opts,
       };
       const k = this.opts.storageKey;
       this.setAttribute("data-position", this.opts.position === "left" ? "left" : "right");
       // A different signed-in user (or sign-out) never sees the previous user's conversation
-      const uid = this.opts.user?.id ? String(this.opts.user.id) : "";
+      const uid = this.uidOf();
       if ((sessionStorage.getItem(k + ":uid") || "") !== uid) ["sid", "history", "handoff"].forEach((x) => sessionStorage.removeItem(k + ":" + x));
       sessionStorage.setItem(k + ":uid", uid);
       this.sessionId = sessionStorage.getItem(k + ":sid") || Math.random().toString(36).slice(2);
@@ -400,9 +401,30 @@
       this.setHandoff({ ...this.handoff, status: s.status, agent: s.agent || this.handoff.agent || null });
     }
 
+    // Who the conversation belongs to, for keeping users' chats apart in this browser (not a security check:
+    // the server verifies the token's signature)
+    uidOf() {
+      const t = this.opts.userToken;
+      if (t) { try { const p = JSON.parse(atob(t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))); return `t:${p.company_id || ""}:${p.user_id || p.sub || p.test_user_id || ""}:${p.role || ""}`; } catch { return "t:?"; } }
+      return this.opts.user?.id ? String(this.opts.user.id) : "";
+    }
+    // Sign in / out with a new token (single-page apps, or the test page): a different user starts a fresh conversation
+    setUserToken(token) {
+      const was = this.uidOf();
+      this.opts.userToken = token || "";
+      const now = this.uidOf();
+      if (was === now) return this;
+      const k = this.opts.storageKey;
+      sessionStorage.setItem(k + ":uid", now);
+      this.setHandoff(null);
+      this.sessionId = Math.random().toString(36).slice(2); sessionStorage.setItem(k + ":sid", this.sessionId);
+      this.history = []; this.save(); this.renderHistory();
+      return this;
+    }
     headers() {
-      const u = this.opts.user, ident = u?.id ? { "X-Copilot-Identity": btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify({ id: u.id, email: u.email, role: u.role, name: u.name, hash: u.hash })))) } : {};
-      return { "Content-Type": "application/json", ...(this.opts.apiKey ? { "X-Copilot-Key": this.opts.apiKey } : {}), ...ident, ...this.opts.headers() };
+      const tok = this.opts.userToken ? { "X-Copilot-User-Token": this.opts.userToken } : {};
+      const u = this.opts.user, ident = !this.opts.userToken && u?.id ? { "X-Copilot-Identity": btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify({ id: u.id, email: u.email, role: u.role, name: u.name, hash: u.hash })))) } : {};
+      return { "Content-Type": "application/json", ...(this.opts.apiKey ? { "X-Copilot-Key": this.opts.apiKey } : {}), ...tok, ...ident, ...this.opts.headers() };
     }
     // Sign a user in or out (single-page apps): starts a fresh conversation when the user changes
     identify(user) {
@@ -609,6 +631,7 @@
         ...(cfg.title && { title: cfg.title }), ...(cfg.brandColor && { brandColor: cfg.brandColor }), ...(cfg.welcome && { greeting: cfg.welcome }), ...(cfg.avatarUrl && { avatarUrl: cfg.avatarUrl }),
         ...(cfg.position && { position: cfg.position }), ...(cfg.launcherIcon && { launcherIcon: cfg.launcherIcon }), ...(cfg.launcherImageUrl && { launcherImageUrl: cfg.launcherImageUrl }), ...(cfg.logoUrl && { logoUrl: cfg.logoUrl }),
         ...(window.CopilotConfig || {}),
+        ...(window.CopilotSettings?.userToken && { userToken: window.CopilotSettings.userToken }),
       });
       // Page rules: show on all pages, only on some, or everywhere except some (re-checked on navigation)
       const pats = (cfg.pagePatterns || []).map((p) => new RegExp(`^${p.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*")}/?$`));

@@ -97,8 +97,8 @@ test("testConnection: version negotiation 'auto', saves version/server/instructi
   assert.equal(transports[0].kind, "streamable_http");
   assert.equal(String(transports[0].url), SECRET_URL);
   assert.equal(cl.connectOpts.timeout, 15_000);
-  assert.deepEqual(cl.calls.map(([k, p]) => `${k}:${p?.cursor || "-"}`), ["tools:-", "tools:t2", "resources:-", "resources:r2", "resourceTemplates:-", "prompts:-", "prompts:p2", "readResource:-", "readResource:-"]);
-  assert.ok(cl.calls.filter(([k]) => k !== "readResource").every(([, , o]) => o.timeout === 15_000), "list calls use the 15 s list timeout");
+  assert.deepEqual(cl.calls.map(([k, p]) => `${k}:${p?.cursor || "-"}`), ["tools:-", "tools:t2", "resources:-", "resources:r2", "resourceTemplates:-", "prompts:-", "prompts:p2", "readResource:-", "readResource:-", "callTool:-"], "then one self-check call for the read tool");
+  assert.ok(cl.calls.filter(([k]) => k !== "readResource" && k !== "callTool").every(([, , o]) => o.timeout === 15_000), "list calls use the 15 s list timeout");
   assert.equal(r.documents, 2, "text resources are read for the knowledge base");
   assert.ok(cl.closed && transports[0].terminated, "connect per request: session closed");
   assert.equal(r.tools.total, 3);
@@ -114,7 +114,7 @@ test("lists are skipped when the server doesn't advertise the capability", async
   script.caps = { tools: {} };
   const c = await add({});
   await svc().testConnection(c.id);
-  assert.deepEqual([...new Set(clients[0].calls.map(([k]) => k))], ["tools"]);
+  assert.deepEqual([...new Set(clients[0].calls.map(([k]) => k))], ["tools", "callTool"], "no other lists; the read tool's self-check");
 });
 
 test("callTool uses the cached tool list (no tools/list), the 25 s default and a per-call timeout", async () => {

@@ -108,7 +108,9 @@ test("admin API: appearance saves and reaches the widget config; secret is owner
 
   const info = await c("GET", "/widget/identity");
   assert.equal(info.body.configured, true); assert.equal(info.body.defaultRole, "viewer"); assert.ok(info.body.roles.includes("admin"));
-  const shown = await c("POST", "/widget/identity/secret", {});
+  // Shown once, on create or rotate (the demo seed already created one)
+  assert.equal((await c("POST", "/widget/identity/secret", {})).status, 409);
+  const shown = await c("POST", "/widget/identity/secret", { rotate: true });
   assert.match(shown.body.secret, /^ivs_/);
   // A signed user without a role gets the default role
   const u = { id: "9", email: "x@acme.test" };

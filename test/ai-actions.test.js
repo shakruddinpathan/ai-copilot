@@ -155,7 +155,7 @@ test("defaults by risk; MCP tools share the switches; flagged tools need acknowl
 
   // Runtime manifest: off and role-limited actions removed; confirm flags set
   updateActions(db, manifest, ["openapi:ticket.create"], { enabled: true, requiresConfirmation: false, allowedRoles: ["lead"] }, actor);
-  const forAgent = applyAiActions(manifest, db, { role: "agent" }), forLead = applyAiActions(manifest, db, { role: "lead" });
+  const forAgent = applyAiActions(manifest, db, { role: "agent", authenticated: true }), forLead = applyAiActions(manifest, db, { role: "lead", authenticated: true });
   assert.deepEqual(Object.keys(forAgent.entities.ticket.actions), ["list"]);
   assert.deepEqual(Object.keys(forLead.entities.ticket.actions), ["list", "create"]);
   assert.equal(forLead.entities.ticket.actions.create.confirm, false);

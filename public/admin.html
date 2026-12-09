@@ -149,7 +149,55 @@
   .chat > p.hint, .chat > .hint { margin: auto; text-align: center; max-width: 280px; }
 
   /* Setup wizard */
+  /* Two columns that never overlap: the main column can shrink (min-width 0) and never scrolls sideways; the
+     assistant has a fixed 340px. Below 1280px the assistant is a drawer (button "Setup assistant"). */
+  main:has(.setup-grid) { max-width: 1480px; }
   .setup-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: var(--space-5); align-items: start; }
+  .setup-grid > * { min-width: 0; }
+  #wizard { overflow-x: clip; overflow-wrap: anywhere; }
+  .setup-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
+  .asst-toggle, .asst-close, .asst-scrim { display: none; }
+  @media (max-width: 1279px) {
+    .setup-grid { grid-template-columns: minmax(0, 1fr); }
+    .asst-toggle { display: inline-flex; }
+    .assistant { position: fixed !important; top: 0; right: 0; bottom: 0; width: min(360px, 92vw); z-index: 60; margin: 0; border-radius: 0; overflow-y: auto; transform: translateX(105%); visibility: hidden; transition: transform var(--dur-slow) var(--ease), visibility 0s linear var(--dur-slow); }
+    .assistant.open { transform: none; visibility: visible; box-shadow: var(--shadow-lg); transition: transform var(--dur-slow) var(--ease); }
+    .asst-close { display: inline-grid; margin-left: auto; }
+    .asst-scrim.open { display: block; position: fixed; inset: 0; z-index: 55; background: rgb(9 9 11 / .4); }
+  }
+  /* MCP: feature picker + compact tool rows grouped by product › feature */
+  .ft-tree { max-height: 520px; overflow-y: auto; }
+  .ft-prod { border: 1px solid var(--border); border-radius: var(--radius-sm); margin-top: var(--space-2); padding: 0 var(--space-3); }
+  .ft-prod > summary { display: flex; flex-wrap: wrap; width: 100%; padding: 10px 0; color: var(--text); }
+  .ft-prod > summary b { font-weight: 600; overflow-wrap: anywhere; }
+  .ft-list { list-style: none; margin: 0 0 var(--space-2); padding: 0; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+  .ft-list li { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; padding: 8px 12px; border-top: 1px solid var(--border); font-size: var(--text-sm); }
+  .ft-list li:first-child { border-top: 0; }
+  .ft-list label { display: flex; align-items: center; gap: var(--space-2); flex: 1 1 240px; min-width: 0; margin: 0; font-weight: 500; }
+  .ft-list label span { overflow-wrap: anywhere; }
+  .tl-bar { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin: var(--space-2) 0; }
+  .tl-bar input[type=search] { flex: 1 1 220px; min-width: 0; }
+  .tl-bar select { flex: 0 1 auto; width: auto; }
+  .tl-group { border: 1px solid var(--border); border-radius: var(--radius-sm); margin-top: var(--space-2); padding: 0 var(--space-3); }
+  .tl-group > summary { display: flex; flex-wrap: wrap; width: 100%; padding: 10px 0; color: var(--text); }
+  .tl-group > summary b { font-weight: 600; overflow-wrap: anywhere; }
+  .tl-gacts { display: flex; flex-wrap: wrap; gap: var(--space-2); padding-bottom: var(--space-2); }
+  .tl-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px var(--space-3); align-items: center; padding: 10px 0; border-top: 1px solid var(--border); }
+  .tl-title { display: flex; align-items: baseline; gap: var(--space-2); flex-wrap: wrap; min-width: 0; }
+  .tl-title strong { font-weight: 600; overflow-wrap: anywhere; }
+  .tl-raw { font-size: 11px; color: var(--muted); background: none !important; border: 0 !important; padding: 0 !important; overflow-wrap: anywhere; }
+  /* The tool list adapts to its own width (main column next to the assistant, or full width) */
+  .tl-wrap { container-type: inline-size; }
+  .tl-desc { color: var(--muted); font-size: var(--text-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tl-badges { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; max-width: 260px; }
+  .tl-badges .pill { white-space: nowrap; }
+  .tl-row > details { grid-column: 1 / -1; margin: 0; }
+  .tl-row > details > div { font-size: var(--text-sm); color: var(--muted); padding: 4px 0 2px; overflow-wrap: anywhere; }
+  .tl-pager { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; padding: var(--space-2) 0; border-top: 1px solid var(--border); font-size: var(--text-sm); color: var(--muted); }
+  @container (max-width: 640px) {
+    .tl-row { grid-template-columns: minmax(0, 1fr) auto; }
+    .tl-badges { grid-column: 1 / -1; grid-row: 2; justify-content: flex-start; max-width: none; }
+  }
   .progress { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-4); font-size: var(--text-sm); color: var(--muted); font-weight: 500; }
   .progress .bar { flex: 1; height: 6px; border-radius: var(--radius-full); background: var(--surface-3); overflow: hidden; }
   .progress .bar > span { display: block; height: 100%; border-radius: inherit; background: var(--primary); transition: width var(--dur-slow) var(--ease); }
@@ -306,8 +354,8 @@
   /* ---------- Responsive ---------- */
   @media (max-width: 1200px) { .ib { grid-template-columns: 300px minmax(0, 1fr); } .ib > aside { grid-column: 1 / -1; } }
   @media (max-width: 1100px) {
-    .setup-grid, .wg, .kn-grid { grid-template-columns: 1fr; }
-    .assistant, .wg-prev, .kn-grid > aside { position: static; }
+    .wg, .kn-grid { grid-template-columns: 1fr; }
+    .wg-prev, .kn-grid > aside { position: static; }
     .steps { grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: var(--space-3); }
   }
   @media (max-width: 1000px) { .ai-grid, .an-grid { grid-template-columns: 1fr; } .pv { position: static; } }
@@ -595,6 +643,7 @@ const MCP_AUTH = {
   client_credentials: { label: "OAuth client credentials", fields: [["clientId", "Client ID"], ["clientSecret", "Client secret", "", true], ["issuer", "Authorization server (issuer URL, recommended)", "https://auth.example.com"]], hint: "Machine-to-machine sign-in. The authorization server is discovered from the MCP server; set the issuer so the secret is only ever sent there." },
 };
 const MCP_TRANSPORTS = [["streamable_http", "Streamable HTTP"], ["sse_legacy", "SSE (legacy)"]];
+const MCP_PROTOCOL_MODES = [["auto", "Auto"], ["legacy", "Legacy 2025"], ["modern", "Modern 2026-07-28"]];
 const MCP_STATUS = { pending: "Not tested", connected: "Connected", error: "Error" };
 const MCP_ERRORS = { AUTH_FAILED: "Sign-in failed", NOT_FOUND: "Not found", PERMISSION_DENIED: "Permission denied", TIMEOUT: "Timed out", RATE_LIMITED: "Rate limited", PROTOCOL_ERROR: "Protocol error", SERVER_ERROR: "Server error", TOOL_ERROR: "Tool error", INVALID_CONFIG: "Invalid settings" };
 let W = null;
@@ -612,7 +661,16 @@ async function busy(btn, fn) {
 }
 
 async function renderSetup() {
-  $("#page").innerHTML = `<h2>Setup</h2><p class="lead">Connect your product to the copilot in ${STEPS.length} steps.</p><div class="setup-grid"><div id="wizard">${SKEL}</div><aside class="panel assistant" id="assistant" aria-label="Setup assistant"></aside></div>`;
+  $("#page").innerHTML = `<div class="setup-head"><div><h2>Setup</h2><p class="lead">Connect your product to the copilot in ${STEPS.length} steps.</p></div>
+    <button class="btn ghost asst-toggle" type="button" id="asstToggle" aria-controls="assistant" aria-expanded="false">${UI.icon("sparkles")}Setup assistant</button></div>
+    <div class="setup-grid"><div id="wizard">${SKEL}</div><aside class="panel assistant" id="assistant" aria-label="Setup assistant"></aside></div><div class="asst-scrim" id="asstScrim"></div>`;
+  // Below 1280px the assistant is a drawer
+  const drawer = (open) => { $("#assistant").classList.toggle("open", open); $("#asstScrim").classList.toggle("open", open); $("#asstToggle").setAttribute("aria-expanded", String(open)); if (open) $("#assistant").focus?.(); };
+  $("#asstToggle").onclick = () => drawer(!$("#assistant").classList.contains("open"));
+  $("#asstScrim").onclick = () => drawer(false);
+  $("#assistant").setAttribute("tabindex", "-1");
+  $("#assistant").addEventListener("keydown", (e) => { if (e.key === "Escape") drawer(false); });
+  $("#assistant").addEventListener("click", (e) => { if (e.target.closest(".asst-close")) drawer(false); });
   $("#page").classList.add("wide");
   try { await reload(); } catch (e) { $("#wizard").innerHTML = `<div class="error">${esc(e.message)}</div>`; return; }
   if (new URLSearchParams(location.search).get("mcp")) wiz.step = "mcp"; // back from MCP OAuth sign-in
@@ -663,7 +721,7 @@ function drawAssistant() {
     ${(i.failed || []).length > 1 ? `<details><summary>${i.failed.length} failed checks</summary>${i.failed.map((f) => `<p><code>${esc(f.path)}</code> ${f.httpStatus ? `HTTP ${f.httpStatus}` : ""}: ${esc(f.title)}</p>`).join("")}</details>` : ""}
     ${i.id === "review" && W.steps.review ? (i.unclear || []).slice(0, 3).map((u) => `<div class="describe"><input aria-label="Describe ${esc(u.entity)}.${esc(u.field)}" placeholder="${esc(u.entity)}.${esc(u.field)}${u.enum ? ` (${esc(u.enum.join(", "))})` : ""}: what does it mean?" data-describe="${esc(u.entity)}|${esc(u.field)}" /><button class="btn ghost" type="button" data-save-desc>Save</button></div>`).join("") : ""}
   </li>`;
-  el.innerHTML = `<h3>${UI.icon("sparkles")}Setup assistant</h3>
+  el.innerHTML = `<h3>${UI.icon("sparkles")}Setup assistant<button class="btn ghost sm asst-close" type="button" aria-label="Close the setup assistant">✕</button></h3>
     <div class="next" role="status">${esc(d.message)}</div>
     <p class="hint" style="margin:0 0 8px">Health: ${d.done} of ${d.total} done</p>
     <ul class="health">${d.checklist.map(item).join("")}</ul>
@@ -800,23 +858,139 @@ function mcpCard(c) {
   return `<div class="entity" data-mcp="${esc(c.id)}">
     <header><strong>${esc(c.name)}</strong> <span class="pill ${esc(c.status)}">${esc(MCP_STATUS[c.status] || c.status)}</span>${c.status === "error" && c.errorType ? ` <span class="pill error">${esc(MCP_ERRORS[c.errorType] || c.errorType)}</span>` : ""}</header>
     <p class="hint"><code>${esc(c.serverUrl)}</code> · ${esc((MCP_TRANSPORTS.find(([v]) => v === c.transport) || [, c.transport])[1])} · ${esc(MCP_AUTH[c.authType]?.label || c.authType)}${a.saved?.length ? ` (${a.saved.map(esc).join(", ")} saved)` : ""}</p>
-    ${c.serverName ? `<p class="hint">Server: ${esc(c.serverName)}${c.serverVersion ? ` ${esc(c.serverVersion)}` : ""} · MCP ${esc(c.protocolVersion || "?")} · ${t.length} tools${c.resources ? ` · ${c.resources} resources` : ""}${c.prompts ? ` · ${c.prompts} prompts` : ""}${c.lastSyncedAt ? ` · synced ${esc(when(c.lastSyncedAt))}` : ""}</p>` : ""}
+    ${c.serverName ? `<p class="hint">Server: ${esc(c.serverName)}${c.serverVersion ? ` ${esc(c.serverVersion)}` : ""} · MCP ${esc(c.protocolVersion || "?")} · ${esc(mcpSummary(c))}${c.resources ? ` · ${c.resources} resources` : ""}${c.prompts ? ` · ${c.prompts} prompts` : ""}${c.lastSyncedAt ? ` · synced ${esc(when(c.lastSyncedAt))}` : ""}</p>` : ""}
     ${c.lastError ? `<div class="error" role="alert">${esc(c.lastError)}</div>` : ""}
-    ${mcpFlagged(c)}${mcpDiff(c)}
-    ${t.length ? `<details ${t.some((x) => x.suspicious || x.reviewState === "changed") ? "open" : ""}><summary>${t.length} tools · ${t.filter((x) => !x.enabled).length} off${t.some((x) => x.reviewState === "new" || x.reviewState === "changed") ? ", waiting for your approval" : ""}</summary><p class="hint">New, changed and flagged tools stay off until you approve them. Unknown risk is treated as destructive.</p><table><thead><tr><th>Tool</th><th>Risk</th><th>Review</th><th>Copilot may use it</th></tr></thead><tbody>${t.map((x) => mcpToolRow(c, x)).join("")}</tbody></table></details>` : ""}
-    <div class="actions-row">${c.authType === "oauth" ? `<button class="btn sm" type="button" data-mcp-oauth="${esc(c.id)}" data-reconnect="${c.reauthRequired || a.signedIn ? "1" : ""}">${a.signedIn && !c.reauthRequired ? "Sign in again" : c.reauthRequired && c.lastSyncedAt ? "Reconnect" : "Connect"}</button>` : ""}<button class="btn ${c.authType === "oauth" ? "ghost " : ""}sm" type="button" data-mcp-test="${esc(c.id)}" ${c.authType === "oauth" && !a.signedIn ? "disabled" : ""}>Test connection</button><button class="btn ghost sm" type="button" data-mcp-edit="${esc(c.id)}">Edit</button><button class="btn ghost sm" type="button" data-mcp-rm="${esc(c.id)}">Remove</button></div>
+    ${mcpFlagged(c)}${mcpDiff(c)}${mcpResolution(c)}
+    ${mcpFeatures(c)}
+    ${t.length ? `<details class="tl-wrap" ${t.some((x) => x.suspicious || x.reviewState === "changed") ? "open" : ""}><summary>${esc(mcpSummary(c))}${t.some((x) => x.reviewState === "new" || x.reviewState === "changed") ? " · waiting for your approval" : ""}</summary>
+      <p class="hint">New, changed and flagged tools stay off until you approve them. Unknown risk is treated as destructive. The copilot only uses approved tools, picking the most relevant ones for each message.</p>
+      <div class="tl-bar"><input type="search" data-tl-q="${esc(c.id)}" placeholder="Search tools" aria-label="Search tools of ${esc(c.name)}" value="${esc(mcpView(c.id).q)}" />
+        <select data-tl-risk="${esc(c.id)}" aria-label="Filter by risk">${[["", "Any risk"], ...Object.entries(MCP_RISK).map(([k, v]) => [k, v.replace(/ \(.*/, "")])].map(([v, l]) => `<option value="${v}" ${mcpView(c.id).risk === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
+        <select data-tl-status="${esc(c.id)}" aria-label="Filter by status">${MCP_STATUS_FILTER.map(([v, l]) => `<option value="${v}" ${mcpView(c.id).status === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div>
+      <div id="tl-${esc(c.id)}">${mcpToolGroups(c)}</div></details>` : ""}
+    <div class="actions-row">${c.authType === "oauth" ? `<button class="btn sm" type="button" data-mcp-oauth="${esc(c.id)}" data-reconnect="${c.reauthRequired || a.signedIn ? "1" : ""}">${a.signedIn && !c.reauthRequired ? "Sign in again" : c.reauthRequired && c.lastSyncedAt ? "Reconnect" : "Connect"}</button>` : ""}<button class="btn ${c.authType === "oauth" ? "ghost " : ""}sm" type="button" data-mcp-test="${esc(c.id)}" ${c.authType === "oauth" && !a.signedIn ? "disabled" : ""}>Test connection</button>${c.lastSyncedAt ? `<button class="btn ghost sm" type="button" data-mcp-discover="${esc(c.id)}" title="Decide the server style again and crawl its discovery tools">Re-run discovery</button>` : ""}<button class="btn ghost sm" type="button" data-mcp-edit="${esc(c.id)}">Edit</button><button class="btn ghost sm" type="button" data-mcp-rm="${esc(c.id)}">Remove</button></div>
   </div>`;
 }
 const MCP_RISK = { read: "Read", write: "Write", destructive: "Destructive", unknown: "Unknown (treated as destructive)" };
+const MCP_STYLES = [["flat", "Flat (tools are listed directly)"], ["discovery", "Discovery (tools are found through meta-tools)"], ["hybrid", "Hybrid (both)"]];
+const MCP_STYLE_CHOICES = [["auto", "Auto (detect from the tools)"], ...MCP_STYLES];
+const mcpStyleChoice = (c) => (c?.classification?.source === "admin" ? c.classification.style : "auto");
+const MCP_STYLE_SOURCE = { heuristic: "detected from the tool schemas", llm: "suggested by the AI", admin: "set by you" };
+const MCP_CHECK = { verified: ["ready", "Verified"], needs_attention: ["error", "Needs attention"], skipped: ["pending", "Not checked"], not_run: ["", "Not run (changes data)"] };
+// Tool resolution: server style (+ override / confirm), discovery crawl log, connection context
+function mcpResolution(c) {
+  if (!c.lastSyncedAt) return "";
+  const cl = c.classification || { style: c.style || "flat", source: "heuristic", confirmed: true, unsure: [] };
+  const cr = c.crawl, ctx = Object.entries(c.contextOverrides && Object.keys(c.contextOverrides).length ? { ...c.context, ...c.contextOverrides } : c.context || {});
+  return `<details ${!cl.confirmed || c.contextChoices?.length ? "open" : ""}><summary>Server style: ${esc((MCP_STYLES.find(([v]) => v === cl.style) || [, cl.style])[1])} · ${esc(MCP_STYLE_SOURCE[cl.source] || cl.source)}${cl.confirmed ? "" : " · please confirm"}</summary>
+    ${cl.unsure?.length ? `<p class="hint">Unsure about: ${esc(cl.unsure.join("; "))}.</p>` : ""}
+    ${c.metaTools?.length ? `<p class="hint">Internal discovery tools (the copilot uses them by itself; they are never shown to the AI): ${c.metaTools.map((m) => `<code>${esc(m.name)}</code> ${esc(m.role || "")}`).join(", ")}</p>` : ""}
+    <div class="actions-row"><select data-mcp-style="${esc(c.id)}" aria-label="Server style">${MCP_STYLES.map(([v, l]) => `<option value="${v}" ${cl.style === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
+    ${cl.confirmed ? "" : `<button class="btn sm" type="button" data-mcp-confirm="${esc(c.id)}">Confirm</button>`}</div>
+    ${cr ? `<p class="hint">Discovery crawl: ${esc(cr.status)} · ${esc(cr.found ?? 0)} tools found${cr.calls ? ` in ${esc(cr.calls)} calls` : ""}${cr.finishedAt ? ` · ${esc(when(cr.finishedAt))}` : ""}${cr.status === "partial" ? " · stopped at a limit; tools it didn't reach this time were kept" : ""}</p>
+      ${mcpCrawlSteps(cr)}` : ""}
+    ${(c.contextChoices || []).map((ch) => `<div class="tl-bar" role="group" aria-label="Pick the ${esc(ch.label)}"><span class="hint"><strong>This account has ${ch.options.length} ${esc(ch.label)}s.</strong> Which one should the copilot use?</span>
+      <select data-ctx-pick="${esc(c.id)}" data-key="${esc(ch.key)}" aria-label="${esc(ch.label)}">${ch.options.map((o) => `<option value="${esc(o.value)}">${esc(o.label)}</option>`).join("")}</select>
+      <button class="btn sm" type="button" data-ctx-use="${esc(c.id)}" data-key="${esc(ch.key)}">Use this ${esc(ch.label)}</button></div>`).join("")}
+    <p class="hint">Context (filled into every call, never asked from users): ${ctx.length ? ctx.map(([k, v]) => `<code>${esc(k)}</code> = ${esc(v)}`).join(", ") : "none found"}.</p>
+    <label class="hint" for="mcpCtx-${esc(c.id)}">Your values (one <code>name=value</code> per line; they win over what the sync found)</label>
+    <textarea id="mcpCtx-${esc(c.id)}" rows="2" spellcheck="false">${esc(Object.entries(c.contextOverrides || {}).map(([k, v]) => `${k}=${v}`).join("\n"))}</textarea>
+    <div class="actions-row"><button class="btn ghost sm" type="button" data-mcp-ctx="${esc(c.id)}">Save context</button></div></details>`;
+}
+// The discovery crawl's step log: tool called, arguments (masked), result shape + summary, or a note
+const MCP_SHAPES = { structured: "structured", "json-text": "JSON in text", "text-list": "text list", text: "plain text", empty: "empty", error: "error" };
+function mcpCrawlSteps(cr, open = false) {
+  if (!cr?.steps?.length) return "";
+  return `<details ${open ? "open" : ""}><summary class="hint">Crawl steps (${cr.steps.length})</summary><ol class="hint">${cr.steps.map((st) => st.note ? `<li><em>${esc(st.note)}</em></li>`
+    : `<li><code>${esc(st.tool)}</code> ${esc(JSON.stringify(st.args))} → ${st.shape ? `<span class="pill">${esc(MCP_SHAPES[st.shape] || st.shape)}</span> ` : ""}${st.guessed?.length ? `<span class="pill missing" title="Not from a listing step: taken from the schema's examples or suggested by the AI">guessed: ${esc(st.guessed.join(", "))}</span> ` : ""}${esc(st.result)} (${esc(st.ms)} ms)</li>`).join("")}</ol></details>`;
+}
 const MCP_REVIEW = { new: "New", changed: "Changed", approved: "Approved" };
+// Human-readable tool title: "ZohoBooks_get_contact_person" → "Get contact person" (raw name shown small)
+const normKey = (v) => String(v || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+function toolTitle(x, c) {
+  if (x.title) return x.title;
+  let parts = String(x.name).split(/__|[.:/]/).pop().split("_").filter(Boolean);
+  const head = parts[0] || "";
+  if (parts.length > 1 && (/^[A-Z][a-z0-9]+(?:[A-Z][a-z0-9]*)+$/.test(head) || [x.product, c?.name].some((v) => v && normKey(v) === normKey(head)))) parts = parts.slice(1);
+  const w = parts.join(" ").replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[-\s]+/g, " ").trim().toLowerCase();
+  return w ? w[0].toUpperCase() + w.slice(1) : x.name;
+}
+const mcpSummary = (c) => { const s = c.summary || { tools: (c.tools || []).length, features: 1, approved: (c.tools || []).filter((t) => t.enabled).length }; return `${s.tools} tool${s.tools === 1 ? "" : "s"}${s.features > 1 ? ` in ${s.features} features` : ""} · ${s.approved} approved`; };
+const MCP_STATUS_FILTER = [["", "Any status"], ["on", "On"], ["off", "Off"], ["review", "Waiting for approval"], ["flagged", "Flagged"], ["attention", "Self-check: needs attention"]];
+const MCP_PAGE = 25;
+const mcpView = (id) => (mcpState.view ||= {})[id] ||= { q: "", risk: "", status: "", open: {}, page: {} };
+function mcpMatches(x, v, c) {
+  if (v.risk && x.riskLevel !== v.risk) return false;
+  if (v.status === "on" && !x.enabled) return false;
+  if (v.status === "off" && x.enabled) return false;
+  if (v.status === "review" && !(x.reviewState === "new" || x.reviewState === "changed")) return false;
+  if (v.status === "flagged" && !x.suspicious) return false;
+  if (v.status === "attention" && x.check?.status !== "needs_attention") return false;
+  const q = v.q.trim().toLowerCase();
+  return !q || `${toolTitle(x, c)} ${x.name} ${x.description} ${x.feature || ""}`.toLowerCase().includes(q);
+}
+// Groups (product › feature), collapsed by default, 25 rows a page, bulk actions per group
+function mcpToolGroups(c) {
+  const v = mcpView(c.id), filtering = !!(v.q.trim() || v.risk || v.status), groups = new Map();
+  for (const x of c.tools) { const k = x.feature || "Server tools"; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(x); }
+  const html = [...groups].sort(([a], [b]) => (a === "Server tools") - (b === "Server tools") || a.localeCompare(b)).map(([k, all]) => {
+    // list, get, create, update, then the rest (the server's order within each)
+    const list = all.filter((x) => mcpMatches(x, v, c)).map((x, i) => [x, i]).sort((a, b) => (a[0].rank ?? 4) - (b[0].rank ?? 4) || a[1] - b[1]).map(([x]) => x);
+    if (filtering && !list.length) return "";
+    const pages = Math.max(1, Math.ceil(list.length / MCP_PAGE)), page = Math.min(v.page[k] || 0, pages - 1), shown = list.slice(page * MCP_PAGE, (page + 1) * MCP_PAGE);
+    const reads = all.filter((x) => !x.enabled && x.riskLevel === "read" && !x.suspicious).length, on = all.filter((x) => x.enabled).length;
+    return `<details class="tl-group" data-group="${esc(k)}" ${v.open[k] || (filtering && list.length) ? "open" : ""}><summary><b>${esc(k)}</b>&nbsp;· ${all.length} tool${all.length === 1 ? "" : "s"} · ${on} approved${filtering ? ` · ${list.length} match${list.length === 1 ? "" : "es"}` : ""}</summary>
+      <div class="tl-gacts"><button class="btn ghost sm" type="button" data-bulk="approve_read" data-conn="${esc(c.id)}" data-group="${esc(k)}" ${reads ? "" : "disabled"}>Approve all Read${reads ? ` (${reads})` : ""}</button><button class="btn ghost sm" type="button" data-bulk="turn_off" data-conn="${esc(c.id)}" data-group="${esc(k)}" ${on ? "" : "disabled"}>Turn off all</button></div>
+      ${shown.map((x) => mcpToolRow(c, x)).join("")}
+      ${pages > 1 ? `<div class="tl-pager"><span>${page * MCP_PAGE + 1}–${page * MCP_PAGE + shown.length} of ${list.length}</span><span><button class="btn ghost sm" type="button" data-page="${page - 1}" data-group="${esc(k)}" data-conn="${esc(c.id)}" ${page ? "" : "disabled"}>Previous</button> <button class="btn ghost sm" type="button" data-page="${page + 1}" data-group="${esc(k)}" data-conn="${esc(c.id)}" ${page < pages - 1 ? "" : "disabled"}>Next</button></span></div>` : ""}
+    </details>`;
+  }).join("");
+  return html || `<p class="hint">No tools match.</p>`;
+}
+const MCP_RISK_PILL = { read: "ready", write: "pending", destructive: "error", unknown: "error" };
 function mcpToolRow(c, x) {
-  return `<tr><td><code>${esc(x.name)}</code>${x.title ? ` ${esc(x.title)}` : ""}${x.description ? `<div class="hint">${esc(x.description.slice(0, 200))}</div>` : ""}
-    ${x.warning ? `<div class="error" role="alert">${esc(x.warning)}</div>${x.originalDescription ? `<details><summary class="hint">Show the server's original text</summary><pre style="white-space:pre-wrap">${esc(x.originalDescription)}</pre></details>` : ""}` : ""}
-    ${x.reviewState === "changed" && x.changedFields?.length ? `<div class="hint">Changed since you approved it: ${esc(x.changedFields.join(", "))}. Approve it again to turn it back on.</div>` : ""}
-    ${x.purpose ? `<div class="hint">Your note: ${esc(x.purpose)}</div>` : ""}</td>
-    <td>${esc(MCP_RISK[x.riskLevel] || x.riskLevel)}${x.riskConflict ? ' <span class="pill missing" title="The server says it only reads data, but its name says it changes data">check</span>' : ""}</td>
-    <td>${x.suspicious ? '<span class="pill error">Suspicious</span> ' : ""}${x.reviewState ? `<span class="pill ${x.reviewState === "approved" ? "ready" : "missing"}">${esc(MCP_REVIEW[x.reviewState] || x.reviewState)}</span>` : ""}</td>
-    <td>${x.enabled ? `<button class="btn ghost sm" type="button" data-tool-off="${esc(x.id)}" data-conn="${esc(c.id)}">Turn off</button>` : `<button class="btn sm" type="button" data-tool-on="${esc(x.id)}" data-conn="${esc(c.id)}" data-suspicious="${x.suspicious ? "1" : ""}">${x.reviewState === "changed" ? "Re-approve" : "Approve"}</button>`}</td></tr>`;
+  const desc = String(x.description || "").replace(/\s+/g, " ").trim();
+  const details = [
+    desc && `<div>${esc(desc)}</div>`,
+    x.warning && `<div class="error" role="alert">${esc(x.warning)}</div>${x.originalDescription ? `<details><summary class="hint">Show the server's original text</summary><pre style="white-space:pre-wrap">${esc(x.originalDescription)}</pre></details>` : ""}`,
+    x.reviewState === "changed" && x.changedFields?.length && `<div>Changed since you approved it: ${esc(x.changedFields.join(", "))}. Approve it again to turn it back on.</div>`,
+    `<div>Asks users for: ${x.fields?.length ? x.fields.map((f) => `${esc(f.name)}${f.required ? "*" : ""}`).join(", ") : "nothing"}</div>`,
+    x.lookups?.length && `<div>Looks up by name: ${x.lookups.map((f) => `${esc(f.entity)}${f.required ? "*" : ""}`).join(", ")} (the user says the name; the copilot finds the record)</div>`,
+    x.internalFields?.length && `<div>Filled automatically: ${x.internalFields.map((f) => `<code>${esc(f)}</code>`).join(", ")}</div>`,
+    x.check && `<div>Self-check: ${esc(MCP_CHECK[x.check.status]?.[1] || x.check.status)}${x.check.reason ? ` — ${esc(x.check.reason)}` : ""}</div>`,
+    x.purpose && `<div>Your note: ${esc(x.purpose)}</div>`,
+  ].filter(Boolean).join("");
+  return `<div class="tl-row"><div><div class="tl-title"><strong>${esc(toolTitle(x, c))}</strong> <code class="tl-raw">${esc(x.name)}</code></div>${desc ? `<div class="tl-desc" title="${esc(desc.slice(0, 300))}">${esc(desc)}</div>` : ""}</div>
+    <div class="tl-badges"><span class="pill ${MCP_RISK_PILL[x.riskLevel] || ""}" title="${esc(MCP_RISK[x.riskLevel] || x.riskLevel)}">${esc((MCP_RISK[x.riskLevel] || x.riskLevel).replace(/ \(.*/, ""))}</span>${x.riskConflict ? '<span class="pill missing" title="The server says it only reads data, but its name says it changes data">check risk</span>' : ""}
+      ${x.suspicious ? '<span class="pill error">Flagged</span>' : x.enabled ? '<span class="pill ready">On</span>' : `<span class="pill ${x.reviewState === "new" || x.reviewState === "changed" ? "missing" : ""}">${x.reviewState === "changed" ? "Changed" : x.reviewState === "new" ? "New · off" : "Off"}</span>`}
+      ${x.check ? `<span class="pill ${MCP_CHECK[x.check.status]?.[0] || ""}" title="Self-check">${esc(MCP_CHECK[x.check.status]?.[1] || x.check.status)}</span>` : ""}</div>
+    <div>${x.enabled ? `<button class="btn ghost sm" type="button" data-tool-off="${esc(x.id)}" data-conn="${esc(c.id)}">Turn off</button>` : `<button class="btn sm" type="button" data-tool-on="${esc(x.id)}" data-conn="${esc(c.id)}" data-suspicious="${x.suspicious ? "1" : ""}">${x.reviewState === "changed" ? "Re-approve" : "Approve"}</button>`}</div>
+    <details><summary>more</summary>${details}</details></div>`;
+}
+// Stage 1 result: product › group tree (groups = the server's features, or entities found in tool names) with
+// tool counts; collapsed, searchable; the admin picks groups (suggested starter set preselected), then imports
+function mcpFeatures(c) {
+  const fs = c.features || [];
+  if (!fs.length) return "";
+  const pending = c.featuresPending, cut = fs.filter((f) => f.cut);
+  const checked = (f) => (pending ? f.suggested : f.selected);
+  const total = fs.reduce((n, f) => n + (f.count || 0), 0), products = new Map();
+  for (const f of fs) { const p = f.product || "All tools"; if (!products.has(p)) products.set(p, []); products.get(p).push(f); }
+  const groupName = (f) => f.group || f.product || f.key;
+  const tree = [...products].map(([p, list]) => {
+    const tools = list.reduce((n, f) => n + (f.count || 0), 0), on = list.filter(checked).length;
+    return `<details class="ft-prod" data-prod="${esc(p)}"><summary><b>${esc(p)}</b>&nbsp;<span class="hint">· ${list.length} group${list.length === 1 ? "" : "s"} · ${tools} tools · <span data-ft-on>${on}</span> selected</span></summary>
+      <div class="tl-gacts"><button class="btn ghost sm" type="button" data-ft-prodpick="all">Select all in ${esc(p)}</button><button class="btn ghost sm" type="button" data-ft-prodpick="none">Clear</button>${list.some((f) => f.byEntity) ? `<span class="hint">Grouped by the records in the tool names.</span>` : ""}</div>
+      <ul class="ft-list">${list.map((f) => `<li data-ft-name="${esc(groupName(f).toLowerCase())}"><label><input type="checkbox" data-ft="${esc(f.key)}" data-suggested="${f.suggested ? "1" : ""}" ${checked(f) ? "checked" : ""} /><span>${esc(groupName(f))}</span></label>
+        <span class="hint">${esc(f.count)} tool${f.count === 1 ? "" : "s"}${f.imported ? ` · ${f.imported} imported · ${f.approved} approved` : ""}</span>${f.suggested ? ' <span class="pill open">Suggested</span>' : ""}</li>`).join("")}</ul></details>`;
+  }).join("");
+  return `${cut.map((f) => `<p class="hint" role="status"><strong>${esc(groupName(f))}:</strong> ${f.imported} of ${f.count} tools imported — <button class="btn ghost sm" type="button" data-ft-rest="${esc(f.key)}" data-total="${esc(f.count)}" data-conn="${esc(c.id)}">import the rest</button></p>`).join("")}
+    <details ${pending ? "open" : ""}><summary>${products.size} product${products.size === 1 ? "" : "s"} · ${fs.length} groups · ${total} tools on the server${pending ? " · choose what to import" : ""}</summary>
+    <p class="hint">${pending ? "This server has many tools. Pick the groups your users need; we suggested a starter set." : "Change which groups are imported, then import again."} Up to ${esc(fs[0]?.limit || 150)} tools are imported per group: list, get, create and update first.</p>
+    <div class="tl-bar"><input type="search" data-ft-q="${esc(c.id)}" placeholder="Search groups" aria-label="Search groups of ${esc(c.name)}" />
+      <button class="btn ghost sm" type="button" data-ft-pick="suggested" data-conn="${esc(c.id)}">Select suggested</button><button class="btn ghost sm" type="button" data-ft-pick="all" data-conn="${esc(c.id)}">Select all</button><button class="btn ghost sm" type="button" data-ft-pick="none" data-conn="${esc(c.id)}">Clear</button></div>
+    <div class="ft-tree" id="ft-${esc(c.id)}">${tree}</div>
+    <div class="actions-row" style="margin-top:8px;padding-top:8px"><span class="hint" id="ft-count-${esc(c.id)}"></span><button class="btn sm" type="button" data-ft-import="${esc(c.id)}">Import tools</button></div></details>`;
 }
 // Text from the server that looked like instructions to the AI (prompt injection)
 function mcpFlagged(c) {
@@ -840,13 +1014,21 @@ function drawMcp() {
   $("#mcp-form").innerHTML = ed ? `<div class="entity"><h4>${c ? `Edit ${esc(c.name)}` : "Add MCP server"}</h4>
     <div class="grid2"><div>${field("mcpName", "Name", c?.name || "", 'required maxlength="80" placeholder="e.g. Billing tools" autocomplete="off"')}</div>
     <div><label for="mcpTransport">Transport</label><select id="mcpTransport">${MCP_TRANSPORTS.map(([v, l]) => `<option value="${v}" ${(c?.transport || "streamable_http") === v ? "selected" : ""}>${l}</option>`).join("")}</select></div></div>
-    ${field("mcpTimeout", "Tool call timeout (seconds)", String(Math.round((c?.toolTimeoutMs || 25000) / 1000)), 'type="number" min="1" max="120" step="1"', "How long to wait for one tool call before giving up. Listing tools always waits up to 15 s.")}
+    <div class="grid2"><div>${field("mcpTimeout", "Tool call timeout (seconds)", String(Math.round((c?.toolTimeoutMs || 25000) / 1000)), 'type="number" min="1" max="120" step="1"', "How long to wait for one tool call before giving up. Listing tools always waits up to 15 s.")}</div>
+    <div><label for="mcpProtocol">Protocol mode</label><select id="mcpProtocol">${MCP_PROTOCOL_MODES.map(([v, l]) => `<option value="${v}" ${(c?.protocolMode || "auto") === v ? "selected" : ""}>${l}</option>`).join("")}</select>
+    <p class="hint">Auto tries the 2026 handshake, then the 2025 one, and remembers what worked${c?.protocolEra ? ` (now: ${c.protocolEra === "modern" ? "2026" : "2025"})` : ""}.</p></div></div>
+    ${c ? `<label for="mcpStyle">Server style</label><select id="mcpStyle">${MCP_STYLE_CHOICES.map(([v, l]) => `<option value="${v}" ${mcpStyleChoice(c) === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
+    <p class="hint">Auto decides from the server's tools${c.classification?.source !== "admin" && c.style ? ` (now: ${esc(c.style)})` : ""}. Discovery and hybrid servers are crawled for their real tools; their meta-tools are never offered for approval.</p>` : ""}
     ${field("mcpUrl", "Server URL", "", `type="url" autocomplete="off" spellcheck="false" placeholder="${esc(c ? `${c.serverUrl} saved, leave empty to keep` : "https://mcp.example.com/mcp")}"`, "Treated as a secret: some vendors put the API key in the URL. Must be https.")}
     <label for="mcpAuthType">Authentication</label><select id="mcpAuthType">${Object.entries(MCP_AUTH).map(([v, d]) => `<option value="${v}" ${(c?.authType || "none") === v ? "selected" : ""}>${esc(d.label)}</option>`).join("")}</select>
     <div id="mcp-auth"></div>
     <div class="actions-row"><button class="btn ghost" type="button" id="mcp-cancel">Cancel</button><button class="btn" type="button" id="mcp-save">${c ? "Save" : "Add server"}</button></div></div>` : "";
   for (const b of document.querySelectorAll("[data-mcp-test]")) b.onclick = () => busy(b, async () => {
-    const r = await api("POST", `/onboarding/mcp/${b.dataset.mcpTest}/test`, {});
+    // Discovery servers are crawled during the sync: show its progress while we wait
+    const ok0 = $("#step-ok"), poll = setInterval(async () => {
+      try { const st = await api("GET", `/onboarding/mcp/${b.dataset.mcpTest}/crawl`); if (st.crawl?.status === "running" && ok0) { ok0.textContent = `Discovering tools… ${st.crawl.found || 0} found so far.`; ok0.hidden = false; } } catch { /* ignore */ }
+    }, 1500);
+    const r = await api("POST", `/onboarding/mcp/${b.dataset.mcpTest}/test`, {}).finally(() => clearInterval(poll));
     await mcpLoad(); await reload();
     const ok = $("#step-ok");
     if (r.status === "connected" && ok) { ok.textContent = `${r.name}: connected, ${r.tools.length} tools found${r.sync?.added ? ` (${r.sync.added} new)` : ""}.`; ok.hidden = false; }
@@ -857,15 +1039,83 @@ function drawMcp() {
     if (r.authorizationUrl && /^https?:\/\//.test(r.authorizationUrl)) { location.assign(r.authorizationUrl); return; }
     await mcpLoad(); await reload();
   });
+  for (const b of document.querySelectorAll("[data-mcp-discover]")) b.onclick = () => busy(b, async () => {
+    const r = await api("POST", `/onboarding/mcp/${b.dataset.mcpDiscover}/discover`, {});
+    await mcpLoad();
+    UI.toast(r.crawl ? `Discovery: ${r.crawl.status}, ${r.crawl.found ?? 0} tools found.` : `Server style: ${r.style}. Nothing to crawl.`);
+  });
   for (const b of document.querySelectorAll("[data-mcp-edit]")) b.onclick = () => { mcpState.editing = b.dataset.mcpEdit; drawMcp(); };
-  // Approve (turn on) or turn off one tool; a flagged tool needs an explicit "turn on anyway"
-  for (const b of document.querySelectorAll("[data-tool-on], [data-tool-off]")) b.onclick = async () => {
-    const on = !!b.dataset.toolOn, body = { enabled: on };
-    if (on && b.dataset.suspicious) {
-      if (!await UI.uiConfirm("Its description looked like it contained instructions to the AI. The suspicious text was removed, but this server wrote it. Only turn it on if you trust this server.", { title: "Turn on a flagged tool?", confirmLabel: "Turn on anyway" })) return;
-      body.acknowledgeWarning = true;
+  // Server style: confirm what the sync decided, or override it (then re-sync)
+  for (const b of document.querySelectorAll("[data-mcp-confirm]")) b.onclick = () => busy(b, async () => { await api("PATCH", `/onboarding/mcp/${b.dataset.mcpConfirm}`, { confirmStyle: true }); await mcpLoad(); });
+  for (const sel of document.querySelectorAll("[data-mcp-style]")) sel.onchange = async () => {
+    try { await api("PATCH", `/onboarding/mcp/${sel.dataset.mcpStyle}`, { style: sel.value }); await api("POST", `/onboarding/mcp/${sel.dataset.mcpStyle}/test`, {}); } catch (e) { UI.toast(e.message); }
+    await mcpLoad();
+  };
+  // Several organizations: the admin picks one once; the self-check runs again with it
+  for (const b of document.querySelectorAll("[data-ctx-use]")) b.onclick = () => busy(b, async () => {
+    const c = list.find((x) => x.id === b.dataset.ctxUse), sel = document.querySelector(`[data-ctx-pick="${CSS.escape(c.id)}"][data-key="${CSS.escape(b.dataset.key)}"]`);
+    await api("PATCH", `/onboarding/mcp/${c.id}`, { context: { ...(c.contextOverrides || {}), [b.dataset.key]: sel.value } });
+    await api("POST", `/onboarding/mcp/${c.id}/recheck`, {});
+    await mcpLoad();
+  });
+  for (const b of document.querySelectorAll("[data-mcp-ctx]")) b.onclick = () => busy(b, async () => {
+    const text = $(`#mcpCtx-${b.dataset.mcpCtx}`).value, context = {};
+    for (const line of text.split("\n")) { const i = line.indexOf("="); if (i > 0) context[line.slice(0, i).trim()] = line.slice(i + 1).trim(); }
+    await api("PATCH", `/onboarding/mcp/${b.dataset.mcpCtx}`, { context });
+    try { await api("POST", `/onboarding/mcp/${b.dataset.mcpCtx}/recheck`, {}); } catch (e) { UI.toast(e.message); }
+    await mcpLoad();
+  });
+  bindMcpTools(document);
+  // Tool list: search / filters re-render only that server's list (the search box keeps focus)
+  for (const el of document.querySelectorAll("[data-tl-q], [data-tl-risk], [data-tl-status]")) {
+    const id = el.dataset.tlQ || el.dataset.tlRisk || el.dataset.tlStatus;
+    el.oninput = el.onchange = () => { const v = mcpView(id); v.q = $(`[data-tl-q="${id}"]`).value; v.risk = $(`[data-tl-risk="${id}"]`).value; v.status = $(`[data-tl-status="${id}"]`).value; v.page = {}; drawMcpTools(id); };
+  }
+  // Features (stage 1): pick, then "Import tools" (stage 2); "import the rest" raises one feature's limit
+  const picked = (id) => [...document.querySelectorAll(`#ft-${CSS.escape(id)} [data-ft]`)].filter((x) => x.checked).map((x) => x.dataset.ft);
+  const countPicked = (id) => {
+    const el = $(`#ft-count-${CSS.escape(id)}`), c = list.find((x) => x.id === id), on = new Set(picked(id));
+    const tools = (c?.features || []).filter((f) => on.has(f.key)).reduce((n, f) => n + Math.min(f.count || 0, f.limit || 150), 0);
+    if (el) el.textContent = `${on.size} group${on.size === 1 ? "" : "s"} selected · about ${tools} tools`;
+    for (const d of document.querySelectorAll(`#ft-${CSS.escape(id)} .ft-prod`)) { const n = d.querySelector("[data-ft-on]"); if (n) n.textContent = [...d.querySelectorAll("[data-ft]")].filter((x) => x.checked).length; }
+  };
+  // Group search: hide non-matching groups, open the products that have matches (no re-render: picks are kept)
+  for (const q of document.querySelectorAll("[data-ft-q]")) q.oninput = () => {
+    const term = q.value.trim().toLowerCase();
+    for (const d of document.querySelectorAll(`#ft-${CSS.escape(q.dataset.ftQ)} .ft-prod`)) {
+      let hits = 0;
+      for (const li of d.querySelectorAll("[data-ft-name]")) { const hit = !term || li.dataset.ftName.includes(term) || d.dataset.prod.toLowerCase().includes(term); li.hidden = !hit; hits += hit; }
+      d.hidden = !hits; d.open = !!term && hits > 0;
     }
-    busy(b, async () => { await api("PATCH", `/onboarding/mcp/${b.dataset.conn}/tools/${b.dataset.toolOn || b.dataset.toolOff}`, body); await mcpLoad(); });
+  };
+  for (const b of document.querySelectorAll("[data-ft-prodpick]")) b.onclick = () => {
+    const d = b.closest(".ft-prod"), id = b.closest(".ft-tree").id.slice(3);
+    for (const x of d.querySelectorAll("li:not([hidden]) [data-ft]")) x.checked = b.dataset.ftProdpick === "all";
+    countPicked(id);
+  };
+  for (const c of list) if (c.features?.length) { countPicked(c.id); for (const x of document.querySelectorAll(`#ft-${CSS.escape(c.id)} [data-ft]`)) x.onchange = () => countPicked(c.id); }
+  for (const b of document.querySelectorAll("[data-ft-pick]")) b.onclick = () => {
+    for (const x of document.querySelectorAll(`#ft-${CSS.escape(b.dataset.conn)} [data-ft]`)) x.checked = b.dataset.ftPick === "all" || (b.dataset.ftPick === "suggested" && !!x.dataset.suggested);
+    // Show where the suggested groups are
+    if (b.dataset.ftPick === "suggested") for (const d of document.querySelectorAll(`#ft-${CSS.escape(b.dataset.conn)} .ft-prod`)) d.open = !!d.querySelector("[data-suggested='1']");
+    countPicked(b.dataset.conn);
+  };
+  const importing = (b, id, body) => busy(b, async () => {
+    const ok0 = $("#step-ok"), poll = setInterval(async () => {
+      try { const st = await api("GET", `/onboarding/mcp/${id}/crawl`); if (st.crawl?.status === "running" && ok0) { ok0.textContent = `Importing tools… ${st.crawl.found || 0} found so far.`; ok0.hidden = false; } } catch { /* ignore */ }
+    }, 1500);
+    const r = await api("POST", `/onboarding/mcp/${id}/features`, body).finally(() => clearInterval(poll));
+    await mcpLoad();
+    if (ok0) { ok0.textContent = `${r.name}: ${mcpSummary(r)}.`; ok0.hidden = false; }
+  });
+  for (const b of document.querySelectorAll("[data-ft-import]")) b.onclick = () => {
+    const id = b.dataset.ftImport, features = picked(id);
+    if (!features.length) { UI.toast("Pick at least one feature."); return; }
+    importing(b, id, { features });
+  };
+  for (const b of document.querySelectorAll("[data-ft-rest]")) b.onclick = () => {
+    const c = list.find((x) => x.id === b.dataset.conn), features = (c.features || []).filter((f) => f.selected || f.imported).map((f) => f.key);
+    importing(b, c.id, { features: [...new Set([...features, b.dataset.ftRest])], limits: { [b.dataset.ftRest]: Number(b.dataset.total) } });
   };
   for (const b of document.querySelectorAll("[data-mcp-rm]")) b.onclick = async () => {
     const c = list.find((x) => x.id === b.dataset.mcpRm);
@@ -883,12 +1133,51 @@ function drawMcp() {
     const t = $("#mcpAuthType").value, auth = {};
     for (const [k] of MCP_AUTH[t].fields) auth[k] = $("#mcp-" + k).value;
     if (t === "custom_headers") auth.headers = [...document.querySelectorAll("[data-hdr]")].map((r) => ({ name: r.querySelector("[data-hdr-name]").value, value: r.querySelector("[data-hdr-value]").value }));
-    const body = { name: $("#mcpName").value, transport: $("#mcpTransport").value, authType: t, auth, toolTimeoutMs: Math.round(Number($("#mcpTimeout").value) * 1000) };
-    if ($("#mcpUrl").value.trim()) body.serverUrl = $("#mcpUrl").value.trim();
+    const body = { name: $("#mcpName").value, transport: $("#mcpTransport").value, protocolMode: $("#mcpProtocol").value, authType: t, auth, toolTimeoutMs: Math.round(Number($("#mcpTimeout").value) * 1000) };
+    // Only a newly typed URL is sent: empty or the mask ("host/****") keeps the saved one
+    const typedUrl = $("#mcpUrl").value.trim();
+    if (typedUrl && !/\*{4}|leave empty to keep/i.test(typedUrl)) body.serverUrl = typedUrl;
+    const style = c && $("#mcpStyle") ? $("#mcpStyle").value : null, styleChanged = style && style !== mcpStyleChoice(c);
+    if (styleChanged) body.style = style;
     const r = c ? await api("PATCH", `/onboarding/mcp/${c.id}`, body) : await api("POST", "/onboarding/mcp", body);
+    // A new server style takes effect at the next sync: run it now when the server is connected
+    if (styleChanged && c.status === "connected") { try { await api("POST", `/onboarding/mcp/${c.id}/discover`, {}); } catch (err) { UI.toast(err.message); } }
     mcpState.editing = null; await mcpLoad();
     const ok = $("#step-ok"); if (ok) { ok.textContent = `${r.name} saved. Press Test connection to check it.`; ok.hidden = false; }
   });
+}
+// Re-render one server's tool groups (search, filters, paging, after a bulk action)
+function drawMcpTools(id) {
+  const c = (mcpState.list || []).find((x) => x.id === id), el = $(`#tl-${CSS.escape(id)}`);
+  if (!c || !el) return;
+  el.innerHTML = mcpToolGroups(c);
+  bindMcpTools(el);
+}
+function bindMcpTools(root) {
+  for (const d of root.querySelectorAll(".tl-group")) d.ontoggle = () => { const c = d.querySelector("[data-conn]")?.dataset.conn; if (c) mcpView(c).open[d.dataset.group] = d.open; };
+  for (const b of root.querySelectorAll("[data-page]")) b.onclick = () => { mcpView(b.dataset.conn).page[b.dataset.group] = Number(b.dataset.page); mcpView(b.dataset.conn).open[b.dataset.group] = true; drawMcpTools(b.dataset.conn); };
+  // Bulk per group: approve every read tool (flagged ones stay for one-by-one review) / turn every tool off
+  for (const b of root.querySelectorAll("[data-bulk]")) b.onclick = async () => {
+    const off = b.dataset.bulk === "turn_off";
+    if (off && !await UI.uiConfirm(`The copilot will stop using every tool in ${b.dataset.group}.`, { title: "Turn off all?", confirmLabel: "Turn off all" })) return;
+    busy(b, async () => {
+      const r = await api("POST", `/onboarding/mcp/${b.dataset.conn}/tools/bulk`, { group: b.dataset.group, action: b.dataset.bulk });
+      mcpView(b.dataset.conn).open[b.dataset.group] = true;
+      const i = mcpState.list.findIndex((x) => x.id === b.dataset.conn);
+      if (i >= 0) mcpState.list[i] = r.connection;
+      drawMcp();
+      UI.toast(`${r.changed} tool${r.changed === 1 ? "" : "s"} ${off ? "turned off" : "approved"}${r.skipped ? ` · ${r.skipped} flagged left for you to review` : ""}.`);
+    });
+  };
+  // Approve (turn on) or turn off one tool; a flagged tool needs an explicit "turn on anyway"
+  for (const b of root.querySelectorAll("[data-tool-on], [data-tool-off]")) b.onclick = async () => {
+    const on = !!b.dataset.toolOn, body = { enabled: on };
+    if (on && b.dataset.suspicious) {
+      if (!await UI.uiConfirm("Its description looked like it contained instructions to the AI. The suspicious text was removed, but this server wrote it. Only turn it on if you trust this server.", { title: "Turn on a flagged tool?", confirmLabel: "Turn on anyway" })) return;
+      body.acknowledgeWarning = true;
+    }
+    busy(b, async () => { await api("PATCH", `/onboarding/mcp/${b.dataset.conn}/tools/${b.dataset.toolOn || b.dataset.toolOff}`, body); await mcpLoad(); });
+  };
 }
 function drawMcpAuth() {
   const t = $("#mcpAuthType").value, d = MCP_AUTH[t], c = mcpState.list.find((x) => x.id === mcpState.editing), same = c?.authType === t, a = same ? c.auth : {};
@@ -1265,7 +1554,8 @@ function aaRow(a) {
     <td><details class="aa-roles"><summary>${a.allowedRoles.length ? esc(a.allowedRoles.join(", ")) : "All roles"}</summary>
       ${roles.length ? `<div class="tr-opts">${roles.map((r) => `<label class="check"><input type="checkbox" name="aaRole" value="${esc(r)}" ${a.allowedRoles.includes(r) ? "checked" : ""}/> ${esc(r)}</label>`).join("")}</div>` : ""}
       <input data-role-other placeholder="${roles.length ? "Other roles, comma separated" : "Roles, comma separated"}" value="${esc(custom.join(", "))}" aria-label="Other roles" />
-      <p class="hint">None checked = every signed-in role.</p><button class="btn sm" type="button" data-save-roles>Save roles</button></details></td></tr>`;
+      <p class="hint">None checked = every signed-in role.</p><button class="btn sm" type="button" data-save-roles>Save roles</button></details></td>
+    <td class="c">${a.source === "openapi" && a.risk === "read" ? `<input type="checkbox" class="toggle" data-f="allowAnonymous" ${a.allowAnonymous ? "checked" : ""} aria-label="Anonymous visitors: ${esc(a.label)}" title="Visitors who aren't signed in may use this lookup" />` : '<span class="hint" title="Only reading actions of your API can be opened to visitors who aren\'t signed in">—</span>'}</td></tr>`;
 }
 function drawAiActions() {
   const all = aa.v.actions, shown = all.filter(aaVisible);
@@ -1273,7 +1563,7 @@ function drawAiActions() {
   const groups = {};
   for (const a of shown) (groups[a.module] ||= []).push(a);
   $("#aaList").innerHTML = Object.keys(groups).sort().map((m) => `<section class="panel"><h3>${esc(m)} <span class="hint">${groups[m].length}</span></h3>
-    <table class="aa-table"><thead><tr><th>Action</th><th>Risk</th><th>Enabled</th><th>Asks first</th><th>Allowed roles</th></tr></thead><tbody>${groups[m].map(aaRow).join("")}</tbody></table></section>`).join("")
+    <table class="aa-table"><thead><tr><th>Action</th><th>Risk</th><th>Enabled</th><th>Asks first</th><th>Allowed roles</th><th>Anonymous visitors</th></tr></thead><tbody>${groups[m].map(aaRow).join("")}</tbody></table></section>`).join("")
     || `<p class="hint">${all.length ? "No actions match these filters." : "No actions yet. Connect your API or an MCP server on the Setup page."}</p>`;
   for (const tr of document.querySelectorAll("[data-aa]")) {
     const a = all.find((x) => x.id === tr.dataset.aa);
@@ -1297,7 +1587,7 @@ async function aaSave(el, fn, revert) {
   try { const r = await fn(); aa.v = r; drawAiActions(); if ($("#aaHist").open) loadAaHistory(); if (r.changed && !r.changed.length) UI.toast?.("Nothing to change."); }
   catch (e) { revert?.(); $("#aaErr").textContent = e.message; $("#aaErr").hidden = false; if (el.isConnected) el.disabled = false; }
 }
-const AA_FIELD = { enabled: "Enabled", requiresConfirmation: "Asks first", allowedRoles: "Allowed roles" };
+const AA_FIELD = { enabled: "Enabled", requiresConfirmation: "Asks first", allowedRoles: "Allowed roles", allowAnonymous: "Anonymous visitors" };
 const aaVal = (v) => (Array.isArray(v) ? (v.length ? v.join(", ") : "all roles") : v ? "on" : "off");
 async function loadAaHistory() {
   try {
@@ -1722,45 +2012,62 @@ function drawKeys(keys) {
 
 function drawIdentity(owner) {
   const id = wg.ident;
-  $("#wgIdent").innerHTML = `<h3>Identity verification</h3>
-    <p class="sub">Tell the copilot who is signed in, so it can act for them with their permissions. Your server signs each user with a secret key, so nobody can pretend to be someone else. Visitors who aren't signed in only get answers from your knowledge base, never actions.</p>
-    <label>Secret key</label>
-    <div class="secret"><code id="wgSecret">${id.configured ? "••••••••••••••••••••••••" : "Not created yet"}</code>${owner ? `<button type="button" class="btn ghost sm" id="wgReveal">${id.configured ? "Reveal" : "Create"}</button>${id.configured ? `<button type="button" class="btn ghost sm" id="wgRotate">Rotate</button>` : ""}` : ""}</div>
-    <p class="hint">Keep it on your server only. Never put it in browser code.${owner ? "" : " Only the account owner can view it."}</p>
-    <label class="check" style="margin-top:12px"><input type="checkbox" id="wgEnforce" ${id.enforced ? "checked" : ""} ${id.configured ? "" : "disabled"}/> Require verified identity for actions (ignore sign-in cookies or tokens sent from the browser)</label>
+  $("#wgIdent").innerHTML = `<h3>Widget identity</h3>
+    <p class="sub">Tell the copilot who is signed in on your site, so it acts for them with their role's permissions. Your server signs a short token with your widget secret, so nobody can pretend to be someone else. Visitors without a token only get answers from your knowledge base and the lookups you opened to anonymous visitors in AI Actions.</p>
+    <label>Widget secret</label>
+    <div class="secret"><code id="wgSecret">${id.configured ? esc(id.masked) : "Not created yet"}</code>${owner ? (id.configured ? `<button type="button" class="btn ghost sm" id="wgRotate">Rotate</button>` : `<button type="button" class="btn ghost sm" id="wgCreate">Create secret</button>`) : ""}</div>
+    <p class="hint">The full secret is shown once, when you create or rotate it. Keep it on your server only; never put it in browser code.${owner ? "" : " Only the account owner can create or rotate it."}</p>
+    <label class="check" style="margin-top:12px"><input type="checkbox" id="wgEnforce" ${id.enforced ? "checked" : ""} ${id.configured ? "" : "disabled"}/> Require a signed token for actions (ignore sign-in cookies or tokens sent from the browser)</label>
     <label for="wgRole">Role for signed users without a role</label><select id="wgRole"><option value="">None (no actions)</option>${id.roles.map((r) => `<option ${id.defaultRole === r ? "selected" : ""}>${esc(r)}</option>`).join("")}</select>
-    <p class="hint">${id.roles.length ? `Permissions come from your role map (Setup → Permissions): ${id.roles.map(esc).join(", ")}.` : "Map roles to permissions in Setup → Permissions so verified users can take actions."}</p>
+    <p class="hint">${id.roles.length ? `The token's <code>role</code> maps to your role map (Setup → Permissions): ${id.roles.map(esc).join(", ")}.` : "Map roles to permissions in Setup → Permissions so signed users can take actions."}</p>
     <div class="ok-msg" id="wgIdOk" hidden></div>
-    <details open><summary>1. Sign the user on your server</summary>
-${UI.codeBlock(`// Node.js
-const crypto = require("crypto");
-const hash = crypto.createHmac("sha256", process.env.COPILOT_IDENTITY_SECRET)
-  .update(\`\${user.id}|\${user.email}|\${user.role}\`).digest("hex");
-
-# Python
-import hmac, hashlib, os
-hash = hmac.new(os.environ["COPILOT_IDENTITY_SECRET"].encode(),
-  f"{user.id}|{user.email}|{user.role}".encode(), hashlib.sha256).hexdigest()
-
-// PHP
-$hash = hash_hmac("sha256", "{$user->id}|{$user->email}|{$user->role}", getenv("COPILOT_IDENTITY_SECRET"));`, "Server")}
-<p class="hint">Sign exactly <code>id|email|role</code>. Use an empty string for a missing part (e.g. <code>42|ann@acme.com|</code>).</p></details>
+    <details open><summary>1. Sign the token on your server (HS256, expires within 24 hours)</summary>
+${UI.codeBlock(`// Node.js (npm install jsonwebtoken)
+const jwt = require("jsonwebtoken");
+const userToken = jwt.sign(
+  { user_id: String(user.id), email: user.email, name: user.name, role: user.role, company_id: "${esc(id.companyId)}" },
+  process.env.COPILOT_WIDGET_SECRET,
+  { algorithm: "HS256", expiresIn: "1h" }
+);`, "Node.js")}
+${UI.codeBlock(`<?php // PHP (composer require firebase/php-jwt)
+use Firebase\\JWT\\JWT;
+$userToken = JWT::encode([
+  "user_id" => (string) $user->id, "email" => $user->email, "name" => $user->name, "role" => $user->role,
+  "company_id" => "${esc(id.companyId)}", "iat" => time(), "exp" => time() + 3600,
+], getenv("COPILOT_WIDGET_SECRET"), "HS256");`, "PHP")}
+<p class="hint"><code>company_id</code> is optional; if present it must be <code>${esc(id.companyId)}</code>. Tokens valid for more than 24 hours are rejected.</p></details>
     <details><summary>2. Pass it to the widget</summary>
 ${UI.codeBlock(`<script>
-  window.CopilotConfig = { user: { id: "42", email: "ann@acme.com", role: "admin", name: "Ann", hash: "<hash from your server>" } };
+  window.CopilotSettings = { userToken: "<token from your server>" };
 <\/script>
 <\!-- then the install snippet -->
 
 // Single-page apps, after login / logout:
-copilot.identify({ id, email, role, name, hash });
-copilot.identify(null);`, "HTML")}</details>`;
-  const reveal = async (rotate) => {
-    if (rotate && !await UI.uiConfirm("Signatures made with the old secret stop working immediately.", { title: "Rotate the secret?", confirmLabel: "Rotate" })) return;
-    try { const r = await api("POST", "/widget/identity/secret", { rotate }); wg.ident = { ...wg.ident, configured: true }; drawIdentity(owner); $("#wgSecret").textContent = r.secret; $("#wgEnforce").disabled = false; }
-    catch (err) { UI.toast(err.message, "error"); }
+copilot.setUserToken(newToken);
+copilot.setUserToken(null);`, "HTML")}</details>
+    <details><summary>3. Verify my token</summary>
+      <label for="wgTok">Paste a token your server made</label><textarea id="wgTok" rows="3" spellcheck="false" placeholder="eyJhbGciOiJIUzI1NiIs…"></textarea>
+      <div class="actions-row"><button type="button" class="btn ghost sm" id="wgVerify">Verify</button></div>
+      <div id="wgTokOut" role="status"></div></details>`;
+  const secretOnce = async (rotate) => {
+    if (rotate && !await UI.uiConfirm("Tokens signed with the old secret stop working immediately.", { title: "Rotate the widget secret?", confirmLabel: "Rotate" })) return;
+    try {
+      const r = await api("POST", "/widget/identity/secret", { rotate });
+      wg.ident = await api("GET", "/widget/identity"); drawIdentity(owner);
+      $("#wgSecret").textContent = r.secret;
+      $("#wgIdOk").textContent = "Copy this secret now: it won't be shown again."; $("#wgIdOk").hidden = false;
+    } catch (err) { UI.toast(err.message, "error"); }
   };
-  if ($("#wgReveal")) $("#wgReveal").onclick = () => reveal(false);
-  if ($("#wgRotate")) $("#wgRotate").onclick = () => reveal(true);
+  if ($("#wgCreate")) $("#wgCreate").onclick = () => secretOnce(false);
+  if ($("#wgRotate")) $("#wgRotate").onclick = () => secretOnce(true);
+  $("#wgVerify").onclick = async () => {
+    try {
+      const r = await api("POST", "/widget/identity/verify", { token: $("#wgTok").value.trim() });
+      $("#wgTokOut").innerHTML = r.valid
+        ? `<div class="ok-msg">Valid. User <strong>${esc(r.user.name)}</strong> (${esc(r.user.id)}), role ${esc(r.user.role || "none")}, ${r.user.permissions.length} permissions${r.user.permissions.length ? `: ${r.user.permissions.slice(0, 8).map(esc).join(", ")}${r.user.permissions.length > 8 ? "…" : ""}` : " (no actions)"}. Expires ${esc(new Date(r.expiresAt).toLocaleString())}.</div>`
+        : `<div class="error" role="alert">Rejected: ${esc(r.error)}</div>`;
+    } catch (err) { UI.toast(err.message, "error"); }
+  };
   const saveId = async () => {
     try { await api("PATCH", "/settings", { identityEnforced: $("#wgEnforce").checked, identityDefaultRole: $("#wgRole").value }); wg.ident = { ...wg.ident, enforced: $("#wgEnforce").checked, defaultRole: $("#wgRole").value }; $("#wgIdOk").textContent = "Saved."; $("#wgIdOk").hidden = false; }
     catch (err) { UI.toast(err.message, "error"); }
@@ -1804,6 +2111,7 @@ function drawMcHealth(list) {
     ${c.lastError ? `<p class="error">${esc(c.errorType ? `${c.errorType}: ` : "")}${esc(c.lastError)}</p>` : ""}
     ${c.instructionsWarning ? `<p class="error">${esc(c.instructionsWarning)}</p>` : ""}
     ${c.toolsCapped ? `<p class="hint">This server lists more tools than we keep; ${esc(c.toolsSkipped)} were skipped.</p>` : ""}
+    ${c.crawl ? `<p class="hint">Discovery crawl: ${esc(c.crawl.status)} · ${esc(c.crawl.found ?? 0)} tools${c.crawl.calls ? ` in ${esc(c.crawl.calls)} calls` : ""}${c.crawl.finishedAt ? ` · ${esc(fmtTime(c.crawl.finishedAt))}` : ""}.</p>${mcpCrawlSteps(c.crawl)}` : ""}
     <dl class="mc-stats">
       <div><dt>Last sync</dt><dd>${esc(fmtTime(c.lastSyncedAt))}</dd></div>
       <div><dt>Last test</dt><dd>${esc(fmtTime(c.lastTestedAt))}</dd></div>
@@ -1811,13 +2119,17 @@ function drawMcHealth(list) {
       <div><dt>Transport</dt><dd>${c.transport === "sse_legacy" ? "SSE (legacy)" : "Streamable HTTP"}</dd></div>
       <div><dt>Sign-in</dt><dd>${esc(c.authStatus)}</dd></div>
       <div><dt>Tools</dt><dd>${esc(c.enabledTools)} on / ${esc(c.toolCount)}</dd></div>
+      <div><dt>Style</dt><dd>${esc(c.style || "flat")}${c.styleConfirmed === false ? " (confirm in Setup)" : ""}</dd></div>
+      <div><dt>Self-check</dt><dd>${esc(c.checks?.verified || 0)} verified${c.checks?.needs_attention ? ` · ${esc(c.checks.needs_attention)} need attention` : ""}</dd></div>
       <div><dt>Calls (24h)</dt><dd>${esc(c.calls24h)}</dd></div>
       <div><dt>Error rate (24h)</dt><dd>${pct(c.errorRate24h)}</dd></div>
       <div><dt>Avg latency (24h)</dt><dd>${c.avgLatencyMs24h == null ? "—" : `${esc(c.avgLatencyMs24h)} ms`}</dd></div>
     </dl>
+    ${c.lastRequest ? `<p class="hint">Last request: <code>${esc(c.lastRequest.method)} ${esc(c.lastRequest.protocol)}//${esc(c.lastRequest.host)}${esc(c.lastRequest.path)}</code> → ${c.lastRequest.status == null ? "no response" : `HTTP ${esc(c.lastRequest.status)}`}${c.lastRequest.rpc ? ` (${esc(c.lastRequest.rpc)})` : ""} · ${esc(fmtTime(c.lastRequest.at))}</p>` : ""}
     ${Object.keys(c.errorsByType24h).length ? `<p class="hint">Errors: ${Object.entries(c.errorsByType24h).map(([k, n]) => `${esc(k)} × ${n}`).join(", ")}</p>` : ""}
     <div class="actions-row"><div>
       <button class="btn sm" type="button" data-act="test">Re-sync</button>
+      <button class="btn ghost sm" type="button" data-act="discover">Re-run discovery</button>
       <button class="btn ghost sm" type="button" data-act="ping">Test connection</button>
       <button class="btn ghost sm" type="button" data-act="reconnect">Reconnect</button>
     </div><a class="btn ghost sm" href="#/mcp-servers/try" data-act="try">Try a tool</a></div></section>`).join("");
@@ -1830,8 +2142,8 @@ function drawMcHealth(list) {
         if (b.dataset.act === "reconnect" && c.authType === "oauth") {
           const r = await api("POST", `/onboarding/mcp/${id}/oauth`, { reconnect: true });
           if (r.authorizationUrl) { location.href = r.authorizationUrl; return; }
-        } else await api("POST", `/onboarding/mcp/${id}/${b.dataset.act === "test" ? "test" : "ping"}`);
-        UI.toast(b.dataset.act === "test" ? "Re-synced" : "Connection checked");
+        } else await api("POST", `/onboarding/mcp/${id}/${{ test: "test", discover: "discover" }[b.dataset.act] || "ping"}`);
+        UI.toast({ test: "Re-synced", discover: "Discovery finished" }[b.dataset.act] || "Connection checked");
         drawMcHealth(await api("GET", "/onboarding/mcp/health"));
       } catch (err) { mcError(err); b.disabled = false; b.textContent = label; }
     };

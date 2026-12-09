@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { chat, toOpenAI } from "../lib/ai/provider.js";
+import { chat, toOpenAI, aiConfig, logAiConfig } from "../lib/ai/provider.js";
 
 const withEnv = async (vars, fn) => {
   const old = Object.fromEntries(Object.keys(vars).map((k) => [k, process.env[k]]));
@@ -52,4 +52,21 @@ test("groq: persistent 429 gives a friendly busy message", async () => {
       await assert.rejects(chat([{ role: "user", content: "x" }]), (e) => e.aiError && /busy/.test(e.message));
     });
   });
+});
+
+test("AI_PROVIDER is the only switch: a Groq key or NODE_ENV never selects Groq; OLLAMA_URL / OLLAMA_MODEL are used", async () => {
+  const unset = { AI_PROVIDER: "", OLLAMA_URL: "", OLLAMA_BASE_URL: "", OLLAMA_MODEL: "" };
+  await withEnv({ ...unset, GROQ_API_KEY: "gsk_test", NODE_ENV: "production" }, () => {
+    assert.deepEqual([aiConfig().provider, aiConfig().model, aiConfig().baseUrl], ["ollama", "qwen2.5:7b", "http://localhost:11434"]);
+  });
+  await withEnv({ ...unset, AI_PROVIDER: "ollama", GROQ_API_KEY: "gsk_test", OLLAMA_URL: "http://gpu-box:11434/", OLLAMA_MODEL: "llama3.1:8b" }, async () => {
+    assert.deepEqual([aiConfig().provider, aiConfig().model, aiConfig().baseUrl], ["ollama", "llama3.1:8b", "http://gpu-box:11434"]);
+    const calls = await mockFetch([{ status: 200, body: { message: { role: "assistant", content: "hi" } } }], () => chat([{ role: "user", content: "x" }]));
+    assert.equal(calls[0].url, "http://gpu-box:11434/api/chat", "Ollama is called, never Groq");
+  });
+  await withEnv({ ...unset, AI_PROVIDER: "Groq", GROQ_API_KEY: "gsk_test" }, () => assert.equal(aiConfig().provider, "groq"));
+  const lines = [], errors = [];
+  await withEnv({ ...unset, AI_PROVIDER: "openai" }, () => logAiConfig((l) => lines.push(l), (l) => errors.push(l)));
+  assert.deepEqual(lines, ["AI provider: ollama · model: qwen2.5:7b"]);
+  assert.match(errors[0], /AI_PROVIDER="openai" is not one of ollama, groq/);
 });

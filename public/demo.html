@@ -70,7 +70,7 @@
 </main>
 
 <script src="/copilot-widget.js"></script>
-<script>
+<script type="module">
 const $ = (s) => document.querySelector(s);
 const esc = UI.esc;
 let token = localStorage.getItem("demoToken") || "admin-token";
@@ -81,14 +81,19 @@ $(".logo-mark").innerHTML = UI.icon("sparkles");
 $("#hint-icon").innerHTML = UI.icon("info");
 UI.bindThemeToggles();
 
+// Like a real client site: the panel's own backend signs the copilot identity for its signed-in user
+// (GET /demo-identity → { userToken }); the bearer token still goes along so actions run with the user's own access.
+const identityFor = async (t) => (await (await fetch("/demo-identity", { headers: { Authorization: "Bearer " + t } })).json()).userToken || "";
+window.CopilotSettings = { userToken: await identityFor(token) };
 const copilot = CopilotWidget.mount({
   endpoint: "/copilot",
   apiKey: API_KEY,
+  userToken: window.CopilotSettings.userToken,
   headers: () => ({ Authorization: "Bearer " + token }),
   examples: ["What can you do?", "Mark invoice 1023 as paid", "Rename campaign Summer Sale to Winter Sale", "Delete publisher ABC"],
   hint: "Changes are always shown for confirmation first.",
   welcome: async () => {
-    const d = await (await fetch("/copilot/capabilities", { headers: { Authorization: "Bearer " + token, "X-Copilot-Key": API_KEY } })).json();
+    const d = await (await fetch("/copilot/capabilities", { headers: { Authorization: "Bearer " + token, "X-Copilot-Key": API_KEY, "X-Copilot-User-Token": copilot.opts.userToken } })).json();
     const names = (d.capabilities || []).map(c => c.entity + "s");
     return `Hi ${d.user?.name || ""}. I can work with ${names.join(", ") || "nothing yet"}, within your permissions.`;
   },
@@ -99,7 +104,13 @@ async function loadUsers() {
   const users = await (await fetch("/demo-users")).json();
   $("#user").innerHTML = users.map(u => `<option value="${esc(u.token)}"${u.token === token ? " selected" : ""}>${esc(u.name)} (${esc(u.role)})</option>`).join("");
 }
-$("#user").onchange = (e) => { token = e.target.value; localStorage.setItem("demoToken", token); copilot.reset(); UI.toast("Switched user. The copilot now acts with their permissions.", "info"); };
+$("#user").onchange = async (e) => {
+  token = e.target.value; localStorage.setItem("demoToken", token);
+  copilot.setUserToken(await identityFor(token)); copilot.reset();
+  UI.toast("Switched user. The copilot now acts with their permissions.", "info");
+};
+// Signed identities expire: refresh well before (the demo signs them for 8 hours)
+setInterval(async () => { copilot.opts.userToken = await identityFor(token); }, 60 * 60 * 1000);
 
 // Status values → badge tone (paid = green, unpaid = amber)
 const TONE = { paid: "success", active: "success", approved: "success", unpaid: "warning", pending: "warning", paused: "warning", overdue: "danger", blocked: "danger", cancelled: "", ended: "" };

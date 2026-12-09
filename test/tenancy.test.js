@@ -89,9 +89,13 @@ test("settings, API keys and manifests are isolated per tenant", async () => {
 test("copilot routes resolve the tenant from the widget key", async () => {
   assert.equal((await copilot(null, "GET", "/manifest")).status, 401);
   assert.equal((await copilot("pk_nope", "GET", "/manifest")).status, 401);
+  // Anonymous visitors only see what they may use: open Acme's ticket lookup to them, then each key shows its own company
+  assert.deepEqual(Object.keys((await copilot(acmeKey, "GET", "/manifest")).body.entities), [], "nothing opened to anonymous visitors yet");
+  assert.equal((await acme("PATCH", "/ai-actions", { ids: [(await acme("GET", "/ai-actions")).body.actions.find((a) => a.risk === "read").id], allowAnonymous: true })).status, 200);
   assert.deepEqual(Object.keys((await copilot(acmeKey, "GET", "/manifest")).body.entities), ["ticket"]);
   assert.deepEqual(Object.keys((await copilot(globexKey, "GET", "/manifest")).body.entities), []);
-  assert.ok(Object.keys((await copilot(DEMO_KEY, "GET", "/manifest")).body.entities).includes("invoice"));
+  const demoManifest = await fetch(base + "/copilot/manifest", { headers: { origin: base, "x-copilot-key": DEMO_KEY, authorization: "Bearer admin-token" } }).then((r) => r.json());
+  assert.ok(Object.keys(demoManifest.entities).includes("invoice"), "the demo key resolves the demo company");
   // A non-demo tenant never falls back to this server's demo API
   const g = await copilot(globexKey, "POST", "/chat", { message: "list invoices" });
   assert.equal(g.status, 503);
@@ -111,7 +115,7 @@ test("chat logs and audit are scoped to the tenant that owns the key", async () 
   assert.ok(demo.all("chatLogs").some((l) => l.text === "hello" && l.role === "user"));
   assert.deepEqual((await acme("GET", "/chat-logs")).body, []);
   assert.deepEqual((await globex("GET", "/chat-logs")).body, []);
-  assert.deepEqual((await acme("GET", "/audit")).body.filter((e) => e.kind !== "setup"), []);
+  assert.deepEqual((await acme("GET", "/audit")).body.filter((e) => e.kind !== "setup" && e.kind !== "ai-action"), [], "no copilot activity from the demo key reaches Acme");
 });
 
 test("store: scoped queries cannot read or write other tenants' rows", () => {

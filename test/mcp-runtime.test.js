@@ -152,7 +152,7 @@ test("cancel is logged; invalid arguments never reach the server", async () => {
   await chat("admin-token", "bad args: mark invoice paid");
   assert.equal(serverCalls.length, before);
   assert.equal(toolCalls("mark_invoice_paid").at(-1).status, "invalid_args");
-  assert.match(lastToolContent, /don't match what the tool accepts:.*invoice must be string/);
+  assert.match(lastToolContent, /don't fit:.*invoice must be string/);
 });
 
 test("permission checks before every call: enabled, role, plan", async () => {

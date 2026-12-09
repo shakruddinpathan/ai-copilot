@@ -184,12 +184,13 @@ test("odd tool definitions sync safely: no annotations/title, long descriptions,
 });
 
 test("two servers with the same tool name get distinct names; each call reaches its own server", async () => {
+  const before = { support: calls.support.length, billing: calls.billing.length };
   const r = await chat("use support__search");
   const names = mcpDefs(seen.at(-1)).map((d) => d.function.name);
   assert.ok(names.includes("billing__search") && names.includes("support__search"), names.join(", "));
   assert.match(r.reply, /Ticket #9/);
-  assert.equal(calls.support.length, 1);
-  assert.ok(!calls.billing.some((c) => c.name === "search"), "the other server's tool was not called");
+  assert.equal(calls.support.length - before.support, 1);
+  assert.ok(!calls.billing.slice(before.billing).some((c) => c.name === "search"), "the other server's tool was not called");
   // Same server names: still unique
   const twin = aliasMap([{ id: "a", name: "CRM", createdAt: "1" }, { id: "b", name: "crm", createdAt: "2" }], [{ id: "t1", connectionId: "a", name: "find" }, { id: "t2", connectionId: "b", name: "find" }]);
   assert.equal(new Set(twin.keys()).size, 2);

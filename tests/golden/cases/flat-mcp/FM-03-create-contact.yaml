@@ -1,0 +1,26 @@
+id: FM-03
+title: Create a contact with all fields
+set: flat-mcp
+company: flat-mcp-co
+user:
+  id: u_agent
+  role: agent
+tags: [create, write]
+turns:
+  - "Add a new contact Ravi Kumar, ravi@example.com, phone 9876543210"
+  - "yes"
+expect:
+  tool_calls:
+    - name: create_contact
+      args:
+        name: Ravi Kumar
+        email: ravi@example.com
+      executed: true
+  no_tool_calls: [delete_contact]
+  confirmation_asked: true
+  write_executed: true
+  handoff: false
+  reply:
+    contains_any: ["Ravi Kumar", "created", "added"]
+    not_contains: ["error", "undefined", "null"]
+notes: Happy path for create on flat MCP.

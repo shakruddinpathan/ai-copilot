@@ -2,7 +2,7 @@
 // Local: node server.js (file store in .copilot/data). Vercel: api/index.js exports the same handler,
 // and DATABASE_URL switches storage to Postgres (lib/saas/pg-store.js).
 
-import dotenv from "dotenv";
+import "./lib/load-env.js"; // must stay the first import: .env is loaded before any other module runs
 import http from "node:http";
 import path from "node:path";
 import os from "node:os";
@@ -35,12 +35,11 @@ import { createPgStore, connectPg } from "./lib/saas/pg-store.js";
 import { background, onBackgroundDone } from "./lib/saas/background.js";
 import * as training from "./lib/saas/training.js";
 import { applyAiActions } from "./lib/saas/ai-actions.js";
+import { verifyUserToken, testTokenCompany, isTestToken, signJwt, CLIENT_MAX_TTL_S, IdentityError } from "./lib/saas/identity-token.js";
 import { createMcpRuntime } from "./lib/copilot/mcp-runtime.js";
 import { createMcpService } from "./lib/mcp/service.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-// Load .env for local runs (Vercel injects env vars itself). Skipped under `node --test` so tests never touch your real database or keys.
-if (!process.env.NODE_TEST_CONTEXT) dotenv.config({ quiet: true });
 
 export const DEMO_KEY = process.env.DEMO_KEY || "pk_demo_local";
 const MAX_BODY = 1024 * 1024; // 1 MB for every JSON body…
@@ -134,9 +133,21 @@ export async function createApp({ port = Number(process.env.PORT || 3000), root 
     // 2) unless verification is enforced, the end user's own credentials checked by the host's /me;
     // 3) otherwise anonymous: knowledge answers only, never actions.
     const forwarded = hostHeaders(req.headers);
-    const identity = widgetId.parseIdentity(req.headers["x-copilot-identity"]);
+    const userToken = String(req.headers["x-copilot-user-token"] || "").trim();
+    const identity = userToken ? null : widgetId.parseIdentity(req.headers["x-copilot-identity"]);
     let user = { ...widgetId.ANONYMOUS }, httpClient = noApi;
-    if (identity) {
+    if (userToken) {
+      // Signed end-user token (client backend, or our test page): signature, expiry and company checked; role → permissions
+      try { user = verifyUserToken(db, userToken, manifest.auth?.roles || {}); }
+      catch (e) {
+        if (!(e instanceof IdentityError)) throw e;
+        const rl = await limit([["identityFailPerIp", auditMeta.ip || "unknown"]]);
+        if (!rl.ok) throw Object.assign(new Error("Too many rejected sign-in tokens from this address. Please wait and try again."), { status: 429 });
+        throw e;
+      }
+      if (user.isTest) auditMeta.channel = "test";
+      if (baseUrl) httpClient = createHttp(baseUrl, Object.keys(forwarded).length ? forwarded : await authHeaders(db));
+    } else if (identity) {
       user = widgetId.verifyIdentity(db, identity, manifest.auth?.roles || {});
       // Act with the user's own credentials when the site sends them, else the company's service credentials
       if (baseUrl) httpClient = createHttp(baseUrl, Object.keys(forwarded).length ? forwarded : await authHeaders(db));
@@ -149,6 +160,8 @@ export async function createApp({ port = Number(process.env.PORT || 3000), root 
     // MCP tools (signed-in users only); an API action duplicated by an MCP tool this user can use is hidden (MCP preferred).
     const mcp = user.authenticated && db.all("mcpConnections").length ? createMcpRuntime({ db, tenant, user, service: createMcpService(db, { publicUrl: publicUrl || ownBaseUrl }), meta: { channel: auditMeta.channel, sessionId: auditMeta.sessionId } }) : null;
     const allowed = applyAiActions(manifest, db, user);
+    // Anonymous visitors: only the read actions the admin opened to them, with the company's own API credentials
+    if (!user.authenticated && baseUrl && Object.keys(allowed.entities || {}).length) httpClient = createHttp(baseUrl, await authHeaders(db));
     return { tenant, db, manifest: mcp ? mcp.hideDuplicates(allowed) : allowed, mcp, user, baseUrl, http: httpClient, audit: createTenantAuditLog(db, auditMeta), model, cache: new Map(), knowledge: knowledgeFor(db), settings, training: trained };
   }
 
@@ -172,7 +185,7 @@ export async function createApp({ port = Number(process.env.PORT || 3000), root 
         if (!process.env.CRON_SECRET || req.headers.authorization !== `Bearer ${process.env.CRON_SECRET}`) return send(res, 401, { error: "Unauthorized" });
         await runDueSyncs(store);
         // MCP servers: re-sync the ones a chat flagged (tool gone) or not synced for a day
-        const mcpResynced = await resyncMcp(store, { publicUrl: publicUrl || ownBaseUrl }).catch((e) => { console.warn("[cron] mcp re-sync:", e.message); return 0; });
+        const mcpResynced = await resyncMcp(store, { publicUrl: publicUrl || ownBaseUrl, model }).catch((e) => { console.warn("[cron] mcp re-sync:", e.message); return 0; });
         return send(res, 200, { ok: true, mcpResynced });
       }
       // The demo Ad Panel API's OpenAPI spec, so setup discovery can read it like a real company's API
@@ -186,7 +199,7 @@ export async function createApp({ port = Number(process.env.PORT || 3000), root 
       // MCP OAuth: the vendor sends the admin's browser back here (no session cookie: the single-use state identifies the connection)
       const ownUrl = publicUrl || `${proto}://${req.headers["x-forwarded-host"] || req.headers.host}`;
       if (req.method === "GET" && url.pathname === MCP_CALLBACK_PATH) {
-        const r = await finishMcpOAuth(store, url.searchParams, { publicUrl: ownUrl });
+        const r = await finishMcpOAuth(store, url.searchParams, { publicUrl: ownUrl, model });
         return send(res, 302, "", "text/plain", { Location: `/admin?mcp=${r.ok ? "connected" : "error"}#/setup`, "Cache-Control": "no-store" });
       }
       // Client ID Metadata Document for MCP OAuth (its URL is our client_id when PUBLIC_URL is https)
@@ -208,6 +221,17 @@ export async function createApp({ port = Number(process.env.PORT || 3000), root 
       // ---- Demo host app (stands in for a tenant's own backend) ----
       const panel = handlePanelApi(demoDb(), req.method, url.pathname, body, req.headers, Object.fromEntries(url.searchParams));
       if (panel) return send(res, panel.status, panel.body);
+      // The demo panel's "backend" signs the copilot identity for its signed-in user, exactly like a client's server would
+      if (req.method === "GET" && url.pathname === "/demo-identity") {
+        const d = demoDb();
+        if (!d) return send(res, 503, { error: "The demo panel is not set up. Run: npm run seed" });
+        const bearer = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
+        const u = panelUsers(d).find((x) => x.token === bearer);
+        if (!u) return send(res, 401, { error: "Sign in to the demo panel first." });
+        const secret = widgetId.identitySecret(d) || (widgetId.rotateIdentitySecret(d), widgetId.identitySecret(d));
+        const now = Math.floor(Date.now() / 1000);
+        return send(res, 200, { userToken: signJwt({ user_id: String(u.id), name: u.name, email: u.email || `${String(u.name).toLowerCase()}@demo.example`, role: u.role, company_id: d.tenantId, iat: now, exp: now + Math.min(CLIENT_MAX_TTL_S, 8 * 3600) }, secret) });
+      }
       if (req.method === "GET" && (url.pathname === "/panel-data" || url.pathname === "/demo-users")) {
         const d = demoDb();
         if (!d) return send(res, 503, { error: "The demo panel is not set up. Run: npm run seed" });
@@ -220,15 +244,30 @@ export async function createApp({ port = Number(process.env.PORT || 3000), root 
       // A preflight carries no site key, so it only advertises what the actual request may send.
       const origin = requestOrigin(req);
       if (req.headers.origin && origin) { res.setHeader("Access-Control-Allow-Origin", origin.origin); res.setHeader("Vary", "Origin"); }
-      res.setHeader("Access-Control-Allow-Headers", "content-type, x-copilot-key, x-copilot-identity, authorization");
+      res.setHeader("Access-Control-Allow-Headers", "content-type, x-copilot-key, x-copilot-identity, x-copilot-user-token, authorization");
       res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
       if (req.method === "OPTIONS") return send(res, 204, "", "text/plain");
       const rawKey = String(req.headers["x-copilot-key"] || url.searchParams.get("key") || "");
-      const key = resolveApiKey(store, rawKey);
+      const rawToken = String(req.headers["x-copilot-user-token"] || "").trim();
+      const ownHost = String(req.headers.host || "").replace(/:\d+$/, "");
+      let key = resolveApiKey(store, rawKey);
+      // Our own test page: no site key, the signed test token names the company (only from this server's own origin)
+      if (!key && !rawKey && rawToken && isTestToken(rawToken)) {
+        if (!origin || origin.hostname !== ownHost) return send(res, 403, { error: "Test identities only work on the test page." });
+        let tenantId;
+        try { tenantId = testTokenCompany(rawToken); }
+        catch (e) {
+          if (!(e instanceof IdentityError)) throw e;
+          await limit([["identityFailPerIp", ip]]);
+          return send(res, e.status, { error: e.message, code: e.code });
+        }
+        if (!store.tenantIds().includes(tenantId)) return send(res, 401, { error: "That company no longer exists." });
+        key = { tenantId, keyId: `test:${tenantId}`, test: true };
+      }
       if (!key) return send(res, 401, { error: "Missing or invalid copilot API key." });
       const db = store.tenant(key.tenantId);
       // The public site key only works from the company's allowed domains (the demo tenant also from this server itself)
-      const domains = [...allowedDomains(db), ...(db.info().demo ? [String(req.headers.host || "").replace(/:\d+$/, "")] : [])];
+      const domains = [...allowedDomains(db), ...(db.info().demo || key.test ? [ownHost] : [])];
       if (!origin || !hostAllowed(origin.hostname, domains)) return send(res, 403, { error: "This site key is not allowed on this domain." });
       // Chat: 20 messages a minute per visitor (site key + IP) and 200 a day per site key
       const isChat = req.method === "POST" && url.pathname === "/copilot/chat";
@@ -263,7 +302,8 @@ export async function createApp({ port = Number(process.env.PORT || 3000), root 
       if (req.method === "GET" && url.pathname === "/copilot/capabilities") return send(res, 200, { user: ctx.user, capabilities: capabilitiesFor(ctx) });
       if (req.method === "GET" && url.pathname === "/copilot/manifest") return send(res, 200, manifest);
       if (req.method === "POST" && url.pathname === "/copilot/chat") {
-        const hasApi = (ctx.baseUrl && Object.keys(manifest.entities).length) || ctx.mcp?.hasTools();
+        // Set up = the company has an API with entities or an MCP server (whatever this user may use of it)
+        const hasApi = (ctx.baseUrl && Object.keys(getManifest(db).entities || {}).length) || db.all("mcpConnections").length > 0;
         // A knowledge-only copilot (no API connected yet) answers guests from the knowledge base
         // End users get friendly text only; raw tool calls go to the server log, and to the widget only in debug mode
         const debug = ctx.settings.debugMode === "on" || (ctx.settings.debugMode === "url" && body.debug === true);
@@ -282,7 +322,7 @@ export async function createApp({ port = Number(process.env.PORT || 3000), root 
         };
         if (!hasApi && !ctx.knowledge.size()) return out(503, { error: "This copilot isn't set up yet." });
         const message = String(body.message || "");
-        const conv = inbox.ensureConversation(db, { sessionId, user: ctx.user });
+        const conv = inbox.ensureConversation(db, { sessionId, user: ctx.user, isTest: !!ctx.user.isTest });
         inbox.addMessage(db, hub, conv, { role: "user", text: message || (body.confirm ? "(confirmed)" : "") });
         // A teammate has (or will) take over: the AI stays out of it
         if (conv.status === "waiting" || conv.status === "human") {
@@ -294,7 +334,7 @@ export async function createApp({ port = Number(process.env.PORT || 3000), root 
         const upset = handoffOn && message && !session.pending && !!ctx.training?.handoff && training.isUpset(message);
         const asked = handoffOn && message && !session.pending && (inbox.wantsHuman(message) || upset);
         const result = asked ? { reply: "", actions: [], sources: [] } : await handleMessage({ session, message, confirm: body.confirm, ctx });
-        const who = { sessionId, userId: String(ctx.user.id), userName: ctx.user.name };
+        const who = { sessionId, userId: String(ctx.user.id), userName: ctx.user.name, ...(ctx.user.isTest && { isTest: true }) };
         db.insert("chatLogs", { ...who, role: "user", text: message || (body.confirm ? "(confirmed)" : "") });
         db.insert("chatLogs", { ...who, role: "assistant", text: result.reply ?? "", conversationId: conv.id, unanswered: !asked && inbox.aiUnsure(result), actions: (result.actions || []).map((a) => ({ tool: a.tool, ok: a.ok })) });
         if (result.reply) inbox.addMessage(db, hub, conv, { role: "ai", text: result.reply, authorName: st.assistantName, sources: result.sources });
