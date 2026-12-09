@@ -23,6 +23,7 @@
 - `lib/copilot/agent.js` — chat runtime: system prompt, model loop, tool calls, confirmations.
 - `lib/copilot/tools.js` — 7 generic tools + capability list per user.
 - `lib/copilot/mcp-runtime.js` — MCP tools in chat: per-message top-15 selection, permission check (enabled/role/plan), arg validation, confirm cards, untrusted results (8 KB cap), friendly errors, `toolCalls` audit.
+- `lib/copilot/grounding.js` — write grounding: required business values must come from the user's messages (₹8,000 = 8000), a lookup result or a schema default, else dropped and asked for (English/Hinglish); used by `create_record` and MCP writes.
 - `lib/copilot/records.js` — resolves records from user words, value normalization, host HTTP client.
 - `lib/copilot/permissions.js` — host user + permissions via `/me` or role map.
 - `lib/copilot/audit.js` — per-tenant audit log.

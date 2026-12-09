@@ -383,10 +383,13 @@ test("references: looked up by name; several matches → the user picks by name,
     const alias = rt.defs().map((d) => d.function.name).find((n) => n.endsWith("create_invoice"));
     const def = rt.defs().find((d) => d.function.name === alias);
     assert.deepEqual(Object.keys(def.function.parameters.properties).sort(), ["customer", "total"], "the model gives the customer by name");
-    const session = {};
+    const session = { history: [{ role: "user", content: "create an invoice for Acme" }] };
     // Missing business field → asked in plain words (never the org id)
     const asked = await rt.run(alias, { customer: "Acme" }, session);
     assert.match(asked.reply, /I also need: total/);
+    const invented = await rt.run(alias, { customer: "Acme", total: 50 }, session);
+    assert.match(invented.reply, /I also need: total/, "a total the user never gave is not used");
+    session.history.push({ role: "user", content: "total 50" });
     const pick = await rt.run(alias, { customer: "Acme", total: 50 }, session);
     assert.ok(pick.ask, pick.reply);
     assert.match(pick.reply, /2 customers called "Acme".*a@acme\.test.*b@acme\.test.*Which one/);
@@ -395,7 +398,7 @@ test("references: looked up by name; several matches → the user picks by name,
     assert.ok(card.pending, JSON.stringify(card));
     assert.deepEqual(card.pending.args, { organization_id: ORG, customer_id: "C-9", total: 50 });
     assert.ok(!/C-9|ORG/.test(card.pending.summary));
-    const none = await rt.run(alias, { customer: "Nobody Inc", total: 5 }, {});
+    const none = await rt.run(alias, { customer: "Nobody Inc", total: 5 }, { history: [{ role: "user", content: "invoice Nobody Inc for 5" }] });
     assert.match(none.reply, /couldn't find a customer called "Nobody Inc"/);
     assert.equal(t.params.find((f) => f.key === "customer_id").kind, "reference");
   } finally { STYLES.flat.tools = orig; await admin("DELETE", `/onboarding/mcp/${conn.id}`); }
