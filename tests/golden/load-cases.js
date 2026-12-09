@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import YAML from "yaml";
-import { validateCase } from "./schema.js";
+import { validateCase, CASES_PER_SET, MIN_CATALOG_CASES } from "./schema.js";
 import { loadFixtures, checkCaseFixtures, FIXTURES_FILE } from "./fixtures.js";
 
 export const CASES_DIR = join(dirname(fileURLToPath(import.meta.url)), "cases");
@@ -48,6 +48,12 @@ export function loadCases({ dir = CASES_DIR, set, caseId, fixturesFile = FIXTURE
     if (set && obj.set !== set) continue;
     if (caseId && obj.id !== caseId) continue;
     cases.push({ ...obj, file });
+  }
+  // Once the discovery-mock set is complete, at least MIN_CATALOG_CASES of its cases must use the catalog layout
+  if (!set && !caseId) {
+    const dm = cases.filter((c) => c.set === "discovery-mock");
+    if (dm.length >= CASES_PER_SET && dm.filter((c) => c.layout === "catalog").length < MIN_CATALOG_CASES)
+      errors.push({ file: relative(process.cwd(), dir), path: "layout", message: `at least ${MIN_CATALOG_CASES} discovery-mock cases need layout: catalog` });
   }
   return { cases, fixtures, errors };
 }

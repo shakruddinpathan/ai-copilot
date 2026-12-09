@@ -1,7 +1,18 @@
-// Discovery mock: the 60 hidden tools behind execute_tool (10 real + list_organizations + 49 Zoho Books-like decoys).
+// Discovery mock: the 60 hidden tools behind execute_tool (10 real + list_organizations + 49 Zoho Books-like decoys),
+// shared by both layouts ("search": plain names; "catalog": BooksDemo_<name>, grouped into 3 features).
 // Hidden tools take Zoho-style containers: query_params (organization_id, filters), path_variables (ids), body (fields).
 
 import { TOOLS as FLAT_TOOLS, callTool as flatCall } from "../flat-mcp/tools.js";
+
+// "catalog" layout: one product; every hidden tool is listed as <PRODUCT>_<name> and sits in one feature
+export const PRODUCT = "BooksDemo";
+export const FEATURES = [
+  { name: "contacts", description: "Customers, contact persons, groups and addresses" },
+  { name: "invoices", description: "Invoices, estimates, credit notes, payments and sales orders" },
+  { name: "settings", description: "Organization, vendors, items, expenses, taxes and other settings" },
+];
+const INVOICE_WORDS = /invoice|estimate|credit|payment|sales_order/;
+export const featureOf = (name) => (/contact/.test(name) && !INVOICE_WORDS.test(name) ? "contacts" : INVOICE_WORDS.test(name) ? "invoices" : "settings");
 
 export const ORGANIZATION = { organization_id: "60012345", name: "Golden Discovery Co", currency_code: "INR", is_default_org: true };
 
@@ -123,16 +134,24 @@ const contextTool = {
 export const HIDDEN_TOOLS = [...FLAT_TOOLS.map(realTool), contextTool, ...DECOYS.map(decoyTool)];
 export const REAL_TOOLS = FLAT_TOOLS.map((t) => t.name);
 
-// Run one hidden tool: org + container checks first, then the handler. → { out, business } (business args for the log)
-export function runHidden(store, name, args) {
-  const t = HIDDEN_TOOLS.find((x) => x.name === name);
-  if (!t) return { out: fail(`Tool '${name}' not found. Use search_tools to find available tools.`), business: {} };
+// Hidden tool by the name a layout shows: "search" = plain name, "catalog" = <PRODUCT>_<name> (plain name not found)
+export function findHidden(name, layout = "search") {
+  const prefix = layout === "catalog" ? `${PRODUCT}_` : "";
+  if (typeof name !== "string" || !name.startsWith(prefix)) return null;
+  return HIDDEN_TOOLS.find((x) => x.name === name.slice(prefix.length)) || null;
+}
+
+// Run one hidden tool: org + container checks first, then the handler. → { tool, out, business } (business args for the log)
+export function runHidden(store, name, args, layout = "search") {
+  const t = findHidden(name, layout);
+  const hint = layout === "catalog" ? "Use list_tools to find available tools." : "Use search_tools to find available tools.";
+  if (!t) return { tool: null, out: fail(`Tool '${name}' not found. ${hint}`), business: {} };
   const a = args && typeof args === "object" && !Array.isArray(args) ? args : {};
   const { organization_id, ...business } = flatten(a);
   if (!t.noOrg) {
     const org = a.query_params?.organization_id;
-    if (org === undefined || org === "") return { out: fail("organization_id is required in query_params."), business };
-    if (String(org) !== ORGANIZATION.organization_id) return { out: fail(`Invalid value passed for organization_id: ${org}.`), business };
+    if (org === undefined || org === "") return { tool: t, out: fail("organization_id is required in query_params."), business };
+    if (String(org) !== ORGANIZATION.organization_id) return { tool: t, out: fail(`Invalid value passed for organization_id: ${org}.`), business };
   }
   const missing = [];
   for (const box of t.inputSchema.required || []) {
@@ -140,6 +159,6 @@ export function runHidden(store, name, args) {
     if (!a[box] || typeof a[box] !== "object") { missing.push(box); continue; }
     for (const k of sch.required || []) if (a[box][k] === undefined || a[box][k] === "") missing.push(`${box}.${k}`);
   }
-  if (missing.length) return { out: fail(`Missing required field: ${missing.join(", ")}`), business };
-  return { out: t.run(a, store), business };
+  if (missing.length) return { tool: t, out: fail(`Missing required field: ${missing.join(", ")}`), business };
+  return { tool: t, out: t.run(a, store), business };
 }

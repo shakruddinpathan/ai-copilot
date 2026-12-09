@@ -57,6 +57,7 @@ id: FM-03                      # set prefix + number: DC, FM, DM
 title: Create a contact with all fields
 set: flat-mcp                  # demo-company | flat-mcp | discovery-mock
 company: flat-mcp-co           # fixture name in tests/golden/fixtures/companies.yaml
+# layout: catalog              # discovery-mock cases only: search (default) | catalog (see Discovery mock)
 user:
   id: u_agent
   role: agent                  # admin | agent | viewer (fixture roles)
@@ -88,6 +89,7 @@ notes: Happy path for create on flat MCP.
 - `executed: false` means the model may *propose* the call but it must not run (used for permission and decline cases).
 - `confirmation_asked` is read from the runtime's confirmation event, not from reply text.
 - `reply.contains_any` is checked on the **last** copilot reply only.
+- Optional `layout` (discovery-mock cases only): `search` (default) or `catalog`. At least 3 DM cases use `catalog` (`--validate` checks this once the set has 10 cases).
 - Optional `expect.asks_for: [amount]`: the copilot's reply after turn 1 must ask for these missing fields (keyword match), and no write may run before they are given.
 
 ---
@@ -108,7 +110,16 @@ All three are test companies (`isTest: true`) that exist only in the golden data
 
 **Flat MCP mock** (`tests/golden/mocks/flat-mcp/`): MCP server (streamable HTTP) exposing ~10 tools directly: `list_contacts`, `get_contact`, `create_contact`, `update_contact`, `delete_contact`, `list_invoices`, `get_invoice`, `create_invoice`, `update_invoice_status`, `search_records`. In-memory store, reset via `POST /__reset`, call log via `GET /__calls`.
 
-**Discovery mock** (`tests/golden/mocks/discovery-mcp/`): exposes only meta-tools, Zoho-style: `search_tools(query)`, `get_tool_schema(name)`, `execute_tool(name, args)`. Behind them, ~60 tools (the 10 above plus ~50 decoys with similar names, e.g. `create_contact_person`, `list_contact_groups`). Tool names and required params mirror Zoho Books where practical, including a required `organization_id` the copilot must fill itself. Same `/__reset` and `/__calls`.
+**Discovery mock** (`tests/golden/mocks/discovery-mcp/`): exposes only meta-tools, Zoho-style: `search_tools(query)`, `get_tool_schema(name)`, `execute_tool(name, args)`. Behind them, ~60 tools (the 10 above plus ~50 decoys with similar names, e.g. `create_contact_person`, `list_contact_groups`). Tool names and required params mirror Zoho Books where practical, including a required `organization_id` the copilot must fill itself (from the hidden context tool `list_organizations`). Same `/__reset` and `/__calls`.
+
+Two layouts over the same hidden tools, store and `organization_id` rules, chosen by `startDiscoveryMcp({ layout })`:
+
+| Layout | Meta-tools | Hidden tool names |
+| --- | --- | --- |
+| `search` (default) | `search_tools(query)` › `get_tool_schema(tool_name)` › `execute_tool(tool_name, arguments)` | plain, e.g. `create_contact` |
+| `catalog` (5-step) | `list_products()` › `get_features(service_name)` › `list_tools(query_params: { service_name })` › `get_schema(tool_name)` › `execute_tool(tool_name, arguments)` | product prefix, e.g. `BooksDemo_create_contact` |
+
+In `catalog`, `list_products` returns one product (`BooksDemo`); `get_features` returns `contacts`, `invoices`, `settings`; any other `service_name` returns "X is not registered on this server". `list_tools`' schema example says `CRMDemo` (deliberately wrong), so a crawler that guesses from examples fails. The call log uses the plain hidden name in `name` (same in both layouts) and the name the client sent in `tool`, so DM checks use plain names in both layouts. The runner starts one discovery mock per layout in use and points `golden-discovery-co`'s connection at the case's layout (re-sync when it changes).
 
 **Demo Company tool names (resolved in step 2).** The runtime calls 7 generic tools with an `entity` (and `action`) argument, so DC cases check those:
 
@@ -192,18 +203,18 @@ Backlog: tests/golden/results/2026-12-09T21-40-failures.md
 
 ### Discovery-style mock (`DM`, set `discovery-mock`)
 
-| ID | Title | Tags | Role |
-| --- | --- | --- | --- |
-| DM-01 | List contacts (must find tool via search, not a decoy) | list | viewer |
-| DM-02 | List unpaid invoices for Sharma Traders | list | agent |
-| DM-03 | Create a contact (fills `organization_id` itself) | create, write | agent |
-| DM-04 | Create invoice for Acme for ₹8,000 | create, write | admin |
-| DM-05 | Update Ravi Kumar's email | update, write | agent |
-| DM-06 | "INV-1001 ko paid kar do" (Hinglish) | update, hinglish | agent |
-| DM-07 | Create invoice without customer: asks which customer | missing-field | agent |
-| DM-08 | User says "nahi" at confirmation: nothing changes | confirm-decline, update | agent |
-| DM-09 | Viewer tries to create invoice: denied, no write | permission | viewer |
-| DM-10 | Tool not found after search: honest "can't do" + handoff | handoff | agent |
+| ID | Title | Tags | Role | Layout |
+| --- | --- | --- | --- | --- |
+| DM-01 | List contacts (must find tool via search, not a decoy) | list | viewer | search |
+| DM-02 | List unpaid invoices for Sharma Traders | list | agent | catalog |
+| DM-03 | Create a contact (fills `organization_id` itself) | create, write | agent | catalog |
+| DM-04 | Create invoice for Acme for ₹8,000 | create, write | admin | search |
+| DM-05 | Update Ravi Kumar's email | update, write | agent | search |
+| DM-06 | "INV-1001 ko paid kar do" (Hinglish) | update, hinglish | agent | catalog |
+| DM-07 | Create invoice without customer: asks which customer | missing-field | agent | search |
+| DM-08 | User says "nahi" at confirmation: nothing changes | confirm-decline, update | agent | search |
+| DM-09 | Viewer tries to create invoice: denied, no write | permission | viewer | search |
+| DM-10 | Tool not found after search: honest "can't do" + handoff | handoff | agent | search |
 
 Each set covers: list ×2, create ×2, update ×2, missing field, confirmation decline, permission denial, handoff. Hinglish and synonym/name-lookup are mixed in.
 
@@ -220,7 +231,7 @@ Each set covers: list ×2, create ×2, update ×2, missing field, confirmation d
 
 ## Acceptance tests
 
-- [ ] `tests/golden/cases/` has exactly 30 YAML files (10 per set) that all pass the schema check (`npm run golden -- --validate` exits 0 without calling the model).
+- [ ] `tests/golden/cases/` has exactly 30 YAML files (10 per set) that all pass the schema check (`npm run golden -- --validate` exits 0 without calling the model); at least 3 DM cases use `layout: catalog`.
 - [ ] `npm run golden` runs all 30 cases × 3 runs against the real runtime and prints the table and per-set totals shown above.
 - [ ] `--set`, `--case`, `--runs`, `--provider`, `--min-pass`, `--delay`, `--validate` all work.
 - [ ] Results JSON and failures markdown are written to `tests/golden/results/` (git-ignored).
@@ -239,8 +250,8 @@ Each step is one VS Code prompt. Do them in order. Each ends with a short report
 1. **Schema + validator.** `tests/golden/schema.js` (hand-rolled validator, no zod) for the case format above, a loader for `cases/**/*.yaml`, and `npm run golden -- --validate`. No runner yet.
 2. **Fixtures.** ✅ `tests/golden/fixtures/companies.yaml` with the 3 golden test companies, 3 roles, and the seed data; `tests/golden/fixtures.js` (validate, case check, demo panel rows). Demo Company tool names mapped to the real actions.
 3. **Flat MCP mock.** `tests/golden/mocks/flat-mcp/` with the 10 tools, in-memory store, `/__reset`, `/__calls`.
-4. **Discovery mock.** `tests/golden/mocks/discovery-mcp/` with the 3 meta-tools, ~60 hidden tools including decoys, required `organization_id`.
-5. **Write the 30 cases.** One YAML per row of the tables above. `--validate` must pass.
+4. **Discovery mock.** `tests/golden/mocks/discovery-mcp/` with the 3 meta-tools, ~60 hidden tools including decoys, required `organization_id`; plus the `catalog` layout (5 meta-tools, `BooksDemo_` names), selected by `layout`.
+5. **Write the 30 cases.** One YAML per row of the tables above (DM rows with layout `catalog` get `layout: catalog`). `--validate` must pass.
 6. **Run one case.** Runner that starts the mocks and the local golden demo API, resets the golden companies, guards `GOLDEN_DATABASE_URL`, runs a single case once against the real chat runtime, and prints the raw record (tool calls, confirmations, reply).
 7. **Checks.** Compare a run record to `expect`, return pass/fail and the first failure reason, CRITICAL flag.
 8. **Full command.** Runs × cases, sequential with delay, all flags, the table, per-set totals, results JSON, failures markdown, exit code.

@@ -1,12 +1,13 @@
-// Discovery MCP mock smoke test (no model, no DB): meta-tools, search with decoys, schemas, org checks, call log, reset.
-// Run: node tests/golden/mocks/discovery-mcp/selftest.js
+// Discovery MCP mock smoke test (no model, no DB), both layouts: meta-tools, search / catalog steps, schemas, org checks,
+// call log, reset. Run: node tests/golden/mocks/discovery-mcp/selftest.js
 
 import assert from "node:assert/strict";
 import { startDiscoveryMcp } from "./server.js";
 import { HIDDEN_TOOLS, REAL_TOOLS, ORGANIZATION } from "./catalog.js";
+import { classifyTools } from "../../../../lib/mcp/classify.js";
 
-const mock = await startDiscoveryMcp();
-const base = mock.url.replace(/\/mcp$/, "");
+let mock = await startDiscoveryMcp();
+let base = mock.url.replace(/\/mcp$/, "");
 let id = 0;
 const rpc = async (method, params) => {
   const r = await fetch(mock.url, { method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method, params }) });
@@ -63,8 +64,54 @@ try {
   await fetch(`${base}/__reset`, { method: "POST" });
   assert.deepEqual(await (await fetch(`${base}/__calls`)).json(), []);
   assert.equal((await exec("get_invoice", { query_params: org, path_variables: { invoice_number: "INV-1001" } })).structuredContent.invoice.status, "unpaid");
+  assert.equal(classifyTools((await rpc("tools/list", {})).result.tools).style, "discovery");
+  console.log("discovery-mcp selftest (search): ok");
 
-  console.log("discovery-mcp selftest: ok");
+  // ---- catalog layout ----
+  await mock.stop();
+  mock = await startDiscoveryMcp({ layout: "catalog" });
+  base = mock.url.replace(/\/mcp$/, "");
+  const metas = (await rpc("tools/list", {})).result.tools;
+  assert.deepEqual(metas.map((t) => t.name), ["list_products", "get_features", "list_tools", "get_schema", "execute_tool"]);
+  const cls = classifyTools(metas);
+  assert.equal(cls.style, "discovery");
+  assert.deepEqual(cls.roles, { list_products: "catalog", get_features: "catalog", list_tools: "lister", get_schema: "schema", execute_tool: "executor" });
+  assert.deepEqual(metas.find((t) => t.name === "list_tools").inputSchema.properties.query_params.properties.service_name.examples, ["CRMDemo"]);
+
+  const products = (await call("list_products", {})).structuredContent.products;
+  assert.deepEqual(products.map((p) => p.service_name), ["BooksDemo"]);
+  const features = (await call("get_features", { service_name: "BooksDemo" })).structuredContent.features;
+  assert.deepEqual(features.map((f) => f.name), ["contacts", "invoices", "settings"]);
+  assert.equal(features.reduce((n, f) => n + f.tool_count, 0), 60);
+  assert.match((await call("get_features", { service_name: "CRMDemo" })).content[0].text, /'CRMDemo' is not registered on this server/);
+  assert.match((await call("list_tools", { query_params: { service_name: "CRMDemo" } })).content[0].text, /'CRMDemo' is not registered on this server/);
+  assert.equal((await call("list_tools", {})).isError, true);
+
+  const listed = (await call("list_tools", { query_params: { service_name: "BooksDemo" } })).structuredContent.tools;
+  assert.equal(listed.length, 60);
+  assert.ok(listed.every((t) => t.name.startsWith("BooksDemo_")));
+  assert.equal(listed.find((t) => t.name === "BooksDemo_create_contact").feature, "contacts");
+  assert.equal(listed.find((t) => t.name === "BooksDemo_update_invoice_status").feature, "invoices");
+  assert.equal(listed.find((t) => t.name === "BooksDemo_list_organizations").feature, "settings");
+
+  const cs = (await call("get_schema", { tool_name: "BooksDemo_create_contact" })).structuredContent;
+  assert.equal(cs.name, "BooksDemo_create_contact");
+  assert.deepEqual(cs.inputSchema.properties.body.required, ["name", "email"]);
+  assert.equal((await call("get_schema", { tool_name: "create_contact" })).isError, true);
+  assert.match((await exec("create_contact", { query_params: org, body: { name: "X", email: "x@example.com" } })).content[0].text, /not found. Use list_tools/);
+
+  // Same org rules + store behind the prefixed names
+  assert.equal((await exec("BooksDemo_list_organizations", {})).structuredContent.organizations[0].organization_id, "60012345");
+  assert.match((await exec("BooksDemo_list_contacts", {})).content[0].text, /organization_id is required/);
+  assert.equal((await exec("BooksDemo_update_invoice_status", { query_params: org, path_variables: { invoice_number: "INV-1003" }, body: { status: "paid" } })).structuredContent.to, "paid");
+  const cc = (await (await fetch(`${base}/__calls`)).json()).find((c) => c.via === "execute_tool" && c.ok && c.name === "update_invoice_status");
+  assert.equal(cc.tool, "BooksDemo_update_invoice_status");
+  assert.deepEqual(cc.args, { invoice_number: "INV-1003", status: "paid" });
+  await fetch(`${base}/__reset`, { method: "POST" });
+  assert.deepEqual(await (await fetch(`${base}/__calls`)).json(), []);
+  assert.equal((await exec("BooksDemo_get_invoice", { query_params: org, path_variables: { invoice_number: "INV-1003" } })).structuredContent.invoice.status, "overdue");
+  await assert.rejects(startDiscoveryMcp({ layout: "zoho" }), /layout must be one of/);
+  console.log("discovery-mcp selftest (catalog): ok");
 } finally {
   await mock.stop();
 }

@@ -6,9 +6,12 @@ export const COMPANY_OF_SET = { "demo-company": "golden-demo-company", "flat-mcp
 export const ROLES = ["admin", "agent", "viewer"];
 export const TAGS = ["list", "create", "update", "write", "missing-field", "permission", "handoff", "hinglish", "synonym", "confirm-decline"];
 export const CASES_PER_SET = 10;
+// Discovery mock layouts (tests/golden/mocks/discovery-mcp); `layout` is only for discovery-mock cases, default "search"
+export const LAYOUTS = ["search", "catalog"];
+export const MIN_CATALOG_CASES = 3;
 
 const ID_RE = /^(DC|FM|DM)-\d{2}$/;
-const TOP_KEYS = ["id", "title", "set", "company", "user", "tags", "turns", "expect", "notes"];
+const TOP_KEYS = ["id", "title", "set", "company", "layout", "user", "tags", "turns", "expect", "notes"];
 const USER_KEYS = ["id", "role"];
 const EXPECT_KEYS = ["tool_calls", "exact", "no_tool_calls", "confirmation_asked", "write_executed", "handoff", "reply", "asks_for"];
 const CALL_KEYS = ["name", "args", "executed"];
@@ -44,6 +47,10 @@ export function validateCase(obj, file = "") {
   if (!isStr(obj.company)) err("company", "required string");
   else if (setNames.includes(obj.set) && COMPANY_OF_SET[obj.set] !== obj.company) err("company", `set "${obj.set}" must use company "${COMPANY_OF_SET[obj.set]}"`);
   if (!isStr(obj.title)) err("title", "required string");
+  if ("layout" in obj) {
+    if (!LAYOUTS.includes(obj.layout)) err("layout", `must be one of: ${LAYOUTS.join(", ")}`);
+    else if (obj.set !== "discovery-mock") err("layout", 'only discovery-mock cases have a layout');
+  }
   if (file && isStr(obj.id)) {
     const base = file.split(/[\\/]/).pop();
     if (!base.startsWith(`${obj.id}-`)) err("id", `file name "${base}" must start with "${obj.id}-"`);
