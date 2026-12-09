@@ -216,6 +216,7 @@ Each set covers: list ×2, create ×2, update ×2, missing field, confirmation d
 - LLM-as-judge scoring, latency benchmarks, cost tracking (later; latency can be added as a column in a later step).
 - Running in CI on every push (next phase; this spec makes it possible).
 - Docs/help-center Q&A cases (separate spec).
+- Mocks speak only the 2025 protocol (initialize). A modern 2026-07-28 mock (server/discover) is a later item.
 
 ## Acceptance tests
 
