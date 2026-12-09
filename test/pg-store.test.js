@@ -49,6 +49,23 @@ test("store: rows, updates and deletes reach other instances; data survives a co
   assert.equal(cold.tenant(t.id).get("settings"), null);
 });
 
+test("store: remove + re-insert with the same unique key in one flush (new id, same capability_id)", async () => {
+  const s = await createPgStore(pg);
+  const t = s.createTenant({ name: "Reinsert", slug: "reinsert-pg" });
+  const db = s.tenant(t.id);
+  const old = db.insert("aiActionSettings", { capabilityId: "openapi:invoice.create", enabled: false });
+  await s.flush();
+  db.remove("aiActionSettings");
+  const fresh = db.insert("aiActionSettings", { capabilityId: "openapi:invoice.create", enabled: true });
+  assert.notEqual(fresh.id, old.id);
+  await s.flush(); // used to fail: ai_action_settings_capability unique index
+  const cold = await createPgStore(pg);
+  const rows = cold.tenant(t.id).all("aiActionSettings");
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].id, fresh.id);
+  assert.equal(rows[0].enabled, true);
+});
+
 test("admin login, chat sessions and handoff work across instances", async () => {
   let base = () => baseA;
   const admin = client(() => base());
