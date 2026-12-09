@@ -162,7 +162,9 @@ export async function createApp({ port = Number(process.env.PORT || 3000), root 
     const allowed = applyAiActions(manifest, db, user);
     // Anonymous visitors: only the read actions the admin opened to them, with the company's own API credentials
     if (!user.authenticated && baseUrl && Object.keys(allowed.entities || {}).length) httpClient = createHttp(baseUrl, await authHeaders(db));
-    return { tenant, db, manifest: mcp ? mcp.hideDuplicates(allowed) : allowed, mcp, user, baseUrl, http: httpClient, audit: createTenantAuditLog(db, auditMeta), model, cache: new Map(), knowledge: knowledgeFor(db), settings, training: trained };
+    // The generic API tools are sent only when the company has an API source (a manifest with entities)
+    const apiSource = Object.keys(manifest.entities || {}).length > 0;
+    return { tenant, db, manifest: mcp ? mcp.hideDuplicates(allowed) : allowed, mcp, apiSource, user, baseUrl, http: httpClient, audit: createTenantAuditLog(db, auditMeta), model, cache: new Map(), knowledge: knowledgeFor(db), settings, training: trained };
   }
 
   const handle = async (req, res) => {

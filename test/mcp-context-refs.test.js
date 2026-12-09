@@ -20,6 +20,12 @@ const TOOLS = [
       path_variables: { type: "object", properties: { contact_id: { type: "string" } }, required: ["contact_id"] },
       query_params: { type: "object", properties: { organization_id: { type: "string" } }, required: ["organization_id"] },
     }, required: ["path_variables", "query_params"] } },
+  // The reference names another entity than the lister: customer_id is a contact's id
+  { name: "list_invoices", description: "List invoices, optionally for one customer", annotations: { readOnlyHint: true },
+    inputSchema: { type: "object", properties: { query_params: { type: "object", properties: { organization_id: { type: "string" }, customer_id: { type: "string", description: "Contact id of the customer" }, status: { type: "string", enum: ["paid", "unpaid"] } }, required: ["organization_id"] } }, required: ["query_params"] } },
+  // Decoy: has "customer" in its name but lists payments, never customers
+  { name: "list_customer_payments", description: "List payments received from customers", annotations: { readOnlyHint: true },
+    inputSchema: { type: "object", properties: { query_params: { type: "object", properties: { organization_id: { type: "string" } }, required: ["organization_id"] } }, required: ["query_params"] } },
 ];
 const CONTACTS = [{ contact_id: "C-7", contact_name: "Acme Corp" }, { contact_id: "C-8", contact_name: "Globex" }];
 const calls = [];
@@ -42,6 +48,8 @@ function rpc(msg, res) {
       const c = CONTACTS.find((x) => x.contact_id === a.path_variables?.contact_id);
       return c ? ok({ content: [{ type: "text", text: JSON.stringify({ contact: c }) }] }) : err("contact_id is required");
     }
+    if (name === "list_invoices") return ok({ content: [{ type: "text", text: JSON.stringify({ invoices: [{ invoice_number: "INV-9", customer_id: a.query_params.customer_id }] }) }] });
+    if (name === "list_customer_payments") return ok({ content: [{ type: "text", text: JSON.stringify({ payments: [] }) }] });
   }
   return json({ jsonrpc: "2.0", id: msg.id, error: { code: -32601, message: "Method not found" } });
 }
@@ -51,6 +59,8 @@ const seen = [];
 async function model(messages, tools = []) {
   const last = messages.at(-1);
   if (last.role === "tool") return { content: "Here is the contact." };
+  const inv = tools.find((x) => x.function.name.endsWith("__list_invoices"));
+  if (/unpaid invoices for/i.test(last.content) && inv) return { content: "", tool_calls: [{ id: "c2", function: { name: inv.function.name, arguments: { customer: "Globex", status: "unpaid" } } }] };
   const t = tools.find((x) => x.function.name.endsWith("__get_contact"));
   if (/show contact/i.test(last.content) && t) { seen.push(t); return { content: "", tool_calls: [{ id: "c1", function: { name: t.function.name, arguments: { contact: "Acme Corp" } } }] }; }
   return { content: "Okay." };
@@ -129,4 +139,15 @@ test("several organizations: admin picks once, then the self-check re-runs and p
   assert.equal(re.status, 200, JSON.stringify(re.body));
   assert.equal(toolOf(re.body, "list_contacts").check?.status, "verified", JSON.stringify(toolOf(re.body, "list_contacts").check));
   assert.ok(!(re.body.contextChoices || []).some((c) => c.key === "organization_id"));
+});
+
+test("a reference whose lister has another name: customer_id ('Contact id of the customer') found via list_contacts", async () => {
+  orgs = [{ organization_id: "ORG-1", name: "Main org" }];
+  const conn = await connect("Books three");
+  assert.ok(toolOf(conn, "list_invoices").lookups.some((l) => l.entity === "customer"));
+  calls.length = 0;
+  const r = await chat("show unpaid invoices for Globex", "ctx3");
+  assert.ok(!calls.some((c) => c.name === "list_customer_payments"), "the decoy is never used as the customer finder");
+  assert.deepEqual(calls.find((c) => c.name === "list_contacts")?.args, { query_params: { organization_id: "ORG-1", search_text: "Globex" } });
+  assert.deepEqual(calls.find((c) => c.name === "list_invoices")?.args, { query_params: { organization_id: "ORG-1", customer_id: "C-8", status: "unpaid" } }, r.reply);
 });
