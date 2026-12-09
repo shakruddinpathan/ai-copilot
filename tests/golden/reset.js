@@ -54,6 +54,7 @@ export async function resetCompany(store, name, { fx, source = {}, publicUrl, mo
   const t = store.findTenantBySlug(name) || store.createTenant({ name: co.name, slug: name, demo: false });
   const db = store.tenant(t.id);
   for (const table of TENANT_TABLES) db.remove(table);
+  await store.flush(); // soft-delete old rows first: capability_id / (connection_id, name) unique indexes would clash with the new rows
 
   db.insert("settings", { assistantName: `${co.name} Copilot`, debugMode: "on", ...(source.demoApiUrl && { apiBaseUrl: source.demoApiUrl }) });
 
