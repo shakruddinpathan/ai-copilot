@@ -125,8 +125,11 @@ test("read results are marked untrusted, injections removed, capped at 8 KB with
 });
 
 test("writes: confirmation card with exactly what will change; runs only after the Confirm button; reports the result", async () => {
+  const made = await chat("admin-token", "mark INV-1001 paid via UPI", { session: "w0" });
+  assert.equal(made.pending, undefined, "an otp the user never gave is not used");
+  assert.match(made.reply, /otp/i);
   const before = serverCalls.length;
-  const r = await chat("admin-token", "mark INV-1001 paid via UPI", { session: "w1" });
+  const r = await chat("admin-token", "mark INV-1001 paid via UPI, otp 424242", { session: "w1" });
   assert.match(r.pending.summary, /Mark invoice paid: invoice INV-1001, method UPI.*\(in Payments\)\?/);
   assert.deepEqual(r.pending.details.find((d) => d.label === "Otp"), { label: "Otp", value: "••••" }, "secrets are masked on the card");
   assert.equal(r.pending.requireButton, true);
@@ -145,7 +148,7 @@ test("writes: confirmation card with exactly what will change; runs only after t
 });
 
 test("cancel is logged; invalid arguments never reach the server", async () => {
-  await chat("admin-token", "mark INV-1001 paid via UPI", { session: "c1" });
+  await chat("admin-token", "mark INV-1001 paid via UPI, otp 424242", { session: "c1" });
   await chat("admin-token", "no", { session: "c1", confirm: false });
   assert.equal(toolCalls("mark_invoice_paid").at(-1).status, "cancelled");
   const before = serverCalls.length;
@@ -158,17 +161,17 @@ test("cancel is logged; invalid arguments never reach the server", async () => {
 test("permission checks before every call: enabled, role, plan", async () => {
   const id = `mcp:${conn.id}:mark_invoice_paid`;
   await admin("PATCH", "/ai-actions", { ids: [id], allowedRoles: ["finance"] });
-  let r = await chat("admin-token", "mark INV-1001 paid via UPI");
+  let r = await chat("admin-token", "mark INV-1001 paid via UPI, otp 424242");
   assert.match(r.reply, /NO TOOL mark_invoice_paid/, "a tool this role can't use is not offered to the model");
-  r = await chat("finance-token", "mark INV-1001 paid via UPI");
+  r = await chat("finance-token", "mark INV-1001 paid via UPI, otp 424242");
   assert.ok(r.pending, "the allowed role gets the card");
   app.store.setTenantPlan(app.demoTenant.id, "free");
-  r = await chat("finance-token", "mark INV-1001 paid via UPI", { session: "plan" });
+  r = await chat("finance-token", "mark INV-1001 paid via UPI, otp 424242", { session: "plan" });
   assert.match(r.reply, /NO TOOL/);
   assert.ok(!r.pending);
   app.store.setTenantPlan(app.demoTenant.id, "standard");
   // Enabled at selection time, turned off before Confirm: the server re-checks and refuses
-  r = await chat("finance-token", "mark INV-1001 paid via UPI", { session: "late" });
+  r = await chat("finance-token", "mark INV-1001 paid via UPI, otp 424242", { session: "late" });
   await admin("PATCH", "/ai-actions", { ids: [id], enabled: false });
   const before = serverCalls.length;
   r = await chat("finance-token", "Confirm", { session: "late", confirm: true });

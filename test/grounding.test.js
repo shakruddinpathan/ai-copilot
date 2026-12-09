@@ -71,3 +71,44 @@ test("helpers: number formats, words, language", () => {
   assert.ok(!isGrounded("Contoso", "string", "create advertiser zed"));
   assert.match(askMissing("create the invoice", ["amount"], "Create an invoice"), /^To create the invoice I also need: amount\./);
 });
+
+// Updates and custom actions: every value the write sends must have a source (record ids are not checked)
+const { runTool } = await import("../lib/copilot/tools.js");
+const MANIFEST = { auth: { separator: ":" }, entities: { invoice: {
+  name: "invoice", plural: "invoices", label: "invoice", idField: "id", displayField: "number", searchFields: ["number"], relations: [],
+  fields: { id: { type: "number", readOnly: true }, number: { type: "string" }, status: { type: "string", enum: ["unpaid", "paid"] }, note: { type: "string" },
+    payment_mode: { type: "string", enum: ["upi", "card", "bank_transfer", "cash"], required: true } },
+  actions: { list: { kind: "list", method: "GET", path: "/invoices" }, update: { kind: "update", method: "PATCH", path: "/invoices/{id}", fields: ["status", "note"] },
+    mark_paid: { kind: "custom", scope: "item", method: "POST", path: "/invoices/{id}/mark-paid", label: "mark as paid", fields: ["payment_mode"] } },
+} } };
+const ctxFor = (said) => ({ user: { id: 1, name: "A", authenticated: true, permissions: ["*"] }, manifest: MANIFEST, cache: new Map(), audit: { log: async () => {} },
+  http: async () => ({ ok: true, status: 200, data: [{ id: 1, number: "INV-1001", status: "unpaid" }] }), session: { history: [{ role: "user", content: said }] } });
+
+test("mark INV-1001 as paid with an invented payment mode → asks", async () => {
+  const r = await runTool("run_action", { entity: "invoice", action: "mark_paid", record: "INV-1001", data: { payment_mode: "cash" } }, ctxFor("mark INV-1001 as paid"));
+  assert.equal(r.pending, undefined);
+  assert.ok(r.ask);
+  assert.match(r.reply, /payment mode/);
+});
+
+test("mark INV-1001 as paid, mode never given → asks; Hinglish → asked in Hinglish", async () => {
+  const r = await runTool("update_record", { entity: "invoice", record: "INV-1001", data: { status: "paid" } }, ctxFor("mark INV-1001 as paid"));
+  assert.ok(r.ask, JSON.stringify(r));
+  assert.match(r.reply, /payment mode/);
+  const h = await runTool("run_action", { entity: "invoice", action: "mark_paid", record: "INV-1001", data: { payment_mode: "card" } }, ctxFor("INV-1001 ko paid mark kar do"));
+  assert.match(h.reply, /payment mode bhi chahiye/);
+});
+
+test("paid via UPI → confirmation with the mode in the body", async () => {
+  const r = await runTool("run_action", { entity: "invoice", action: "mark_paid", record: "INV-1001", data: { payment_mode: "upi" } }, ctxFor("mark INV-1001 as paid via UPI"));
+  assert.ok(r.pending, JSON.stringify(r));
+  assert.deepEqual(r.pending.body, { payment_mode: "upi" });
+});
+
+test("update: an invented changed value → asks; the user's value → confirmation", async () => {
+  const bad = await runTool("update_record", { entity: "invoice", record: "INV-1001", data: { note: "Paid in full" } }, ctxFor("add a note to INV-1001"));
+  assert.ok(bad.ask, JSON.stringify(bad));
+  assert.match(bad.reply, /note/);
+  const ok = await runTool("update_record", { entity: "invoice", record: "INV-1001", data: { note: "call back friday" } }, ctxFor("add the note 'call back friday' to INV-1001"));
+  assert.ok(ok.pending, JSON.stringify(ok));
+});
