@@ -1,17 +1,27 @@
-// Golden suite loader: reads tests/golden/cases/**/*.yaml, validates each case, flags duplicate ids.
-// loadCases({ dir, set, caseId }) → { cases, errors: [{ file, path, message }] }.
+// Golden suite loader: reads tests/golden/cases/**/*.yaml, validates each case and the fixtures, flags duplicate ids.
+// loadCases({ dir, set, caseId, fixturesFile }) → { cases, fixtures, errors: [{ file, path, message }] }.
 
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import YAML from "yaml";
 import { validateCase } from "./schema.js";
+import { loadFixtures, checkCaseFixtures, FIXTURES_FILE } from "./fixtures.js";
 
 export const CASES_DIR = join(dirname(fileURLToPath(import.meta.url)), "cases");
 
-export function loadCases({ dir = CASES_DIR, set, caseId } = {}) {
+export function loadCases({ dir = CASES_DIR, set, caseId, fixturesFile = FIXTURES_FILE } = {}) {
   const cases = [];
   const errors = [];
+  const fxFile = relative(process.cwd(), fixturesFile);
+  let fixtures = null;
+  try {
+    const loaded = loadFixtures(fixturesFile);
+    for (const e of loaded.errors) errors.push({ file: fxFile, ...e });
+    if (!loaded.errors.length) fixtures = loaded.fixtures;
+  } catch (e) {
+    errors.push({ file: fxFile, path: "", message: `cannot load fixtures: ${e.message.split("\n")[0]}` });
+  }
   const seen = new Map();
   const files = readdirSync(dir, { recursive: true })
     .map(String)
@@ -28,6 +38,7 @@ export function loadCases({ dir = CASES_DIR, set, caseId } = {}) {
       continue;
     }
     const caseErrors = validateCase(obj, rel);
+    if (!caseErrors.length && fixtures) caseErrors.push(...checkCaseFixtures(obj, fixtures));
     for (const e of caseErrors) errors.push({ file, ...e });
     if (obj && typeof obj.id === "string") {
       if (seen.has(obj.id)) errors.push({ file, path: "id", message: `duplicate id ${obj.id} (also in ${seen.get(obj.id)})` });
@@ -38,5 +49,5 @@ export function loadCases({ dir = CASES_DIR, set, caseId } = {}) {
     if (caseId && obj.id !== caseId) continue;
     cases.push({ ...obj, file });
   }
-  return { cases, errors };
+  return { cases, fixtures, errors };
 }

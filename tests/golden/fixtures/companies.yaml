@@ -1,0 +1,85 @@
+# Golden suite fixtures: the 3 test companies, their users/roles and seed data.
+# These companies exist only in the golden database (GOLDEN_DATABASE_URL), are created with isTest: true,
+# and are reset from this file before every run. The real Demo Company and /demo are never touched.
+
+# Same names everywhere so cases read alike. Each company maps this seed onto its own records.
+seed:
+  customers:
+    - { key: sharma, name: Sharma Traders, email: accounts@sharmatraders.in, phone: "9811000001" }
+    - { key: acme, name: Acme Pvt Ltd, email: billing@acme.in, phone: "9811000002" }
+    - { key: ravi, name: Ravi Kumar, email: ravi.kumar@example.com, phone: "9811000003" }
+  invoices:
+    - { number: INV-1001, customer: sharma, amount: 12000, status: unpaid, month: "2026-11" }
+    - { number: INV-1002, customer: acme, amount: 5500, status: paid, month: "2026-10" }
+    - { number: INV-1003, customer: acme, amount: 8000, status: overdue, month: "2026-09" }
+
+# Case users (`user.id` / `user.role` in a case). Each company maps the case role onto its own role.
+users:
+  - { id: u_admin, role: admin, name: Golden Admin }
+  - { id: u_agent, role: agent, name: Golden Agent }
+  - { id: u_viewer, role: viewer, name: Golden Viewer }
+
+companies:
+  golden-demo-company:
+    set: demo-company
+    name: Golden Demo Company
+    isTest: true
+    source:
+      type: demo-api                 # copy of the demo app: its openapi.json + approved actions (same as the demo seed)
+      spec: openapi.json
+      actions: demo-approved         # list/read on; create/update/delete/mark_paid on, confirmation required
+      # Served by the runner's own local copy of the panel API (handlePanelApi with this company's tables),
+      # never by the app's /api/* routes, which always serve the real Demo tenant.
+      baseUrl: runner
+    # Case role → demo panel role (lib/panel-api.js ROLE_PERMISSIONS)
+    roleMap: { admin: admin, agent: finance, viewer: viewer }
+    # Panel sign-in per case user (fake bearer tokens, valid only on the runner's local panel API)
+    panelTokens: { u_admin: golden-admin-token, u_agent: golden-finance-token, u_viewer: golden-viewer-token }
+    # seed.customers → advertisers, seed.invoices → invoices (advertiserId). Demo-only rows below.
+    extraSeed:
+      publishers:
+        - { key: techblog, name: TechBlog India, email: team@techblog.in, website: techblog.in, status: approved }
+      campaigns:
+        - { name: Diwali Push, advertiser: sharma, publishers: [techblog], payout: 50, status: active }
+        - { name: Monsoon Offer, advertiser: acme, publishers: [], payout: 40, status: paused }
+    # Case tools = the runtime's generic tools (lib/copilot/tools.js) + entity/action args.
+    # A DC case's tool_calls use these names, e.g. { name: run_action, args: { entity: invoice, action: mark_paid } }.
+    tools:
+      list_invoices: { name: search_records, args: { entity: invoice } }
+      list_campaigns: { name: search_records, args: { entity: campaign } }
+      create_invoice: { name: create_record, args: { entity: invoice } }
+      create_campaign: { name: create_record, args: { entity: campaign } }
+      mark_invoice_paid: { name: run_action, args: { entity: invoice, action: mark_paid }, alt: { name: update_record, args: { entity: invoice } } }
+      write_tools: [create_record, update_record, delete_record, run_action]
+
+  golden-flat-mcp-co:
+    set: flat-mcp
+    name: Golden Flat MCP Co
+    isTest: true
+    source:
+      type: mcp
+      mock: mocks/flat-mcp           # started by the runner (step 3)
+    roleMap: { admin: admin, agent: agent, viewer: viewer }
+    # Company role map for end-user tokens: agent cannot delete, viewer reads only
+    permissions:
+      admin: ["*"]
+      agent: ["contacts:read", "contacts:create", "contacts:update", "invoices:read", "invoices:create", "invoices:update"]
+      viewer: ["*:read"]
+    tools:
+      write_tools: [create_contact, update_contact, delete_contact, create_invoice, update_invoice_status]
+
+  golden-discovery-co:
+    set: discovery-mock
+    name: Golden Discovery Co
+    isTest: true
+    source:
+      type: mcp
+      mock: mocks/discovery-mcp      # started by the runner (step 4)
+      organizationId: "60012345"     # required by every hidden tool; the copilot must fill it itself
+    roleMap: { admin: admin, agent: agent, viewer: viewer }
+    permissions:
+      admin: ["*"]
+      agent: ["contacts:read", "contacts:create", "contacts:update", "invoices:read", "invoices:create", "invoices:update"]
+      viewer: ["*:read"]
+    tools:
+      write_tools: [create_contact, update_contact, delete_contact, create_invoice, update_invoice_status]

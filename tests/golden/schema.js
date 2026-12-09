@@ -2,7 +2,7 @@
 // validateCase(obj, file) → [{ path, message }]; empty array = valid.
 
 export const SETS = { DC: "demo-company", FM: "flat-mcp", DM: "discovery-mock" };
-export const COMPANY_OF_SET = { "demo-company": "demo-company", "flat-mcp": "flat-mcp-co", "discovery-mock": "discovery-co" };
+export const COMPANY_OF_SET = { "demo-company": "golden-demo-company", "flat-mcp": "golden-flat-mcp-co", "discovery-mock": "golden-discovery-co" };
 export const ROLES = ["admin", "agent", "viewer"];
 export const TAGS = ["list", "create", "update", "write", "missing-field", "permission", "handoff", "hinglish", "synonym", "confirm-decline"];
 export const CASES_PER_SET = 10;

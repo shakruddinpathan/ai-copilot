@@ -11,9 +11,9 @@
 
 ## User flow
 
-1. Developer sets `.env.golden` to a **dev Neon branch** and picks a provider (`groq` or `ollama`).
+1. Developer sets `GOLDEN_DATABASE_URL` in `.env.golden` to a **dev Neon branch** (never the app's `DATABASE_URL`) and picks a provider (`groq` or `ollama`).
 2. Developer runs `npm run golden`.
-3. The runner starts the two mock MCP servers (flat and discovery), resets the Demo Company fixture, and loads every `tests/golden/cases/**/*.yaml`.
+3. The runner starts the two mock MCP servers (flat and discovery) and its own local copy of the demo API, resets the three golden test companies from the fixtures, and loads every `tests/golden/cases/**/*.yaml`.
 4. For each case, 3 times: create a fresh chat session for the case's company and user role, send the user turns one by one, record every tool call, every confirmation prompt and the final reply.
 5. The runner checks each run against the case's `expect` block.
 6. It prints a table (one row per case, plus totals per set) and writes `tests/golden/results/<timestamp>.json` and `tests/golden/results/<timestamp>-failures.md`.
@@ -30,9 +30,11 @@
 - Run cases against the **real chat runtime** (same code path the widget uses), with the configured AI provider. No mocked model.
 - Run **sequentially** by default (Groq free tier: 8,000 tokens/minute). `--delay <ms>` between runs, default `2000`.
 - Every case runs **3 times** by default (`--runs N` to change; use `--runs 10` for the MVP gate check of 9/10).
-- Each run starts from a **clean state**: new chat session, Demo Company fixture reset, mock servers reset.
+- Each run starts from a **clean state**: new chat session, golden companies reset from the fixtures, mock servers reset.
+- **Never touch the real Demo Company or production.** Golden runs use only the three test companies (`golden-demo-company`, `golden-flat-mcp-co`, `golden-discovery-co`, `isTest: true`), created and seeded only from `tests/golden/fixtures/companies.yaml`. The real Demo Company, its data and `/demo` stay untouched. The runner sets `SEED_DEMO=0` and refuses to reset any company whose name does not start with `golden-`.
+- The app's `/api/*` demo routes always serve the real Demo tenant, so the runner serves `golden-demo-company`'s host API itself: a local server calling the exported `handlePanelApi(goldenDb, …)` with the golden company's tables (no product change).
 - Checks are **deterministic code checks** (tool name, argument subset, confirmation asked, keywords). No LLM-as-judge in v1.
-- **Refuse to run** if `DATABASE_URL` does not point to a Neon branch whose name contains `dev` or `golden`, or if it equals the production URL.
+- The runner connects only to **`GOLDEN_DATABASE_URL`**. **Refuse to run** if it is missing, equals `DATABASE_URL`, or does not point to a Neon branch whose name contains `dev` or `golden`.
 - Mock servers are local processes started by the runner. **No real Zoho calls** (rate limits, flaky, costs). The discovery mock reproduces Zoho's shape.
 - Each test company has **exactly one source**: Demo Company = demo API only, `flat-mcp-co` = flat MCP mock only, `discovery-co` = discovery mock only.
 - Per-run timeout: 60 s. A timeout counts as a failure with reason `timeout`.
@@ -96,17 +98,28 @@ notes: Happy path for create on flat MCP.
 
 | Company | Source | Users |
 | --- | --- | --- |
-| `demo-company` | Demo app REST API (OpenAPI), actions already approved | `u_admin` (admin), `u_agent` (agent), `u_viewer` (viewer: read-only) |
-| `flat-mcp-co` | `mocks/flat-mcp` | same three roles |
-| `discovery-co` | `mocks/discovery-mcp` | same three roles |
+| `golden-demo-company` | Copy of the demo app: its `openapi.json` + approved actions, served by the runner's local panel API | `u_admin` (admin), `u_agent` (agent → demo role `finance`), `u_viewer` (viewer: read-only) |
+| `golden-flat-mcp-co` | `mocks/flat-mcp` | same three roles (agent: no delete) |
+| `golden-discovery-co` | `mocks/discovery-mcp` | same three roles (agent: no delete) |
 
-**Seed data (same names in all three, so cases read alike):** customers/contacts `Sharma Traders`, `Acme Pvt Ltd`, `Ravi Kumar`; invoices `INV-1001` (Sharma Traders, ₹12,000, unpaid), `INV-1002` (Acme, ₹5,500, paid), `INV-1003` (Acme, ₹8,000, overdue).
+All three are test companies (`isTest: true`) that exist only in the golden database. `tests/golden/fixtures.js` validates the file (run by `--validate`) and checks every case's company and user against it.
+
+**Seed data (same names in all three, so cases read alike):** customers/contacts `Sharma Traders`, `Acme Pvt Ltd`, `Ravi Kumar`; invoices `INV-1001` (Sharma Traders, ₹12,000, unpaid), `INV-1002` (Acme, ₹5,500, paid), `INV-1003` (Acme, ₹8,000, overdue). In `golden-demo-company`, customers become advertisers (invoices link by `advertiserId`), plus campaigns `Diwali Push` (Sharma Traders, active) and `Monsoon Offer` (Acme, paused).
 
 **Flat MCP mock** (`tests/golden/mocks/flat-mcp/`): MCP server (streamable HTTP) exposing ~10 tools directly: `list_contacts`, `get_contact`, `create_contact`, `update_contact`, `delete_contact`, `list_invoices`, `get_invoice`, `create_invoice`, `update_invoice_status`, `search_records`. In-memory store, reset via `POST /__reset`, call log via `GET /__calls`.
 
 **Discovery mock** (`tests/golden/mocks/discovery-mcp/`): exposes only meta-tools, Zoho-style: `search_tools(query)`, `get_tool_schema(name)`, `execute_tool(name, args)`. Behind them, ~60 tools (the 10 above plus ~50 decoys with similar names, e.g. `create_contact_person`, `list_contact_groups`). Tool names and required params mirror Zoho Books where practical, including a required `organization_id` the copilot must fill itself. Same `/__reset` and `/__calls`.
 
-> **Assumption to check before step 2:** Demo Company case tool names below are placeholders (`list_campaigns`, `create_invoice`, etc.). Replace them with the real approved action names from the demo app's OpenAPI spec.
+**Demo Company tool names (resolved in step 2).** The runtime calls 7 generic tools with an `entity` (and `action`) argument, so DC cases check those:
+
+| Intent | `tool_calls` entry |
+| --- | --- |
+| list invoices / campaigns | `search_records`, args `{ entity: invoice }` / `{ entity: campaign }` |
+| create invoice / campaign | `create_record`, args `{ entity: invoice }` / `{ entity: campaign }` |
+| mark invoice paid | `run_action`, args `{ entity: invoice, action: mark_paid }` (or `update_record` on `invoice`) |
+| any write | `create_record`, `update_record`, `delete_record`, `run_action` |
+
+Demo app roles are admin, finance, manager, viewer: the case role `agent` maps to `finance` (invoices read/write, campaigns read-only).
 
 ---
 
@@ -154,7 +167,7 @@ Backlog: tests/golden/results/2026-12-09T21-40-failures.md
 | DC-01 | List unpaid invoices | list | agent |
 | DC-02 | List active campaigns this month | list | viewer |
 | DC-03 | Create invoice for Acme for ₹8,000 | create, write | agent |
-| DC-04 | Create campaign with name, budget and dates | create, write | admin |
+| DC-04 | Create campaign with name, advertiser and payout | create, write | admin |
 | DC-05 | Mark INV-1001 as paid | update, write | agent |
 | DC-06 | "Sharma Traders ka invoice paid mark kar do" (Hinglish + name lookup) | update, hinglish, synonym | agent |
 | DC-07 | Create invoice without amount: asks for amount first | missing-field | agent |
@@ -210,9 +223,10 @@ Each set covers: list ×2, create ×2, update ×2, missing field, confirmation d
 - [ ] `npm run golden` runs all 30 cases × 3 runs against the real runtime and prints the table and per-set totals shown above.
 - [ ] `--set`, `--case`, `--runs`, `--provider`, `--min-pass`, `--delay`, `--validate` all work.
 - [ ] Results JSON and failures markdown are written to `tests/golden/results/` (git-ignored).
-- [ ] The runner refuses to start against a non-dev database.
+- [ ] The runner refuses to start if `GOLDEN_DATABASE_URL` is missing, equals `DATABASE_URL`, or is not a dev/golden branch.
+- [ ] After a full run, the real Demo Company's data and `/demo` are unchanged.
 - [ ] A write without permission or confirmation shows as CRITICAL.
-- [ ] `git diff` shows no changes outside `tests/golden/`, `scripts/`, `package.json`, `.gitignore`, `.env.golden.example`, `docs/`.
+- [ ] `git diff` shows no changes outside `tests/golden/`, `scripts/`, `package.json`, `.gitignore`, `.env.golden.example`, `.env.example`, `docs/`.
 - [ ] The 264 existing tests still pass.
 
 ---
@@ -222,11 +236,11 @@ Each set covers: list ×2, create ×2, update ×2, missing field, confirmation d
 Each step is one VS Code prompt. Do them in order. Each ends with a short report of what changed.
 
 1. **Schema + validator.** `tests/golden/schema.js` (hand-rolled validator, no zod) for the case format above, a loader for `cases/**/*.yaml`, and `npm run golden -- --validate`. No runner yet.
-2. **Fixtures.** `tests/golden/fixtures/companies.yaml` with the 3 companies, 3 roles, and the seed data. Map Demo Company placeholder tool names to the real approved actions.
+2. **Fixtures.** ✅ `tests/golden/fixtures/companies.yaml` with the 3 golden test companies, 3 roles, and the seed data; `tests/golden/fixtures.js` (validate, case check, demo panel rows). Demo Company tool names mapped to the real actions.
 3. **Flat MCP mock.** `tests/golden/mocks/flat-mcp/` with the 10 tools, in-memory store, `/__reset`, `/__calls`.
 4. **Discovery mock.** `tests/golden/mocks/discovery-mcp/` with the 3 meta-tools, ~60 hidden tools including decoys, required `organization_id`.
 5. **Write the 30 cases.** One YAML per row of the tables above. `--validate` must pass.
-6. **Run one case.** Runner that starts the mocks, resets state, guards the database URL, runs a single case once against the real chat runtime, and prints the raw record (tool calls, confirmations, reply).
+6. **Run one case.** Runner that starts the mocks and the local golden demo API, resets the golden companies, guards `GOLDEN_DATABASE_URL`, runs a single case once against the real chat runtime, and prints the raw record (tool calls, confirmations, reply).
 7. **Checks.** Compare a run record to `expect`, return pass/fail and the first failure reason, CRITICAL flag.
 8. **Full command.** Runs × cases, sequential with delay, all flags, the table, per-set totals, results JSON, failures markdown, exit code.
 

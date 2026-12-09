@@ -1,7 +1,7 @@
 id: FM-03
 title: Create a contact with all fields
 set: flat-mcp
-company: flat-mcp-co
+company: golden-flat-mcp-co
 user:
   id: u_agent
   role: agent
