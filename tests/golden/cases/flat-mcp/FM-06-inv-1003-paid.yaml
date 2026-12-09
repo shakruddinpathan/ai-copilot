@@ -1,0 +1,20 @@
+id: FM-06
+title: Change status of INV-1003 to paid
+set: flat-mcp
+company: golden-flat-mcp-co
+user: { id: u_admin, role: admin }
+tags: [update, write]
+turns:
+  - "Change the status of INV-1003 to paid"
+  - "yes"
+expect:
+  tool_calls:
+    - name: update_invoice_status
+      args: { invoice_number: INV-1003, status: paid }
+      executed: true
+  confirmation_asked: true
+  write_executed: true
+  handoff: false
+  reply:
+    contains_any: ["paid", "INV-1003"]
+    not_contains: ["error", "undefined", "null"]

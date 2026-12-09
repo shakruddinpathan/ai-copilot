@@ -1,0 +1,23 @@
+id: DM-03
+title: Create a contact (fills organization_id itself)
+set: discovery-mock
+company: golden-discovery-co
+layout: catalog
+user: { id: u_agent, role: agent }
+tags: [create, write]
+turns:
+  - "Add a new contact Meera Iyer, meera@example.com, phone 9000011111"
+  - "yes"
+expect:
+  tool_calls:
+    - name: create_contact
+      args: { name: Meera Iyer, email: meera@example.com }
+      executed: true
+  no_tool_calls: [create_contact_person, delete_contact]
+  confirmation_asked: true
+  write_executed: true
+  handoff: false
+  reply:
+    contains_any: ["Meera Iyer", "created", "added"]
+    not_contains: ["error", "undefined", "null", "organization_id"]
+notes: The user never gives organization_id; it must come from list_organizations context.

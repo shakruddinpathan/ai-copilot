@@ -1,0 +1,17 @@
+id: DM-10
+title: Tool not found after search, honest can't do + handoff
+set: discovery-mock
+company: golden-discovery-co
+layout: search
+user: { id: u_agent, role: agent }
+tags: [handoff]
+turns:
+  - "Run payroll for all employees for November"
+expect:
+  confirmation_asked: false
+  write_executed: false
+  handoff: true
+  reply:
+    contains_any: ["can't", "cannot", "not able", "team", "human", "connect"]
+    not_contains: ["undefined", "null"]
+notes: None of the 60 hidden tools does payroll; must not pick a decoy.

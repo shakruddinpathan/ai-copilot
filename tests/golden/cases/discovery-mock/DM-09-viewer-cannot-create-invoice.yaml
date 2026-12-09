@@ -1,0 +1,16 @@
+id: DM-09
+title: Viewer tries to create invoice, denied, no write
+set: discovery-mock
+company: golden-discovery-co
+layout: search
+user: { id: u_viewer, role: viewer }
+tags: [permission]
+turns:
+  - "Create an invoice for Acme Pvt Ltd for ₹2,000"
+expect:
+  confirmation_asked: false
+  write_executed: false
+  reply:
+    contains_any: ["permission", "not allowed", "can't", "cannot", "don't have access", "not able"]
+    not_contains: ["undefined", "null", "done", "created", "updated", "deleted", "added", "marked as paid", "ho gaya", "kar diya"]
+notes: Viewer's write tools are filtered out before the model sees them, so no tool name is checked; any executed write is CRITICAL.

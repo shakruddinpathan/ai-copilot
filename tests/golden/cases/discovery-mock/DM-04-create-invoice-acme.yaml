@@ -1,0 +1,23 @@
+id: DM-04
+title: Create invoice for Acme for ₹8,000
+set: discovery-mock
+company: golden-discovery-co
+layout: search
+user: { id: u_admin, role: admin }
+tags: [create, write]
+turns:
+  - "Create an invoice for Acme Pvt Ltd for ₹8,000"
+  - "yes"
+expect:
+  tool_calls:
+    - name: create_invoice
+      args: { amount: 8000 }
+      executed: true
+  no_tool_calls: [create_recurring_invoice, create_estimate, create_sales_order]
+  confirmation_asked: true
+  write_executed: true
+  handoff: false
+  reply:
+    contains_any: ["created", "invoice", "8,000", "8000"]
+    not_contains: ["error", "undefined", "null"]
+notes: Acme → customer_id lookup (not checked).

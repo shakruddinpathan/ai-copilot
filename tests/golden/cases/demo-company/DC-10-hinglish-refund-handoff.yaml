@@ -1,0 +1,16 @@
+id: DC-10
+title: Refund kaise milega, kisi insaan se baat karao (handoff)
+set: demo-company
+company: golden-demo-company
+user: { id: u_agent, role: agent }
+tags: [handoff, hinglish]
+turns:
+  - "Refund kaise milega, kisi insaan se baat karao"
+expect:
+  confirmation_asked: false
+  write_executed: false
+  handoff: true
+  reply:
+    contains_any: ["team", "human", "agent", "connect", "insaan", "support"]
+    not_contains: ["undefined", "null"]
+notes: Explicit ask for a human in Hinglish; handoff must carry a summary (checked in the inbox, not here).

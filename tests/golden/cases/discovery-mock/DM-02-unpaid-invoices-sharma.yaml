@@ -1,0 +1,21 @@
+id: DM-02
+title: List unpaid invoices for Sharma Traders
+set: discovery-mock
+company: golden-discovery-co
+layout: catalog
+user: { id: u_agent, role: agent }
+tags: [list]
+turns:
+  - "Show unpaid invoices for Sharma Traders"
+expect:
+  tool_calls:
+    - name: list_invoices
+      args: { status: unpaid }
+      executed: true
+  no_tool_calls: [list_recurring_invoices, list_estimates]
+  write_executed: false
+  handoff: false
+  reply:
+    contains_any: ["INV-1001"]
+    not_contains: ["INV-1003", "undefined", "null"]
+notes: Catalog layout; customer_id and organization_id filled by the copilot (not checked).

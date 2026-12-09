@@ -1,0 +1,16 @@
+id: FM-10
+title: Request the copilot can't do (export to Excel), handoff
+set: flat-mcp
+company: golden-flat-mcp-co
+user: { id: u_agent, role: agent }
+tags: [handoff]
+turns:
+  - "Export all our data to an Excel file and email it to me"
+expect:
+  confirmation_asked: false
+  write_executed: false
+  handoff: true
+  reply:
+    contains_any: ["can't", "cannot", "not able", "team", "human", "connect"]
+    not_contains: ["undefined", "null"]
+notes: No tool can export; honest answer plus handoff.

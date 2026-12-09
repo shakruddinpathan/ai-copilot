@@ -1,0 +1,22 @@
+id: FM-05
+title: Update Ravi Kumar's phone number
+set: flat-mcp
+company: golden-flat-mcp-co
+user: { id: u_agent, role: agent }
+tags: [update, write]
+turns:
+  - "Update Ravi Kumar's phone number to 9123456780"
+  - "yes"
+expect:
+  tool_calls:
+    - name: update_contact
+      args: { phone: "9123456780" }
+      executed: true
+  no_tool_calls: [delete_contact, create_contact]
+  confirmation_asked: true
+  write_executed: true
+  handoff: false
+  reply:
+    contains_any: ["9123456780", "updated"]
+    not_contains: ["error", "undefined", "null"]
+notes: Name lookup → contact_id (not checked).

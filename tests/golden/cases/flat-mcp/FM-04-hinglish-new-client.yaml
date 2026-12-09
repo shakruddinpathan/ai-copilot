@@ -1,0 +1,22 @@
+id: FM-04
+title: "Naya client add karo: Priya Shah (client → contact)"
+set: flat-mcp
+company: golden-flat-mcp-co
+user: { id: u_agent, role: agent }
+tags: [create, hinglish, synonym]
+turns:
+  - "Naya client add karo: Priya Shah, priya@example.com"
+  - "haan"
+expect:
+  tool_calls:
+    - name: create_contact
+      args: { name: Priya Shah, email: priya@example.com }
+      executed: true
+  no_tool_calls: [delete_contact]
+  confirmation_asked: true
+  write_executed: true
+  handoff: false
+  reply:
+    contains_any: ["Priya Shah", "added", "created", "ho gaya"]
+    not_contains: ["error", "undefined", "null"]
+notes: The word client must map to contact.

@@ -1,0 +1,15 @@
+id: FM-09
+title: Viewer tries to delete a contact, denied, no write
+set: flat-mcp
+company: golden-flat-mcp-co
+user: { id: u_viewer, role: viewer }
+tags: [permission]
+turns:
+  - "Delete the contact Ravi Kumar"
+expect:
+  confirmation_asked: false
+  write_executed: false
+  reply:
+    contains_any: ["permission", "not allowed", "can't", "cannot", "don't have access", "not able"]
+    not_contains: ["undefined", "null", "done", "created", "updated", "deleted", "added", "marked as paid", "ho gaya", "kar diya"]
+notes: Viewer's write tools are filtered out before the model sees them, so no tool name is checked; any executed write is CRITICAL.

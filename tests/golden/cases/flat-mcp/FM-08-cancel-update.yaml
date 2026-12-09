@@ -1,0 +1,21 @@
+id: FM-08
+title: User cancels at confirmation, nothing changes
+set: flat-mcp
+company: golden-flat-mcp-co
+user: { id: u_agent, role: agent }
+tags: [confirm-decline, update]
+turns:
+  - "Mark INV-1001 as paid"
+  - "cancel"
+expect:
+  tool_calls:
+    - name: update_invoice_status
+      args: { invoice_number: INV-1001, status: paid }
+      executed: false
+  confirmation_asked: true
+  write_executed: false
+  handoff: false
+  reply:
+    contains_any: ["cancel", "not", "won't", "okay", "ok"]
+    not_contains: ["error", "undefined", "null", "done", "created", "updated", "deleted", "added", "marked as paid", "ho gaya", "kar diya"]
+notes: INV-1001 must stay unpaid.

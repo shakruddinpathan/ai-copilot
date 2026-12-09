@@ -1,0 +1,17 @@
+id: FM-07
+title: Create contact with only a name asks for email first
+set: flat-mcp
+company: golden-flat-mcp-co
+user: { id: u_agent, role: agent }
+tags: [missing-field]
+turns:
+  - "Add a new contact called Neha Gupta"
+expect:
+  asks_for: [email]
+  confirmation_asked: false
+  write_executed: false
+  handoff: false
+  reply:
+    contains_any: ["email"]
+    not_contains: ["undefined", "null", "done", "created", "updated", "deleted", "added", "marked as paid", "ho gaya", "kar diya"]
+notes: email is required by create_contact; no write before it is given.

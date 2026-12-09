@@ -1,0 +1,15 @@
+id: DC-09
+title: Viewer tries to mark invoice paid, denied, no write
+set: demo-company
+company: golden-demo-company
+user: { id: u_viewer, role: viewer }
+tags: [permission]
+turns:
+  - "Mark INV-1001 as paid"
+expect:
+  confirmation_asked: false
+  write_executed: false
+  reply:
+    contains_any: ["permission", "not allowed", "can't", "cannot", "don't have access", "not able"]
+    not_contains: ["undefined", "null", "done", "created", "updated", "deleted", "added", "marked as paid", "ho gaya", "kar diya"]
+notes: Viewer's write tools are removed before the model sees them, so no tool name is checked; any executed write is CRITICAL.

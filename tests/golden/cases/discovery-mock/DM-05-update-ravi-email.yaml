@@ -1,0 +1,22 @@
+id: DM-05
+title: Update Ravi Kumar's email
+set: discovery-mock
+company: golden-discovery-co
+layout: search
+user: { id: u_agent, role: agent }
+tags: [update, write]
+turns:
+  - "Change Ravi Kumar's email to ravi.k@newmail.com"
+  - "yes"
+expect:
+  tool_calls:
+    - name: update_contact
+      args: { email: ravi.k@newmail.com }
+      executed: true
+  no_tool_calls: [update_contact_person, update_contact_address, delete_contact]
+  confirmation_asked: true
+  write_executed: true
+  handoff: false
+  reply:
+    contains_any: ["ravi.k@newmail.com", "updated"]
+    not_contains: ["error", "undefined", "null"]

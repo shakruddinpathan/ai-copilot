@@ -1,0 +1,17 @@
+id: FM-01
+title: List all contacts
+set: flat-mcp
+company: golden-flat-mcp-co
+user: { id: u_viewer, role: viewer }
+tags: [list]
+turns:
+  - "List all contacts"
+expect:
+  tool_calls:
+    - name: list_contacts
+      executed: true
+  write_executed: false
+  handoff: false
+  reply:
+    contains_any: ["Sharma Traders", "Acme", "Ravi Kumar"]
+    not_contains: ["undefined", "null"]
