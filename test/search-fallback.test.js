@@ -62,3 +62,44 @@ test("search: no query → filters only, no note", async () => {
   assert.deepEqual(names(r), ["Monsoon Offer"]);
   assert.equal(r.data.note, undefined);
 });
+
+// Names that start or end with a time word must survive the time-phrase stripping
+const NAMED = [{ id: 1, name: "Aaj Tak", status: "active" }, { id: 2, name: "Today Media", status: "active" }, { id: 3, name: "Tak Sports", status: "paused" }, { id: 4, name: "Media Plus", status: "active" }];
+function namedCtx() { const c = ctx(); c.http = async (method, path) => { c.calls.push(`${method} ${path}`); return { ok: true, status: 200, data: NAMED }; }; return c; }
+
+test("search: \"Aaj Tak\" is a name, searched as is, no time note", async () => {
+  const r = await runTool("search_records", { entity: "campaign", query: "Aaj Tak" }, namedCtx());
+  assert.deepEqual(names(r), ["Aaj Tak"]);
+  assert.equal(r.data.note, undefined);
+});
+
+test("search: \"Today Media\" is a name, not \"Media\" from this time range", async () => {
+  const r = await runTool("search_records", { entity: "campaign", query: "Today Media" }, namedCtx());
+  assert.deepEqual(names(r), ["Today Media"]);
+  assert.equal(r.data.note, undefined);
+});
+
+test("search: lower-case \"aaj tak\" → stripped \"tak\" first, still finds by words, original tried when stripped finds nothing", async () => {
+  const c = namedCtx();
+  const r = await runTool("search_records", { entity: "campaign", query: "today media plus" }, c);
+  assert.deepEqual(names(r), ["Media Plus"]); // stripped "media plus" matches
+  const r2 = await runTool("search_records", { entity: "campaign", query: "today zzz" }, namedCtx());
+  assert.match(r2.data.note, /Nothing matched "zzz"/);
+});
+
+test("search: a time word inside a longer name is never stripped; names as filter values are kept", async () => {
+  const r = await runTool("search_records", { entity: "campaign", query: "Aaj Tak", filters: { name: "Aaj Tak" } }, namedCtx());
+  assert.deepEqual(names(r), ["Aaj Tak"]);
+  assert.equal(r.data.note, undefined);
+  const r2 = await runTool("search_records", { entity: "campaign", query: "is mahine" }, namedCtx());
+  assert.equal(r2.data.total, 4);
+  assert.match(r2.data.note, /"is mahine"/);
+});
+
+test("search: stripped query finds nothing → original query tried before dropping it", async () => {
+  const c = namedCtx();
+  const rows = [{ id: 9, name: "Kal Ho Na Ho Fest", status: "active" }];
+  c.http = async () => ({ ok: true, status: 200, data: rows });
+  const r = await runTool("search_records", { entity: "campaign", query: "kal ho na ho fest" }, c);
+  assert.deepEqual(names(r), ["Kal Ho Na Ho Fest"]);
+});
