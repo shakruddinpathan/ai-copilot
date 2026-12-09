@@ -340,17 +340,17 @@ export async function createApp({ port = Number(process.env.PORT || 3000), root 
         db.insert("chatLogs", { ...who, role: "user", text: message || (body.confirm ? "(confirmed)" : "") });
         db.insert("chatLogs", { ...who, role: "assistant", text: result.reply ?? "", conversationId: conv.id, unanswered: !asked && inbox.aiUnsure(result), actions: (result.actions || []).map((a) => ({ tool: a.tool, ok: a.ok })) });
         if (result.reply) inbox.addMessage(db, hub, conv, { role: "ai", text: result.reply, authorName: st.assistantName, sources: result.sources });
-        const reason = asked ? (upset && !inbox.wantsHuman(message) ? "user_upset" : "user_asked") : handoffOn && inbox.aiCannotHelp(result) ? ((result.actions || []).length >= 2 && !/not sure|can.?t help|unable/i.test(result.reply || "") ? "ai_failed" : "ai_unsure") : null;
+        const reason = asked ? (upset && !inbox.wantsHuman(message) ? "user_upset" : "user_asked") : handoffOn && result.cannotDo ? "ai_cannot_do" : handoffOn && inbox.aiCannotHelp(result) ? ((result.actions || []).length >= 2 && !/not sure|can.?t help|unable/i.test(result.reply || "") ? "ai_failed" : "ai_unsure") : null;
         if (reason) {
-          const h = await inbox.handoff(db, hub, conv, { reason, mailer, adminUrl: publicUrl || `${proto}://${req.headers.host}`, settings: st });
+          const h = await inbox.handoff(db, hub, conv, { reason, mailer, adminUrl: publicUrl || `${proto}://${req.headers.host}`, settings: st, summary: result.cannotDo?.summary || null });
           if (h.email) background(h.email);
           const note = training.handoffNote(ctx.training, st);
           inbox.addMessage(db, hub, h.conversation, { role: "ai", text: note, authorName: st.assistantName });
           session.pending = null;
-          return out(200, { ...result, pending: undefined, reply: result.reply ? `${result.reply}\n\n${note}` : note, handoff: { ...inbox.visitorState(h.conversation), token: h.token } });
+          return out(200, { ...result, cannotDo: undefined, pending: undefined, reply: result.reply ? `${result.reply}\n\n${note}` : note, handoff: { ...inbox.visitorState(h.conversation), token: h.token } });
         }
         if (inbox.saysSolved(message) && !(result.actions || []).length) db.update("conversations", { id: conv.id }, { status: "resolved", resolvedAt: new Date().toISOString() });
-        return out(200, result);
+        return out(200, { ...result, cannotDo: undefined });
       }
       if (req.method === "POST" && url.pathname === "/copilot/reset") { sessions.delete(db, sessionKey); inbox.endSession(db, { sessionId, userId: ctx.user.id }); return send(res, 200, { ok: true }); }
       send(res, 404, { error: "Not found" });

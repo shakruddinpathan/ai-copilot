@@ -152,6 +152,22 @@ test("AI unsure hands off with that reason and emails the configured addresses",
   assert.equal((await owner("PATCH", "/settings", { handoffEmails: "not-an-email" })).status, 422);
 });
 
+test("nothing can do the request: honest can't-do, handoff with its own reason and the request summary", async () => {
+  sent = [];
+  const tok = (await owner("POST", "/test-identity", { userName: "Tara" })).body.userToken;
+  const r = await fetch(base + "/copilot/chat", { method: "POST", headers: { "content-type": "application/json", origin: base, "x-copilot-key": key, "x-copilot-user-token": tok },
+    body: JSON.stringify({ message: "Export everything to Excel and launch it to the moon", sessionId: "visitor-cando" }) }).then((x) => x.json());
+  assert.match(r.reply, /^Sorry, I can't do that here: it isn't something I'm able to do in Acme\.\n\nA teammate will be with you shortly\.$/);
+  assert.equal(r.handoff.status, "waiting");
+  assert.equal(r.cannotDo, undefined, "the summary is for the team, not the widget");
+  const list = (await owner("GET", "/inbox?status=waiting")).body;
+  const c = (list.conversations || list.items || list).find((x) => x.id === r.handoff.conversationId);
+  assert.equal(c.handoffReason, "ai_cannot_do");
+  assert.equal(c.handoffSummary, "Export everything to Excel and launch it to the moon");
+  await new Promise((x) => setTimeout(x, 20));
+  assert.match(sent[0].text, /Request: Export everything to Excel/);
+});
+
 test("handoff can be turned off; 'thanks' and idle conversations count as AI resolved", async () => {
   await owner("PATCH", "/settings", { handoffEnabled: false });
   const r = await chat("talk to a human", "visitor-3");

@@ -1698,7 +1698,7 @@ async function previewSend() {
 // ---- Inbox ----
 const IB_FILTERS = [["open", "Open"], ["waiting", "Waiting for human"], ["resolved", "AI resolved"], ["closed", "Closed"], ["all", "All"]];
 const IB_STATUS = { open: "AI handling", waiting: "Waiting for human", human: "With a human", resolved: "AI resolved", closed: "Closed" };
-const REASONS = { user_asked: "User asked for a human", user_upset: "User seemed upset", ai_unsure: "AI wasn't sure", ai_failed: "AI couldn't complete it" };
+const REASONS = { user_asked: "User asked for a human", user_upset: "User seemed upset", ai_unsure: "AI wasn't sure", ai_failed: "AI couldn't complete it", ai_cannot_do: "No action can do it" };
 const ib = { filter: "waiting", mine: false, q: "", id: null, team: [], me: null, data: null, mode: "reply", es: null, t: null };
 
 async function renderInbox(convId) {
@@ -1793,7 +1793,7 @@ function drawSide() {
   const c = ib.data?.conversation; if (!c) return;
   const side = $("#ibSide");
   side.innerHTML = `<h3>Details</h3><dl><dt>Status</dt><dd><span class="pill ${c.status}">${IB_STATUS[c.status]}</span></dd>
-    ${c.handoffReason ? `<dt>Handoff</dt><dd>${esc(REASONS[c.handoffReason] || c.handoffReason)}${c.handoffAt ? `<br><span class="hint">${esc(when(c.handoffAt))}</span>` : ""}</dd>` : ""}
+    ${c.handoffReason ? `<dt>Handoff</dt><dd>${esc(REASONS[c.handoffReason] || c.handoffReason)}${c.handoffAt ? `<br><span class="hint">${esc(when(c.handoffAt))}</span>` : ""}${c.handoffSummary ? `<br>${esc(c.handoffSummary)}` : ""}</dd>` : ""}
     <dt>User</dt><dd>${esc(c.userName)}${c.userEmail ? `<br><span class="hint">${esc(c.userEmail)}</span>` : ""}</dd>
     <dt><label for="ibAssign">Assignee</label></dt><dd><select id="ibAssign"><option value="">Unassigned</option>${ib.team.map((t) => `<option value="${t.id}" ${c.assigneeId === t.id ? "selected" : ""}>${esc(t.name)}${t.id === ib.me.admin.id ? " (you)" : ""}</option>`).join("")}</select></dd></dl>
     <div style="display:flex;flex-direction:column;gap:6px;margin-top:14px">
