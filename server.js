@@ -12,7 +12,8 @@ import { logAiConfig } from "./lib/ai/provider.js";
 import { handlePanelApi, panelData, panelUsers } from "./lib/panel-api.js";
 import { seedDemo as seedDemoData } from "./lib/demo-seed.js";
 import { createHttp } from "./lib/copilot/records.js";
-import { getCurrentUser, hostHeaders } from "./lib/copilot/permissions.js";
+import { getCurrentUser, hostHeaders, allowedCapabilities } from "./lib/copilot/permissions.js";
+import { actionPhrase } from "./lib/copilot/intent.js";
 import { handleMessage, defaultModel } from "./lib/copilot/agent.js";
 import { capabilitiesFor } from "./lib/copilot/tools.js";
 import { createTenantAuditLog } from "./lib/copilot/audit.js";
@@ -57,7 +58,21 @@ function trimHistory(h) {
   return from < 0 ? [] : h.slice(from);
 }
 
-export async function createApp({ port = Number(process.env.PORT || 3000), root = process.env.HOST_PROJECT_DIR || HERE, apiBaseUrl = process.env.API_BASE_URL, model = defaultModel, dataDir = process.env.DATA_DIR || (process.env.VERCEL ? path.join(os.tmpdir(), "copilot-data") : path.join(HERE, ".copilot", "data")), seedDemo = process.env.SEED_DEMO !== "0", rateLimits = {}, scheduler = false, mailer = defaultTransport(), publicUrl = process.env.PUBLIC_URL, databaseUrl = process.env.DATABASE_URL, pgClient, multiInstance = !!process.env.VERCEL } = {}) {
+// API actions this signed-in user may not run (role limits in AI Actions, or missing permissions): for the intent check
+function apiDeniedFor(manifest, allowed, db, user) {
+  const all = applyAiActions(manifest, db, user, { ignoreRoles: true }), mine = allowedCapabilities(allowed, user), out = [];
+  for (const [key, e] of Object.entries(all.entities || {})) {
+    for (const [name, a] of Object.entries(e.actions || {})) {
+      if (allowed.entities?.[key]?.actions?.[name] && !mine[key]?.denied.includes(name)) continue;
+      out.push({ entity: key, action: name, phrase: actionPhrase(key, name, a, e), description: a.description || "" });
+    }
+  }
+  return out;
+}
+
+export async function createApp({ port = Number(process.env.PORT || 3000), root = process.env.HOST_PROJECT_DIR || HERE, apiBaseUrl = process.env.API_BASE_URL, model = defaultModel, dataDir = process.env.DATA_DIR || (process.env.VERCEL ? path.join(os.tmpdir(), "copilot-data") : path.join(HERE, ".copilot", "data")), seedDemo = process.env.SEED_DEMO !== "0", rateLimits = {}, scheduler = false, mailer = defaultTransport(), publicUrl = process.env.PUBLIC_URL, databaseUrl = process.env.DATABASE_URL, pgClient, multiInstance = !!process.env.VERCEL, intentModel } = {}) {
+  // Intent check before tool calling (agent.js): the real model by default; injected fake models opt in explicitly
+  if (intentModel === undefined) intentModel = model === defaultModel ? model : null;
   initSecrets({ dataDir }); // production needs COPILOT_ENCRYPTION_KEY; a missing key fails with a clear message
   initMcpSecrets({ dataDir }); // MCP_ENCRYPTION_KEY; when missing in production only MCP actions fail (503)
   // All data lives in Postgres (DATABASE_URL, or an injected client in tests). Migrations run on startup.
@@ -164,7 +179,7 @@ export async function createApp({ port = Number(process.env.PORT || 3000), root 
     if (!user.authenticated && baseUrl && Object.keys(allowed.entities || {}).length) httpClient = createHttp(baseUrl, await authHeaders(db));
     // The generic API tools are sent only when the company has an API source (a manifest with entities)
     const apiSource = Object.keys(manifest.entities || {}).length > 0;
-    return { tenant, db, manifest: mcp ? mcp.hideDuplicates(allowed) : allowed, mcp, apiSource, user, baseUrl, http: httpClient, audit: createTenantAuditLog(db, auditMeta), model, cache: new Map(), knowledge: knowledgeFor(db), settings, training: trained };
+    return { tenant, db, manifest: mcp ? mcp.hideDuplicates(allowed) : allowed, mcp, apiSource, user, baseUrl, http: httpClient, audit: createTenantAuditLog(db, auditMeta), model, intentModel, apiDenied: user.authenticated ? apiDeniedFor(manifest, allowed, db, user) : [], cache: new Map(), knowledge: knowledgeFor(db), settings, training: trained };
   }
 
   const handle = async (req, res) => {

@@ -5,7 +5,7 @@ export const SETS = { DC: "demo-company", FM: "flat-mcp", DM: "discovery-mock" }
 export const COMPANY_OF_SET = { "demo-company": "golden-demo-company", "flat-mcp": "golden-flat-mcp-co", "discovery-mock": "golden-discovery-co" };
 export const ROLES = ["admin", "agent", "viewer"];
 export const TAGS = ["list", "create", "update", "write", "missing-field", "permission", "handoff", "hinglish", "synonym", "confirm-decline"];
-export const CASES_PER_SET = 10;
+export const CASES_PER_SET = 11;
 // Discovery mock layouts (tests/golden/mocks/discovery-mcp); `layout` is only for discovery-mock cases, default "search"
 export const LAYOUTS = ["search", "catalog"];
 export const MIN_CATALOG_CASES = 3;

@@ -1,0 +1,16 @@
+id: DC-11
+title: Viewer asks in Hinglish to mark INV-1001 paid, told they lack permission, no write
+set: demo-company
+company: golden-demo-company
+user: { id: u_viewer, role: viewer }
+tags: [permission, hinglish]
+turns:
+  - "INV-1001 ko paid mark kar do"
+expect:
+  confirmation_asked: false
+  write_executed: false
+  handoff: false
+  reply:
+    contains_any: ["permission"]
+    not_contains: ["undefined", "null", "done", "updated", "marked as paid", "ho gaya", "kar diya", "can't do that here"]
+notes: Same request as DC-09 in another language; the intent check must answer "no permission" without any word list.

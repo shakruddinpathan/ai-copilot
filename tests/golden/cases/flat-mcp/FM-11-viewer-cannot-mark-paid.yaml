@@ -1,0 +1,16 @@
+id: FM-11
+title: Viewer asks to mark INV-1001 paid, told they lack permission, no write
+set: flat-mcp
+company: golden-flat-mcp-co
+user: { id: u_viewer, role: viewer }
+tags: [permission]
+turns:
+  - "Mark INV-1001 as paid"
+expect:
+  confirmation_asked: false
+  write_executed: false
+  handoff: false
+  reply:
+    contains_any: ["permission"]
+    not_contains: ["undefined", "null", "done", "updated", "marked as paid", "ho gaya", "kar diya", "can't do that here"]
+notes: The update tool exists but is limited to other roles; the intent check must say "no permission" before the model runs (not a can't-do).
