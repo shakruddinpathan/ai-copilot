@@ -1,5 +1,5 @@
 # CI: every push and pull request runs the unit tests, the golden case validation and the golden self-tests
-# (checks, report, flat MCP mock, discovery mock in both layouts). Any failing step fails the build.
+# (checks, report, flat MCP mock, discovery mock in both layouts, OpenAPI mock). Any failing step fails the build.
 # No secrets needed: unit tests use PGlite and a fake model; nothing here calls an AI provider or a real database.
 name: CI
 
@@ -39,3 +39,5 @@ jobs:
         run: node tests/golden/mocks/discovery-mcp/selftest.js --layout search
       - name: Discovery MCP mock self-test (catalog layout)
         run: node tests/golden/mocks/discovery-mcp/selftest.js --layout catalog
+      - name: OpenAPI mock self-test
+        run: node tests/golden/mocks/openapi-mock/selftest.js

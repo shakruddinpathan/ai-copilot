@@ -15,7 +15,7 @@
     "mcp:crawl": "node scripts/mcp-crawl.js",
     "onboarding:times": "node scripts/onboarding-times.js",
     "golden": "node scripts/golden.js",
-    "selftest": "node tests/golden/checks.selftest.js && node tests/golden/report.selftest.js && node tests/golden/mocks/flat-mcp/selftest.js && node tests/golden/mocks/discovery-mcp/selftest.js --layout search && node tests/golden/mocks/discovery-mcp/selftest.js --layout catalog",
+    "selftest": "node tests/golden/checks.selftest.js && node tests/golden/report.selftest.js && node tests/golden/mocks/flat-mcp/selftest.js && node tests/golden/mocks/discovery-mcp/selftest.js --layout search && node tests/golden/mocks/discovery-mcp/selftest.js --layout catalog && node tests/golden/mocks/openapi-mock/selftest.js",
     "hooks:install": "git config core.hooksPath .githooks && echo 'Git hooks installed (.githooks/pre-push)'"
   },
   "engines": {

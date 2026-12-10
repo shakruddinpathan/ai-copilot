@@ -1,0 +1,278 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Books API",
+    "description": "A small invoicing API: customer contacts and their invoices.",
+    "version": "1.0.0"
+  },
+  "servers": [{ "url": "/", "description": "This server" }],
+  "security": [{ "bearerAuth": [] }],
+  "tags": [{ "name": "Account" }, { "name": "Contacts" }, { "name": "Invoices" }],
+  "paths": {
+    "/api/me": {
+      "get": {
+        "operationId": "getCurrentUser",
+        "tags": ["Account"],
+        "summary": "The signed-in user, their role and permissions",
+        "responses": {
+          "200": { "description": "Current user", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Me" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/api/contacts": {
+      "get": {
+        "operationId": "listContacts",
+        "tags": ["Contacts"],
+        "summary": "List contacts. Search, filter and sort contacts.",
+        "x-permission": "contacts:read",
+        "parameters": [
+          { "$ref": "#/components/parameters/q" },
+          { "name": "email", "in": "query", "schema": { "type": "string" }, "description": "Exact email" },
+          { "$ref": "#/components/parameters/sort" },
+          { "$ref": "#/components/parameters/limit" }
+        ],
+        "responses": {
+          "200": { "description": "Contacts", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Contact" } } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      },
+      "post": {
+        "operationId": "createContact",
+        "tags": ["Contacts"],
+        "summary": "Create a new contact",
+        "x-permission": "contacts:create",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ContactInput" } } } },
+        "responses": {
+          "201": { "description": "The new contact", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Contact" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "422": { "$ref": "#/components/responses/Invalid" }
+        }
+      }
+    },
+    "/api/contacts/{id}": {
+      "parameters": [{ "$ref": "#/components/parameters/id" }],
+      "get": {
+        "operationId": "getContact",
+        "tags": ["Contacts"],
+        "summary": "Get one contact by id",
+        "x-permission": "contacts:read",
+        "responses": {
+          "200": { "description": "The contact", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Contact" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "patch": {
+        "operationId": "updateContact",
+        "tags": ["Contacts"],
+        "summary": "Update a contact (only the fields sent change)",
+        "x-permission": "contacts:update",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ContactUpdate" } } } },
+        "responses": {
+          "200": { "description": "The updated contact", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Contact" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/Invalid" }
+        }
+      },
+      "delete": {
+        "operationId": "deleteContact",
+        "tags": ["Contacts"],
+        "summary": "Delete a contact",
+        "x-permission": "contacts:delete",
+        "responses": {
+          "200": { "description": "Deleted", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Deleted" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/invoices": {
+      "get": {
+        "operationId": "listInvoices",
+        "tags": ["Invoices"],
+        "summary": "List invoices. Search, filter and sort invoices.",
+        "x-permission": "invoices:read",
+        "parameters": [
+          { "$ref": "#/components/parameters/q" },
+          { "name": "contactId", "in": "query", "schema": { "type": "integer" }, "description": "Only this contact's invoices" },
+          { "name": "status", "in": "query", "schema": { "type": "string", "enum": ["unpaid", "paid", "overdue", "cancelled"] } },
+          { "$ref": "#/components/parameters/sort" },
+          { "$ref": "#/components/parameters/limit" }
+        ],
+        "responses": {
+          "200": { "description": "Invoices", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Invoice" } } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      },
+      "post": {
+        "operationId": "createInvoice",
+        "tags": ["Invoices"],
+        "summary": "Create a new invoice",
+        "x-permission": "invoices:create",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/InvoiceInput" } } } },
+        "responses": {
+          "201": { "description": "The new invoice", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Invoice" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "422": { "$ref": "#/components/responses/Invalid" }
+        }
+      }
+    },
+    "/api/invoices/{id}": {
+      "parameters": [{ "$ref": "#/components/parameters/id" }],
+      "get": {
+        "operationId": "getInvoice",
+        "tags": ["Invoices"],
+        "summary": "Get one invoice by id",
+        "x-permission": "invoices:read",
+        "responses": {
+          "200": { "description": "The invoice", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Invoice" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "patch": {
+        "operationId": "updateInvoice",
+        "tags": ["Invoices"],
+        "summary": "Update an invoice (only the fields sent change)",
+        "x-permission": "invoices:update",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/InvoiceUpdate" } } } },
+        "responses": {
+          "200": { "description": "The updated invoice", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Invoice" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/Invalid" }
+        }
+      },
+      "delete": {
+        "operationId": "deleteInvoice",
+        "tags": ["Invoices"],
+        "summary": "Delete an invoice",
+        "x-permission": "invoices:delete",
+        "responses": {
+          "200": { "description": "Deleted", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Deleted" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/invoices/{id}/mark-paid": {
+      "parameters": [{ "$ref": "#/components/parameters/id" }],
+      "post": {
+        "operationId": "markInvoicePaid",
+        "tags": ["Invoices"],
+        "summary": "Mark an invoice as paid (sets status to paid and records paidAt)",
+        "x-permission": "invoices:mark_paid",
+        "responses": {
+          "200": { "description": "The paid invoice", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Invoice" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "description": "Already paid", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": { "type": "http", "scheme": "bearer", "description": "A user's token, e.g. admin-token" }
+    },
+    "parameters": {
+      "id": { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" }, "description": "Record id" },
+      "q": { "name": "q", "in": "query", "schema": { "type": "string" }, "description": "Free-text search" },
+      "sort": { "name": "sort", "in": "query", "schema": { "type": "string" }, "description": "Field to sort by; prefix with - for descending" },
+      "limit": { "name": "limit", "in": "query", "schema": { "type": "integer" }, "description": "Maximum rows" }
+    },
+    "responses": {
+      "Unauthorized": { "description": "Not signed in", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+      "Forbidden": { "description": "Missing permission", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+      "NotFound": { "description": "Not found", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+      "Invalid": { "description": "Validation failed", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+    },
+    "schemas": {
+      "Error": { "type": "object", "properties": { "error": { "type": "string" } } },
+      "Deleted": { "type": "object", "properties": { "deleted": { "type": "boolean" }, "id": { "type": "integer" } } },
+      "Me": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "name": { "type": "string" },
+          "role": { "type": "string", "enum": ["admin", "finance", "sales", "viewer"] },
+          "permissions": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "Contact": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "id": { "type": "integer", "readOnly": true },
+          "name": { "type": "string", "description": "Person or company name" },
+          "email": { "type": "string" },
+          "phone": { "type": "string" },
+          "createdAt": { "type": "string", "format": "date-time", "readOnly": true }
+        }
+      },
+      "ContactInput": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "name": { "type": "string", "description": "Person or company name" },
+          "email": { "type": "string" },
+          "phone": { "type": "string" }
+        }
+      },
+      "ContactUpdate": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "description": "Person or company name" },
+          "email": { "type": "string" },
+          "phone": { "type": "string" }
+        }
+      },
+      "Invoice": {
+        "type": "object",
+        "required": ["contactId", "amount"],
+        "properties": {
+          "id": { "type": "integer", "readOnly": true },
+          "number": { "type": "string", "readOnly": true, "description": "Invoice number, e.g. INV-1001" },
+          "contactId": { "type": "integer", "description": "The customer (contact) billed" },
+          "amount": { "type": "number", "minimum": 0.01, "description": "Amount in INR" },
+          "month": { "type": "string", "description": "Billing month, e.g. 2026-12" },
+          "status": { "type": "string", "enum": ["unpaid", "paid", "overdue", "cancelled"], "default": "unpaid" },
+          "paidAt": { "type": "string", "format": "date-time", "readOnly": true, "nullable": true },
+          "createdAt": { "type": "string", "format": "date-time", "readOnly": true }
+        }
+      },
+      "InvoiceInput": {
+        "type": "object",
+        "required": ["contactId", "amount"],
+        "properties": {
+          "contactId": { "type": "integer", "description": "The customer (contact) billed" },
+          "amount": { "type": "number", "minimum": 0.01, "description": "Amount in INR" },
+          "month": { "type": "string", "description": "Billing month, e.g. 2026-12" },
+          "status": { "type": "string", "enum": ["unpaid", "paid", "overdue", "cancelled"], "default": "unpaid" }
+        }
+      },
+      "InvoiceUpdate": {
+        "type": "object",
+        "properties": {
+          "contactId": { "type": "integer", "description": "The customer (contact) billed" },
+          "amount": { "type": "number", "minimum": 0.01, "description": "Amount in INR" },
+          "month": { "type": "string", "description": "Billing month, e.g. 2026-12" },
+          "status": { "type": "string", "enum": ["unpaid", "paid", "overdue", "cancelled"] }
+        }
+      }
+    }
+  }
+}
