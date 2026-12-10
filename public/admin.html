@@ -625,7 +625,7 @@ const STEPS = [
   { id: "test", title: "Connection tests", sub: "We call only read-only GET endpoints to check each entity. Nothing is ever created, changed or deleted during tests." },
   { id: "review", title: "Review", sub: "Turn entities and actions on or off, rename entities, and describe fields so the AI understands them." },
   { id: "actions", title: "Approve actions", sub: "What the copilot may do for your users. Reading is on already. Turn on the changes you want; the user always confirms each one before it runs." },
-  { id: "permissions", title: "Permissions", sub: "Decide what each of your users may do through the copilot." },
+  { id: "permissions", title: "Users and roles", sub: "How the copilot knows who is signed in on your site, and what each role may do. Optional: without it every visitor is anonymous and actions ask them to sign in." },
   { id: "playground", title: "Test playground", sub: "Chat with the copilot against your real API before going live." },
   { id: "live", title: "Go live", sub: "Add one script tag to your website." },
 ];
@@ -829,23 +829,26 @@ POST   /api/orders/:id/refund      Refund an order">${esc(c.endpointsText || "")
       <div class="acts">${Object.entries(e.actions).map(([n, a]) => `<label class="check"><input type="checkbox" data-action="${esc(n)}" ${o.actions?.[n] === false ? "" : "checked"} /> ${esc(n)} <code>${esc(a.method)} ${esc(a.path)}</code></label>`).join("")}</div>
       <details><summary>Field descriptions (${Object.keys(e.fields).length} fields)</summary><table><thead><tr><th>Field</th><th>Type</th><th>Description for the AI</th></tr></thead><tbody>${Object.entries(e.fields).map(([f, d]) => `<tr><td><code>${esc(f)}</code></td><td>${esc(d.type)}${d.enum ? `: ${esc(d.enum.join(", "))}` : ""}</td><td><input data-field="${esc(f)}" aria-label="Description of ${esc(f)}" maxlength="300" value="${esc(o.fields?.[f] || "")}" placeholder="${esc(d.description || "")}" /></td></tr>`).join("")}</tbody></table></details></div>`; }).join("") || `<div class="placeholder">Run auto-discovery first.</div>`; },
   actions: () => `<div id="act-list">${SKEL}</div>`,
-  permissions: () => { const p = W.permissions || {}, mode = p.mode || "roles"; return `${field("meEndpoint", "Current-user endpoint", p.meEndpoint || W.manifest.auth?.meEndpoint || "", 'required placeholder="/me"', "The widget forwards your signed-in user's own credentials. We call this endpoint to find out who they are.")}
-    <label>How should permissions work?</label>
-    <div class="radios"><label><input type="radio" name="pmode" value="roles" ${mode === "roles" ? "checked" : ""} /> Map roles to actions here</label><label><input type="radio" name="pmode" value="api" ${mode === "api" ? "checked" : ""} /> Read permissions from my API</label></div>
-    <div id="pm-roles" ${mode === "roles" ? "" : "hidden"}>${field("roleField", "Role field in the current-user response", p.roleField || "role", "", "Dot paths work, e.g. <code>user.role</code>.")}<div class="matrix" id="role-matrix"></div>
+  permissions: () => { const p = W.permissions || {}, mode = p.mode || "token"; return `<label>How does the copilot know who is signed in?</label>
+    <div class="radios" role="radiogroup" aria-label="How users are identified"><label><input type="radio" name="pmode" value="token" ${mode === "token" ? "checked" : ""} /> Signed token from your server (recommended)</label><label><input type="radio" name="pmode" value="roles" ${mode === "roles" ? "checked" : ""} /> My /me endpoint + roles mapped here</label><label><input type="radio" name="pmode" value="api" ${mode === "api" ? "checked" : ""} /> My /me endpoint returns permissions</label></div>
+    <div id="pm-token" ${mode === "token" ? "" : "hidden"}><div id="wgIdent" class="panel" style="margin-top:12px">${SKEL}</div></div>
+    <div id="pm-me" ${mode === "token" ? "hidden" : ""}>${field("meEndpoint", "Current-user endpoint", p.meEndpoint || W.manifest.auth?.meEndpoint || "", 'placeholder="/me"', "The widget forwards your signed-in user's own credentials. We call this endpoint to find out who they are.")}</div>
+    <div id="pm-roles" ${mode === "api" ? "hidden" : ""}><div id="pm-rolefield" ${mode === "roles" ? "" : "hidden"}>${field("roleField", "Role field in the current-user response", p.roleField || "role", "", "Dot paths work, e.g. <code>user.role</code>.")}</div>
+      <p class="hint">${W.sources?.api ? "Roles: what each role may do with your API. With a signed token, its <code>role</code> picks the row." : "Role names your token may carry. Limit MCP actions to roles on the AI Actions page."}</p><div class="matrix" id="role-matrix"></div>
       <div class="chat-form"><input id="newRole" placeholder="New role name, e.g. support" aria-label="New role name" maxlength="60" /><button class="btn ghost sm" type="button" id="addRole">Add role</button></div></div>
     <div id="pm-api" ${mode === "api" ? "" : "hidden"}>${field("permissionsField", "Permissions field in the current-user response", p.permissionsField || "permissions", "", 'A list of permission strings, e.g. <code>["invoices:read"]</code>. Dot paths work.')}
       <table><thead><tr><th>Action</th><th>Permission your API must grant</th></tr></thead><tbody>${Object.entries(W.manifest.entities).flatMap(([k, e]) => Object.entries(e.actions).map(([n, a]) => `<tr><td><code>${esc(k)}:${esc(n)}</code></td><td>${a.permission ? `<code>${esc(a.permission)}</code>` : '<span class="hint">None: any signed-in user</span>'}</td></tr>`)).join("")}</tbody></table></div>
-    <p><button class="btn ghost sm" type="button" id="checkMe">Check current user (saved settings)</button> <span class="hint" id="meResult" role="status"></span></p>`; },
-  playground: () => { const roles = W.permissions?.mode === "roles" ? Object.keys(W.permissions.roles || {}) : []; return `<p class="hint"><strong>This chat uses your real API and MCP servers.</strong> Reads run right away. Anything that changes data asks you to confirm first, and confirmed changes are real.</p>
+    <p id="pm-check" ${mode === "token" ? "hidden" : ""}><button class="btn ghost sm" type="button" id="checkMe">Check current user (saved settings)</button> <span class="hint" id="meResult" role="status"></span></p>`; },
+  playground: () => { const roles = ["roles", "token"].includes(W.permissions?.mode) ? Object.keys(W.permissions.roles || {}) : []; return `<p class="hint"><strong>This chat uses your real API and MCP servers.</strong> Reads run right away. Anything that changes data asks you to confirm first, and confirmed changes are real.</p>
     ${roles.length ? `<label for="asRole">Test as</label><select id="asRole"><option value="">The user behind my saved credentials</option>${roles.map((r) => `<option value="${esc(r)}" ${wiz.asRole === r ? "selected" : ""}>Role: ${esc(r)}</option>`).join("")}</select>` : ""}
     <div class="chat" id="chat" aria-live="polite" style="margin-top:12px"></div>
     <div class="chat-form"><input id="chatInput" placeholder="Ask something, e.g. What can you do?" aria-label="Message" /><button class="btn" type="button" id="chatSend">Send</button><button class="btn ghost" type="button" id="chatReset">New chat</button></div>`; },
   live: () => { const l = W.live, s = W.steps, tr = W.training || { ready: true, items: [] }, ready = s.connect && s.discover && tr.ready;
-    const checks = [["company", "Company basics"], ["connect", W.sources?.api || !W.sources?.mcp ? "API connected" : "MCP server connected"], ["discover", "Capabilities discovered"], ["test", "Connection tests passing"], ["review", "Entities reviewed"], ["actions", "Actions approved"], ["permissions", "Permissions configured"], ["playground", "Tried in the playground"]];
+    const checks = [["company", "Company basics"], ["connect", W.sources?.api || !W.sources?.mcp ? "API connected" : "MCP server connected"], ["discover", "Capabilities discovered"], ["test", "Connection tests passing"], ["review", "Entities reviewed"], ["actions", "Actions approved"], ["permissions", "Users and roles set"], ["playground", "Tried in the playground"]];
     return `<ul class="checklist">${checks.map(([k, t]) => `<li class="${s[k] ? "yes" : "no"}">${UI.icon(s[k] ? "circleCheck" : "circle")}${t}${s[k] ? "" : ' <span class="sr">(not done)</span>'}</li>`).join("")}
       ${tr.items.filter((i) => i.required).map((i) => `<li class="${i.done ? "yes" : "no"}">${UI.icon(i.done ? "circleCheck" : "circle")}Training: ${esc(i.label)}${i.done ? "" : ' <span class="sr">(not done)</span>'}</li>`).join("")}</ul>
     <div id="live-writes"></div>
+    ${W.identity?.secret || (W.permissions && W.permissions.mode !== "token") ? "" : '<p class="hint" role="status"><strong>No sign-in set up:</strong> every visitor is anonymous. They get answers, and actions ask them to sign in first. You can go live now and set this up later in “Users and roles”.</p>'}
     ${tr.ready ? "" : '<p class="hint">Your copilot must finish <a href="#/training">Company Training</a> before it can go live.</p>'}
     ${field("allowedDomains", "Allowed website domains", (W.allowedDomains || []).join(", "), 'placeholder="example.com, *.example.com" autocomplete="off"', "The site key only works on these domains. Use *.example.com for all subdomains.")}
     ${wiz.snippet ? `<p style="margin-top:20px"><strong>Embed snippet</strong></p>${UI.codeBlock(wiz.snippet, "HTML", "snippet")}
@@ -1220,7 +1223,10 @@ const WIRE = {
   permissions: () => {
     wiz.roles ||= structuredClone(W.permissions?.roles || defaultRoles());
     drawMatrix();
-    for (const r of document.querySelectorAll('[name="pmode"]')) r.onchange = () => { $("#pm-roles").hidden = r.value !== "roles"; $("#pm-api").hidden = r.value !== "api"; };
+    const show = (m) => { $("#pm-token").hidden = m !== "token"; $("#pm-me").hidden = $("#pm-check").hidden = m === "token"; $("#pm-roles").hidden = m === "api"; $("#pm-rolefield").hidden = m !== "roles"; $("#pm-api").hidden = m !== "api"; };
+    for (const r of document.querySelectorAll('[name="pmode"]')) r.onchange = () => show(r.value);
+    // Signed token: the same widget secret, samples and "Verify my token" as Settings → Widget
+    Promise.all([api("GET", "/widget/identity"), api("GET", "/me")]).then(([ident, me]) => { wg.ident = ident; if ($("#wgIdent")) drawIdentity(me.admin?.role === "owner"); }).catch((e) => { if ($("#wgIdent")) $("#wgIdent").innerHTML = `<div class="error">${esc(e.message)}</div>`; });
     $("#addRole").onclick = () => { const n = $("#newRole").value.trim(); if (n && !wiz.roles[n]) { wiz.roles[n] = []; drawMatrix(); } $("#newRole").value = ""; };
     $("#newRole").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); $("#addRole").click(); } };
     $("#checkMe").onclick = (e) => busy(e.target, async () => {
@@ -1282,7 +1288,7 @@ const SAVE = {
   permissions: async () => {
     const mode = document.querySelector('[name="pmode"]:checked').value;
     await api("PUT", "/onboarding/permissions", { mode, ...vals("meEndpoint", "roleField", "permissionsField"), roles: wiz.roles });
-    return "Permissions saved. Try them out in the playground.";
+    return mode === "token" && !wg.ident?.configured ? "Saved. Create the widget secret above so your server can sign user tokens." : "Saved. Try it out in the playground.";
   },
   actions: async () => {
     await api("POST", "/onboarding/actions/done", {});
@@ -2072,7 +2078,7 @@ function drawIdentity(owner) {
     <p class="hint">The full secret is shown once, when you create or rotate it. Keep it on your server only; never put it in browser code.${owner ? "" : " Only the account owner can create or rotate it."}</p>
     <label class="check" style="margin-top:12px"><input type="checkbox" id="wgEnforce" ${id.enforced ? "checked" : ""} ${id.configured ? "" : "disabled"}/> Require a signed token for actions (ignore sign-in cookies or tokens sent from the browser)</label>
     <label for="wgRole">Role for signed users without a role</label><select id="wgRole"><option value="">None (no actions)</option>${id.roles.map((r) => `<option ${id.defaultRole === r ? "selected" : ""}>${esc(r)}</option>`).join("")}</select>
-    <p class="hint">${id.roles.length ? `The token's <code>role</code> maps to your role map (Setup → Permissions): ${id.roles.map(esc).join(", ")}.` : "Map roles to permissions in Setup → Permissions so signed users can take actions."}</p>
+    <p class="hint">${id.roles.length ? `The token's <code>role</code> maps to your role map (Setup → Users and roles): ${id.roles.map(esc).join(", ")}.` : "Map roles to permissions in Setup → Users and roles so signed users can take actions."}</p>
     <div class="ok-msg" id="wgIdOk" hidden></div>
     <details open><summary>1. Sign the token on your server (HS256, expires within 24 hours)</summary>
 ${UI.codeBlock(`// Node.js (npm install jsonwebtoken)

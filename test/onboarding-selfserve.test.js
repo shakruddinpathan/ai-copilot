@@ -10,6 +10,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { createApp } from "../server.js";
 import { startFlatMcp } from "../tests/golden/mocks/flat-mcp/server.js";
 import { WRITE_TOOLS } from "../tests/golden/mocks/flat-mcp/tools.js";
+import { signJwt } from "../lib/saas/identity-token.js";
 
 // Fake model: "show invoices" → the MCP list_invoices tool (or the API search when there is no MCP tool);
 // after a tool result, a short summary; anything else is small talk
@@ -29,7 +30,8 @@ const hostCalls = []; // every request the host API received through the proxy
 before(async () => {
   process.env.ALLOW_LOCAL_MCP = "true";
   flat = await startFlatMcp({ host: "127.0.0.1" });
-  app = await createApp({ pgClient: new PGlite(), model, dataDir: await mkdtemp(path.join(tmpdir(), "selfserve-")) });
+  // Many companies sign up from one test IP
+  app = await createApp({ pgClient: new PGlite(), model, dataDir: await mkdtemp(path.join(tmpdir(), "selfserve-")), rateLimits: { authPerIp: { limit: 100, windowMs: 60_000 } } });
   base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
   spec = await readFile(new URL("../openapi.json", import.meta.url), "utf8");
   // The company's API = the demo panel API behind a recording proxy
@@ -173,6 +175,47 @@ test("4. approve actions: per-group safe writes on (confirmation stays on), dest
   s = (await co("GET", "/onboarding")).body;
   assert.equal(s.steps.actions, true);
   assert.equal((await co("GET", "/onboarding/assistant")).body.checklist.find((i) => i.id === "actions").status, "done");
+});
+
+test("5. users and roles: signed token needs no /me; roles map to approved actions; no identity is not a blocker", async () => {
+  // MCP-only: token mode with no endpoint and no API roles
+  await flat.reset();
+  const mcpCo = await signup("Token Mcp Co", "ann@token-mcp.test");
+  await connectFlat(mcpCo);
+  const bad = await mcpCo("PUT", "/onboarding/permissions", { mode: "roles", roles: { admin: [] } });
+  assert.equal(bad.status, 422);
+  assert.match(bad.body.error, /Signed token/);
+  assert.equal((await mcpCo("PUT", "/onboarding/permissions", { mode: "token", roles: { admin: [], viewer: [] } })).status, 200);
+  let s = (await mcpCo("GET", "/onboarding")).body;
+  assert.equal(s.steps.permissions, true);
+  assert.equal(s.permissions.meEndpoint, undefined);
+  assert.deepEqual(s.identity, { secret: false, mode: "token" });
+  // Retry says what's missing until the secret exists
+  let list = (await mcpCo("POST", "/onboarding/assistant/retry", { step: "permissions" })).body.checklist;
+  assert.match(list.find((i) => i.id === "permissions").lastError, /widget secret/);
+  const { secret } = (await mcpCo("POST", "/widget/identity/secret", {})).body;
+  list = (await mcpCo("POST", "/onboarding/assistant/retry", { step: "permissions" })).body.checklist;
+  assert.equal(list.find((i) => i.id === "permissions").status, "done");
+  assert.equal((await mcpCo("GET", "/onboarding")).body.identity.secret, true);
+
+  // API company: the token's role picks the row of the role map
+  const apiCo = await signup("Token Api Co", "ann@token-api.test");
+  await apiCo("PATCH", "/onboarding/company", { companyName: "Token Api", productName: "AdPanel", description: "Ads", websiteUrl: "https://tokenapi.test" });
+  await apiCo("PATCH", "/onboarding/connection", { baseUrl: proxyUrl, authType: "bearer", credentials: { token: "admin-token" }, specText: spec, specName: "openapi.json" });
+  await apiCo("POST", "/onboarding/discover", {});
+  assert.equal((await apiCo("PUT", "/onboarding/permissions", { mode: "token", roles: {} })).status, 422, "an API company needs a role");
+  assert.equal((await apiCo("PUT", "/onboarding/permissions", { mode: "token", roles: { finance: ["invoice:list", "invoice:mark_paid"], viewer: ["invoice:list"] } })).status, 200);
+  await finishTraining(apiCo);
+  // No identity yet: go-live still works, with a warning
+  const live = await apiCo("POST", "/onboarding/go-live", {});
+  assert.equal(live.status, 201);
+  assert.match(live.body.warnings[0], /anonymous/);
+  const key = (await apiCo("POST", "/widget/identity/secret", {})).body.secret;
+  const token = signJwt({ user_id: "f1", name: "Fin", role: "finance", exp: Math.floor(Date.now() / 1000) + 600 }, key);
+  const v = await apiCo("POST", "/widget/identity/verify", { token });
+  assert.equal(v.body.valid, true, JSON.stringify(v.body));
+  assert.deepEqual(v.body.user.permissions.sort(), ["invoice:list", "invoice:mark_paid"]);
+  assert.deepEqual((await apiCo("POST", "/onboarding/go-live", {})).body.warnings, []);
 });
 
 test("6. setup never sends a non-GET request to the host API or a write tool to the MCP server", () => {
