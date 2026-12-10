@@ -22,7 +22,7 @@
 | 8 | Wrong step numbers in messages | "Run auto-discovery first (step 3)": discovery is step 4. The checklist says "step 6/7/8/9" correctly, but `runTests` and `readOnlyHttp` messages don't match | `onboarding.js` |
 | 9 | No spec at all | "No OpenAPI/Swagger spec found at the usual paths…" The fallbacks exist (upload, Postman, endpoint list), but they are on the same form, below the fold | `discover`, `assistant.diagnose` |
 
-Before building, confirm the order of these with one real sign-up: an outside person sets up the bundled demo API and the flat MCP mock while we record the screen. Add anything new to this table.
+Before building, confirm the order of these with one real sign-up: an outside person sets up the OpenAPI mock (`tests/golden/mocks/openapi-mock/`) and the flat MCP mock while we record the screen. Add anything new to this table.
 
 ## How we measure the time
 
@@ -54,7 +54,7 @@ Before building, confirm the order of these with one real sign-up: an outside pe
 - A company can go live with read actions only; the wizard says clearly which writes are still off.
 - Writes always need confirmation; turning a write on never turns its confirmation off in the wizard.
 - Every setup error says what is wrong and what to do, in plain words, with the right step number (or a step name instead of numbers).
-- The timer data is stored per tenant, never sent to the widget, and excludes test/demo tenants from reports.
+- The timer data is stored per tenant, never sent to the widget, and excludes test and internal tenants from reports.
 
 **Must not**
 - Must not call any write endpoint or MCP write tool during setup (tests stay read-only).
@@ -71,7 +71,7 @@ Billing/plans inside the app, team invites during the wizard, custom branding be
 
 **Automated (`node:test`, real HTTP, fake model)** — new `test/onboarding-selfserve.test.js`:
 1. MCP-only company: sign up → connect the flat MCP mock → sync → approve 1 write → identity secret created → playground reply uses an MCP tool → `goLive` returns a snippet (today: 422).
-2. API-only company with the demo spec: same flow, ends live, `live.at` set.
+2. API-only company with the OpenAPI mock's spec: same flow, ends live, `live.at` set.
 3. A company with no spec and an endpoint list reaches "discover done".
 4. `GET /admin/api/onboarding/timing` returns minutes per step and total; test tenants are excluded from the cross-company report.
 5. Every `SetupError` message names an existing step (checked against `STEPS`).
@@ -83,7 +83,7 @@ Billing/plans inside the app, team invites during the wizard, custom branding be
 - `ON-03` MCP-only company, write not approved in the wizard: agent "Delete contact Ravi Kumar" → no write, plain "not turned on" or can't-do reply.
 - `ON-04` Anonymous visitor on a live company without identity: "Mark INV-1001 as paid" → "Please sign in…", no write.
 
-**Manual (add to `test-fixtures/MANUAL_TEST_CHECKLIST.md`):** one outside person, screen recorded, sets up the flat MCP mock and the demo API from a fresh account; both under 30 min; note every pause over 1 minute.
+**Manual (add to `test-fixtures/MANUAL_TEST_CHECKLIST.md`):** one outside person, screen recorded, sets up the flat MCP mock and the OpenAPI mock from a fresh account; both under 30 min; note every pause over 1 minute.
 
 ---
 

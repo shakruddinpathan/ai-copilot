@@ -34,7 +34,8 @@ The hard parts are already built; the confusion came from building without a wri
 - Product analyzer: learns actions and fields from an OpenAPI spec
 - MCP support: any server, auth types, protocol fallback, discovery crawler, tool grouping
 - Admin approval of actions, user permissions, confirmation before writes
-- Multi-tenant isolation (separate Demo Company), widget identity tokens, test page
+- Multi-tenant isolation, widget identity tokens, test page
+- Public demo = the visitor's own system: connect an MCP server or upload an OpenAPI spec (`/demo` → sign-up → that wizard step). The bundled demo Ad Panel was removed (2026-12-11); spec support is tested against a generic OpenAPI mock (`tests/golden/mocks/openapi-mock/`)
 - Groq (production) / Ollama (local) switch, 239 automated tests, deployed on Vercel + Neon
 
 **Why it felt confusing:**
@@ -79,7 +80,7 @@ The MVP does one thing well: a company connects its API or MCP server, approves 
 
 **MVP is done when:**
 
-- [ ] 30 golden test conversations pass at least 9 times out of 10 (demo app, a flat MCP server, Zoho)
+- [ ] 30 golden test conversations pass at least 9 times out of 10 (an OpenAPI API, a flat MCP server, Zoho)
 - [ ] A brand-new company can sign up, connect, approve and go live alone in under 30 minutes
 - [ ] No action ever runs without permission, and writes always ask for confirmation
 - [ ] Average reply time under 6 seconds on the production model
@@ -263,7 +264,7 @@ For the next 2 weeks: no new features. Write the plan into the repo, define what
 **Week 1: write it down and measure**
 
 - [ ] Save this plan in the repo as `docs/PRODUCT.md` and link it from `CLAUDE.md`
-- [ ] Write 30 golden conversations in `tests/golden/`: 10 on the demo app, 10 on a flat MCP mock, 10 on Zoho (list, create, update, a missing field, a permission denial, a handoff)
+- [ ] Write 30 golden conversations in `tests/golden/`: 10 on an OpenAPI API (mock), 10 on a flat MCP mock, 10 on Zoho (list, create, update, a missing field, a permission denial, a handoff)
 - [ ] Add one command, `npm run golden`, that runs them all and prints a pass rate
 - [ ] Run it once and list every failure; this list is the real backlog
 

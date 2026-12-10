@@ -71,13 +71,13 @@ they were looking at) and every error message they saw.
 
 Before: start the app with `ALLOW_LOCAL_MCP=true npm start`, and the flat MCP mock with
 `node tests/golden/mocks/flat-mcp/server.js --port 4101` (URL `http://127.0.0.1:4101/mcp`). Give the tester only:
-the admin URL, "your API is the demo app at http://localhost:3000 (spec /openapi.json, bearer token `admin-token`)"
+the admin URL, "your API is the OpenAPI mock (`node tests/golden/mocks/openapi-mock/server.js`, base URL http://127.0.0.1:4103, spec /openapi.json, bearer token `admin-token`)"
 and "your MCP server is at http://127.0.0.1:4101/mcp".
 
 | # | Case | Steps | Expected result | Result |
 |---|------|-------|-----------------|--------|
 | E1 | MCP server only | Sign up as a new company. Connect only the MCP server. Turn on the safe changes. Try “Mark INV-1001 as paid” in the playground. Go live. | Live in **under 30 minutes**; no step over 10 minutes. The go-live screen says “Setup took N minutes” and which changes are still off (delete contact). The playground marks INV-1001 paid after **Confirm**. | |
-| E2 | API only | Sign up as another new company. Connect the demo API, run discovery and tests, approve actions, set Users and roles with a signed token (create the secret, verify a token), go live. | Live in **under 30 minutes**; no step over 10 minutes. Every error they hit says what to do and names a step by its title. | |
+| E2 | API only | Sign up as another new company. Connect the OpenAPI mock, run discovery and tests, approve actions, set Users and roles with a signed token (create the secret, verify a token), go live. | Live in **under 30 minutes**; no step over 10 minutes. Every error they hit says what to do and names a step by its title. | |
 | E3 | Times recorded | After E1 and E2, run `npm run onboarding:times`. | Both companies listed with minutes to live, the slowest step and any stuck steps; the numbers match the recording within a minute. | |
 
 Findings (pauses over 1 minute, confusing words, errors): add each one to the “Where users get stuck today” table in

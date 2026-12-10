@@ -462,7 +462,6 @@
     <div class="nav-label">Workspace</div>
     <nav class="nav" id="nav" aria-label="Admin sections"></nav>
     <div class="foot">
-      <a href="/demo" target="_blank" rel="noopener"><svg width="16" height="16" aria-hidden="true"><use href="#i-table"/></svg>Demo ad panel</a>
       <a href="/test.html" target="_blank" rel="noopener"><svg width="16" height="16" aria-hidden="true"><use href="#i-globe"/></svg>Test website</a>
     </div>
   </aside>
@@ -570,6 +569,8 @@ const GOOGLE_ERRORS = {
   google_failed: "We couldn't sign you in with Google. Please try again.",
 };
 let googleError = new URLSearchParams(location.search).get("auth_error");
+// From the public /demo page: ?start=mcp | api → sign up, then open that wizard step (used once)
+let startStep = { mcp: "mcp", api: "connect" }[new URLSearchParams(location.search).get("start")] || null;
 if (googleError) history.replaceState(null, "", location.pathname + location.hash);
 
 $("#auth-form").onsubmit = async (e) => {
@@ -603,7 +604,7 @@ const SKEL = `<div class="skel-stack" aria-busy="true" aria-label="Loading"><div
 $("#logout").onclick = async () => { await api("POST", "/logout", {}).catch(() => {}); showAuth(); };
 
 function showAuth() {
-  $("#shell").hidden = true; $("#auth").hidden = false; authView("login"); setMode("login"); $("#email").focus();
+  $("#shell").hidden = true; $("#auth").hidden = false; authView("login"); setMode(startStep ? "signup" : "login"); $("#email").focus();
   if (googleError) { $("#auth-error").textContent = GOOGLE_ERRORS[googleError] || GOOGLE_ERRORS.google_failed; $("#auth-error").hidden = false; googleError = null; }
 }
 function showShell(me) {
@@ -678,6 +679,7 @@ async function renderSetup() {
   $("#page").classList.add("wide");
   try { await reload(); } catch (e) { $("#wizard").innerHTML = `<div class="error">${esc(e.message)}</div>`; return; }
   if (new URLSearchParams(location.search).get("mcp")) wiz.step = "mcp"; // back from MCP OAuth sign-in
+  if (startStep) { wiz.step = startStep; startStep = null; const q = new URLSearchParams(location.search); q.delete("start"); history.replaceState(null, "", location.pathname + (q.size ? `?${q}` : "") + location.hash); }
   wiz.step ||= STEPS.find((s) => !W.steps[s.id])?.id || "live";
   drawWizard();
 }

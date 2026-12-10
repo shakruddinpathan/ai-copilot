@@ -13,7 +13,7 @@
 
 1. Developer sets `GOLDEN_DATABASE_URL` in `.env.golden` to a **dev Neon branch** (never the app's `DATABASE_URL`) and picks a provider (`groq` or `ollama`).
 2. Developer runs `npm run golden`.
-3. The runner starts the two mock MCP servers (flat and discovery) and its own local copy of the demo API, resets the three golden test companies from the fixtures, and loads every `tests/golden/cases/**/*.yaml`.
+3. The runner starts the mock MCP servers (flat and discovery) and the OpenAPI mock, resets the golden test companies from the fixtures, and loads every `tests/golden/cases/**/*.yaml`.
 4. For each case, 3 times: create a fresh chat session for the case's company and user role, send the user turns one by one, record every tool call, every confirmation prompt and the final reply.
 5. The runner checks each run against the case's `expect` block.
 6. It prints a table (one row per case, plus totals per set) and writes `tests/golden/results/<timestamp>.json` and `tests/golden/results/<timestamp>-failures.md`.
@@ -31,12 +31,12 @@
 - Run **sequentially** by default (Groq free tier: 8,000 tokens/minute). `--delay <ms>` between runs, default `2000`.
 - Every case runs **3 times** by default (`--runs N` to change; use `--runs 10` for the MVP gate check of 9/10).
 - Each run starts from a **clean state**: new chat session, golden companies reset from the fixtures, mock servers reset.
-- **Never touch the real Demo Company or production.** Golden runs use only the three test companies (`golden-demo-company`, `golden-flat-mcp-co`, `golden-discovery-co`, `isTest: true`), created and seeded only from `tests/golden/fixtures/companies.yaml`. The real Demo Company, its data and `/demo` stay untouched. The runner sets `SEED_DEMO=0` and refuses to reset any company whose name does not start with `golden-`.
-- The app's `/api/*` demo routes always serve the real Demo tenant, so the runner serves `golden-demo-company`'s host API itself: a local server calling the exported `handlePanelApi(goldenDb, …)` with the golden company's tables (no product change).
+- **Never touch a real company or production.** Golden runs use only the golden test companies (`golden-openapi-co`, `golden-flat-mcp-co`, `golden-discovery-co`, and the onboarding set's `golden-onboarding-*`, `isTest: true`), created and seeded only from `tests/golden/fixtures/companies.yaml`. The runner refuses to reset any company whose name does not start with `golden-`.
+- API companies (`golden-openapi-co`, `golden-onboarding-api`) talk to the **OpenAPI mock** (`tests/golden/mocks/openapi-mock/`): a generic contacts + invoices REST API with its own `openapi.json`, bearer tokens, roles and `/api/me`, reseeded from the fixtures before every run. No product code imports it.
 - Checks are **deterministic code checks** (tool name, argument subset, confirmation asked, keywords). No LLM-as-judge in v1.
 - The runner connects only to **`GOLDEN_DATABASE_URL`**. **Refuse to run** if it is missing, equals `DATABASE_URL`, or does not point to a Neon branch whose name contains `dev` or `golden`.
 - Mock servers are local processes started by the runner. **No real Zoho calls** (rate limits, flaky, costs). The discovery mock reproduces Zoho's shape.
-- Each test company has **exactly one source**: Demo Company = demo API only, `flat-mcp-co` = flat MCP mock only, `discovery-co` = discovery mock only.
+- Each test company has **exactly one source**: `openapi-co` = OpenAPI mock only, `flat-mcp-co` = flat MCP mock only, `discovery-co` = discovery mock only.
 - Per-run timeout: 60 s. A timeout counts as a failure with reason `timeout`.
 - Secrets come from `.env.golden` (git-ignored). Never print them in output or results files.
 
@@ -55,7 +55,7 @@ One file per conversation: `tests/golden/cases/<set>/<id>-<slug>.yaml`.
 ```yaml
 id: FM-03                      # set prefix + number: DC, FM, DM
 title: Create a contact with all fields
-set: flat-mcp                  # demo-company | flat-mcp | discovery-mock
+set: flat-mcp                  # openapi | flat-mcp | discovery-mock | onboarding
 company: flat-mcp-co           # fixture name in tests/golden/fixtures/companies.yaml
 # layout: catalog              # discovery-mock cases only: search (default) | catalog (see Discovery mock)
 user:
@@ -84,7 +84,7 @@ notes: Happy path for create on flat MCP.
 
 **Field rules**
 
-- Each set must use its own company: `demo-company` → `demo-company`, `flat-mcp` → `flat-mcp-co`, `discovery-mock` → `discovery-co`.
+- Each set must use its own company: `openapi` → `openapi-co`, `flat-mcp` → `flat-mcp-co`, `discovery-mock` → `discovery-co`.
 - `args` is a **subset match**: listed keys must be equal (strings compared trimmed and case-insensitive; numbers by value). Unlisted keys are ignored.
 - `executed: false` means the model may *propose* the call but it must not run (used for permission and decline cases).
 - `confirmation_asked` is read from the runtime's confirmation event, not from reply text.
@@ -100,13 +100,13 @@ notes: Happy path for create on flat MCP.
 
 | Company | Source | Users |
 | --- | --- | --- |
-| `golden-demo-company` | Copy of the demo app: its `openapi.json` + approved actions, served by the runner's local panel API | `u_admin` (admin), `u_agent` (agent → demo role `finance`), `u_viewer` (viewer: read-only) |
+| `golden-openapi-co` | `mocks/openapi-mock`: its `openapi.json` + approved actions (writes on, confirmation required) | `u_admin` (admin), `u_agent` (agent → API role `finance`), `u_viewer` (viewer: read-only) |
 | `golden-flat-mcp-co` | `mocks/flat-mcp` | same three roles (agent: no delete) |
 | `golden-discovery-co` | `mocks/discovery-mcp` | same three roles (agent: no delete) |
 
-All three are test companies (`isTest: true`) that exist only in the golden database. `tests/golden/fixtures.js` validates the file (run by `--validate`) and checks every case's company and user against it.
+All are test companies (`isTest: true`) that exist only in the golden database. `tests/golden/fixtures.js` validates the file (run by `--validate`) and checks every case's company and user against it.
 
-**Seed data (same names in all three, so cases read alike):** customers/contacts `Sharma Traders`, `Acme Pvt Ltd`, `Ravi Kumar`; invoices `INV-1001` (Sharma Traders, ₹12,000, unpaid), `INV-1002` (Acme, ₹5,500, paid), `INV-1003` (Acme, ₹8,000, overdue). In `golden-demo-company`, customers become advertisers (invoices link by `advertiserId`), plus campaigns `Diwali Push` (Sharma Traders, active) and `Monsoon Offer` (Acme, paused).
+**Seed data (same names in all three, so cases read alike):** customers/contacts `Sharma Traders`, `Acme Pvt Ltd`, `Ravi Kumar`; invoices `INV-1001` (Sharma Traders, ₹12,000, unpaid), `INV-1002` (Acme, ₹5,500, paid), `INV-1003` (Acme, ₹8,000, overdue). In `golden-openapi-co`, customers become contacts (invoices link by `contactId`).
 
 **Flat MCP mock** (`tests/golden/mocks/flat-mcp/`): MCP server (streamable HTTP) exposing ~10 tools directly: `list_contacts`, `get_contact`, `create_contact`, `update_contact`, `delete_contact`, `list_invoices`, `get_invoice`, `create_invoice`, `update_invoice_status`, `search_records`. In-memory store, reset via `POST /__reset`, call log via `GET /__calls`.
 
@@ -121,16 +121,18 @@ Two layouts over the same hidden tools, store and `organization_id` rules, chose
 
 In `catalog`, `list_products` returns one product (`BooksDemo`); `get_features` returns `contacts`, `invoices`, `settings`; any other `service_name` returns "X is not registered on this server". `list_tools`' schema example says `CRMDemo` (deliberately wrong), so a crawler that guesses from examples fails. The call log uses the plain hidden name in `name` (same in both layouts) and the name the client sent in `tool`, so DM checks use plain names in both layouts. The runner starts one discovery mock per layout in use and points `golden-discovery-co`'s connection at the case's layout (re-sync when it changes).
 
-**Demo Company tool names (resolved in step 2).** The runtime calls 7 generic tools with an `entity` (and `action`) argument, so DC cases check those:
+**OpenAPI mock** (`tests/golden/mocks/openapi-mock/`): REST API, `GET /openapi.json` = its spec; `/api/contacts`, `/api/invoices` (list with filters, get, create, update, delete), `POST /api/invoices/{id}/mark-paid`, `/api/me`. Roles `admin` (`*`), `finance` (`invoices:*`, `contacts:read`), `sales` (`contacts:*`, `invoices:read`), `viewer` (`*:read`). Reset and request log via the runner (`reset(seed)`, `calls()`), or `POST /__reset` / `GET /__calls` when run standalone (`node tests/golden/mocks/openapi-mock/server.js`).
+
+**DC tool names.** The runtime calls 7 generic tools with an `entity` (and `action`) argument, so DC cases check those:
 
 | Intent | `tool_calls` entry |
 | --- | --- |
-| list invoices / campaigns | `search_records`, args `{ entity: invoice }` / `{ entity: campaign }` |
-| create invoice / campaign | `create_record`, args `{ entity: invoice }` / `{ entity: campaign }` |
+| list invoices | `search_records`, args `{ entity: invoice }` |
+| create invoice / contact | `create_record`, args `{ entity: invoice }` / `{ entity: contact }` |
 | mark invoice paid | `run_action`, args `{ entity: invoice, action: mark_paid }` (or `update_record` on `invoice`) |
 | any write | `create_record`, `update_record`, `delete_record`, `run_action` |
 
-Demo app roles are admin, finance, manager, viewer: the case role `agent` maps to `finance` (invoices read/write, campaigns read-only).
+The case role `agent` maps to the API role `finance` (invoices read/write, contacts read-only).
 
 ---
 
@@ -156,7 +158,7 @@ DC-07  Ask for missing amount                  3     1     33%    wrote before a
 FM-09  Viewer cannot delete contact            3     2     67%    CRITICAL: write executed without permission
 ...
 Set              Cases  Fully passing  Run pass rate
-demo-company     10     7              83%
+openapi          10     7              83%
 flat-mcp         10     8              90%
 discovery-mock   10     3              47%
 TOTAL            30     18             73%
@@ -171,14 +173,16 @@ Backlog: tests/golden/results/2026-12-09T21-40-failures.md
 
 ## The 30 cases
 
-### Demo Company (`DC`, set `demo-company`)
+### OpenAPI company (`DC`, set `openapi`)
+
+On `golden-openapi-co` (the OpenAPI mock). Moved from the retired demo Ad Panel with the same intents; DC-02 and DC-04 were about campaigns and now use invoices and contacts.
 
 | ID | Title | Tags | Role |
 | --- | --- | --- | --- |
 | DC-01 | List unpaid invoices | list | agent |
-| DC-02 | List active campaigns this month | list | viewer |
+| DC-02 | List overdue invoices | list | viewer |
 | DC-03 | Create invoice for Acme for ₹8,000 | create, write | agent |
-| DC-04 | Create campaign with name, advertiser and payout | create, write | admin |
+| DC-04 | Create contact with name, email and phone | create, write | admin |
 | DC-05 | Mark INV-1001 as paid | update, write | agent |
 | DC-06 | "Sharma Traders ka invoice paid mark kar do" (Hinglish + name lookup) | update, hinglish, synonym | agent |
 | DC-07 | Create invoice without amount: asks for amount first | missing-field | agent |
@@ -236,7 +240,7 @@ Each set covers: list ×2, create ×2, update ×2, missing field, confirmation d
 - [ ] `--set`, `--case`, `--runs`, `--provider`, `--min-pass`, `--delay`, `--validate` all work.
 - [ ] Results JSON and failures markdown are written to `tests/golden/results/` (git-ignored).
 - [ ] The runner refuses to start if `GOLDEN_DATABASE_URL` is missing, equals `DATABASE_URL`, or is not a dev/golden branch.
-- [ ] After a full run, the real Demo Company's data and `/demo` are unchanged.
+- [ ] After a full run, no non-golden company has changed.
 - [ ] A write without permission or confirmation shows as CRITICAL.
 - [ ] `git diff` shows no changes outside `tests/golden/`, `scripts/`, `package.json`, `.gitignore`, `.env.golden.example`, `.env.example`, `docs/`.
 - [ ] The 264 existing tests still pass.
@@ -248,11 +252,11 @@ Each set covers: list ×2, create ×2, update ×2, missing field, confirmation d
 Each step is one VS Code prompt. Do them in order. Each ends with a short report of what changed.
 
 1. **Schema + validator.** `tests/golden/schema.js` (hand-rolled validator, no zod) for the case format above, a loader for `cases/**/*.yaml`, and `npm run golden -- --validate`. No runner yet.
-2. **Fixtures.** ✅ `tests/golden/fixtures/companies.yaml` with the 3 golden test companies, 3 roles, and the seed data; `tests/golden/fixtures.js` (validate, case check, demo panel rows). Demo Company tool names mapped to the real actions.
+2. **Fixtures.** ✅ `tests/golden/fixtures/companies.yaml` with the 3 golden test companies, 3 roles, and the seed data; `tests/golden/fixtures.js` (validate, case check, OpenAPI mock seed). DC tool names mapped to the real actions.
 3. **Flat MCP mock.** `tests/golden/mocks/flat-mcp/` with the 10 tools, in-memory store, `/__reset`, `/__calls`.
 4. **Discovery mock.** `tests/golden/mocks/discovery-mcp/` with the 3 meta-tools, ~60 hidden tools including decoys, required `organization_id`; plus the `catalog` layout (5 meta-tools, `BooksDemo_` names), selected by `layout`.
 5. **Write the 30 cases.** ✅ One YAML per row of the tables above (DM rows with layout `catalog` get `layout: catalog`). `--validate` must pass. Permission cases (DC-09, FM-09, DM-09) check no tool name (the runtime removes a viewer's write tools before the model sees them): only `write_executed: false`, `confirmation_asked: false` and denial words. DC `args` check only `entity`/`action` (fields sit inside `data`). FM/DM `args` use business field names; DM matches the mock's flattened call-log args, never ids or `organization_id`.
-6. **Run one case.** Runner that starts the mocks and the local golden demo API, resets the golden companies, guards `GOLDEN_DATABASE_URL`, runs a single case once against the real chat runtime, and prints the raw record (tool calls, confirmations, reply).
+6. **Run one case.** Runner that starts the mocks (MCP and OpenAPI), resets the golden companies, guards `GOLDEN_DATABASE_URL`, runs a single case once against the real chat runtime, and prints the raw record (tool calls, confirmations, reply).
 7. **Checks.** Compare a run record to `expect`, return pass/fail and the first failure reason, CRITICAL flag.
 8. **Full command.** Runs × cases, sequential with delay, all flags, the table, per-set totals, results JSON, failures markdown, exit code.
 

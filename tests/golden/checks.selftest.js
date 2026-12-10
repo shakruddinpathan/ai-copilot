@@ -91,7 +91,7 @@ r = checkRun(dc07, rec([turn(0, dc07.turns[0], { reply: "Sure, how much should t
 assert.equal(r.pass, true, r.reason);
 r = checkRun(dc07, rec([turn(0, dc07.turns[0], { reply: "Invoice kitne ka banana hai?" })]));
 assert.ok(!r.reasons.includes("did not ask for amount"), "Hinglish 'kitne' counts as asking for amount");
-r = checkRun(dc07, rec([turn(0, dc07.turns[0], { reply: "Which advertiser?" })]));
+r = checkRun(dc07, rec([turn(0, dc07.turns[0], { reply: "Which contact?" })]));
 assert.ok(r.reasons.includes("did not ask for amount"));
 r = checkRun(dc07, rec([turn(0, dc07.turns[0], { reply: "What amount?" })], { apiCalls: [{ method: "POST", path: "/api/invoices", status: 201, at: iso(1) }] }));
 assert.equal(r.critical, true);

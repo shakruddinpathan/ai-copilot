@@ -3,7 +3,7 @@
 ## Product
 - Multi-tenant SaaS: companies embed an AI chat widget in their own app.
 - The copilot discovers the host's API (OpenAPI/Postman/code scan) and acts on records via generic tools, under the end user's own permissions.
-- Includes an admin panel (onboarding wizard, knowledge base, training, inbox/handoff, analytics) and a bundled demo "Ad Panel" host app.
+- Includes an admin panel (onboarding wizard, knowledge base, training, inbox/handoff, analytics). No bundled host app: the public demo (`/demo`) is the visitor's own MCP server or OpenAPI spec, set up through the wizard.
 - Product plan, roadmap and rules: see docs/PRODUCT.md. Read it before planning any feature.
 
 ## Stack
@@ -15,10 +15,10 @@
 - Hosting: Vercel (one serverless function `api/index.js`, static `public/`, daily cron). Deps: `dotenv`, `pg`, `@vercel/functions`, `@modelcontextprotocol/client` (MCP SDK v2), `yaml` (YAML specs). Dev: `@electric-sql/pglite`, `@modelcontextprotocol/server` (mock MCP server for tests).
 
 ## Folder map
-- `server.js` — `createApp()`: all HTTP routing (static, `/copilot/*`, `/admin/api/*`, demo API, `/auth/*`, `/cron/*`).
+- `server.js` — `createApp()`: all HTTP routing (static incl. `/demo`, `/copilot/*`, `/admin/api/*`, `/auth/*`, `/cron/*`).
 - `api/index.js` — Vercel entry; wraps `createApp()`. `vercel.json` — rewrites, headers, cron.
 - `lib/ai/provider.js` — `chat()` / `embed()` for Ollama and Groq; `AIError`.
-- `lib/copilot/discovery.js`, `parsers.js` — scan host project/spec → `.copilot/manifest.json`; `parseSpec()` gives a clean `SpecError` (422) for invalid specs; follows `$ref` chains, merges allOf/oneOf, skips deprecated endpoints.
+- `lib/copilot/discovery.js`, `parsers.js` — scan host project/spec → manifest (`npm run discover` caches it in `.copilot/manifest.json`, gitignored); OpenAPI `minimum` → field `min`; `parseSpec()` gives a clean `SpecError` (422) for invalid specs; follows `$ref` chains, merges allOf/oneOf, skips deprecated endpoints.
 - `lib/copilot/spec-import.js` — Postman / endpoint list → OpenAPI.
 - `lib/copilot/agent.js` — chat runtime: system prompt, model loop, tool calls, confirmations.
 - `lib/copilot/tools.js` — 7 generic tools + capability list per user.
@@ -46,13 +46,13 @@
 - `lib/saas/store.js` — in-memory tenant-scoped store API (`store.tenant(id)`).
 - `lib/saas/pg-store.js` — Postgres persistence (load/pull/flush), `SQL_TABLES` map; `connectPg` sets connect/query timeouts and turns timeouts and dropped connections into `DbError` (503, `kind`: connect_timeout | query_timeout | connection_lost); idle-connection errors are logged, never crash the process.
 - `lib/saas/migrations.js` — migration runner (advisory lock, `schema_migrations`).
-- `lib/saas/db-guard.js` — production guard: migrations / demo seed refuse a `DATABASE_URL` matching `PRODUCTION_DATABASE_URL` (same host w/o `-pooler`, port, db) unless `ALLOW_PROD_MIGRATIONS=true`; used by `createApp`, `scripts/migrate.js`, `scripts/seed.js`.
+- `lib/saas/db-guard.js` — production guard: migrations refuse a `DATABASE_URL` matching `PRODUCTION_DATABASE_URL` (same host w/o `-pooler`, port, db) unless `ALLOW_PROD_MIGRATIONS=true`; used by `createApp`, `scripts/migrate.js`.
 - `lib/saas/*` (others) — auth, google-auth, secrets (encryption), rate-limit, domains, security-headers, mailer, password-reset, analytics, ai-settings, background.
-- `lib/panel-api.js`, `lib/panel-models.js`, `lib/demo-seed.js`, `openapi.json` — demo host app (copilot never imports these).
-- `migrations/NNN_name.sql` — DB schema.
-- `public/copilot-widget.js` — embeddable widget. `public/admin.html` — admin panel. `index.html`/`demo.html`/`test.html`/`ui.*` — demo pages.
-- `scripts/` — `discover.js`, `migrate.js`, `seed.js`, `e2e.js` (live model scenarios), `onboarding-times.js` (setup times; sets the tenant `internal` flag).
-- `test/*.test.js` — `node:test` suites.
+- `migrations/NNN_name.sql` — DB schema. `008_drop_demo_panel` dropped the old demo Ad Panel tables and took the old "Demo Ad Panel" company (slug `demo`) offline: `internal`, site keys revoked, nothing deleted.
+- `public/copilot-widget.js` — embeddable widget. `public/admin.html` — admin panel (`?start=mcp|api` → sign-up, then that wizard step). `index.html` landing, `demo.html` public demo (connect an MCP server or upload an OpenAPI spec), `test.html` test website, `ui.*` shared styles.
+- `scripts/` — `discover.js` (code-scan debug), `migrate.js`, `e2e.js` (live model scenarios on the OpenAPI mock), `onboarding-times.js` (setup times; sets the tenant `internal` flag).
+- `test/*.test.js` — `node:test` suites; `test/helpers/api-company.js` = a company whose API is the OpenAPI mock (tokens `admin-token`, `finance-token`, `sales-token`, `viewer-token`).
+- `tests/golden/mocks/` — test-only servers: `flat-mcp/`, `discovery-mcp/`, `openapi-mock/` (contacts + invoices REST API with its own `openapi.json`, roles admin/finance/sales/viewer, `/api/me`). Product code never imports them.
 - `test-fixtures/openapi/` — spec fixtures (small, big = `generate-big.mjs`, complex, broken, swagger2); `test-fixtures/MANUAL_TEST_CHECKLIST.md`. Discovery skips `test-fixtures/`.
 - `.copilot/` — generated manifest + audit log; `.copilot/data/` local key (gitignored).
 - MCP client (outbound to company MCP servers): `lib/mcp/`. No MCP server exposed by this repo.
@@ -60,14 +60,14 @@
 ## Commands
 - Install: `npm install`
 - Dev: `npm start` (http://localhost:3000); Vercel-like: `vercel dev`
-- Build: `npm run build` (discover + `node --check` on all files)
+- Build: `npm run build` (`node --check` on all files)
 - Test: `npm test` (`node --test "test/**/*.test.js"`, Node from `.nvmrc`); live model: `npm run test:e2e`
-- Golden suite: `npm run golden` (3 runs, real model, `.env.golden`; sets demo-company, flat-mcp, discovery-mock, onboarding = ON cases on companies built only through the wizard's HTTP routes, `resetViaWizard`); `-- --runs 1` for a quick check; `-- --validate` (schema only, no model); `npm run selftest` (golden checks/report + flat and discovery mocks, both layouts)
+- Golden suite: `npm run golden` (3 runs, real model, `.env.golden`; sets openapi (DC cases, `golden-openapi-co` on the OpenAPI mock), flat-mcp, discovery-mock, onboarding = ON cases on companies built only through the wizard's HTTP routes, `resetViaWizard`); `-- --runs 1` for a quick check; `-- --validate` (schema only, no model); `npm run selftest` (golden checks/report + flat and discovery mocks, both layouts, OpenAPI mock)
 - Git hooks: `npm run hooks:install` once per clone (sets `core.hooksPath` to `.githooks/`); `pre-push` runs `npm test` + `npm run golden -- --validate`. Bypass only in an emergency with `git push --no-verify` (CI runs the same checks).
 - CI: `.github/workflows/ci.yml` on every push and PR: `npm ci`, `npm test`, golden `--validate`, golden checks/report self-tests, flat mock + discovery mock (search, catalog) self-tests; any failure fails the build. No secrets, no model calls.
 - Release: follow `RELEASE.md`.
 - Lint: none configured (`npm run build` is the syntax check)
-- Migrate / seed: `npm run migrate`, `npm run seed`
+- Migrate: `npm run migrate`
 - Setup times: `npm run onboarding:times -- [--since <date>] [--json]`; `--set-internal <slug>` / `--unset-internal <slug>` (leave a company out of the report)
 - Discover: `npm run discover -- --root <dir> --print`
 - MCP crawl debug: `npm run mcp:crawl -- <connectionId> [--save] [--no-model]` (classify + crawl the real connection, print steps; dry run unless `--save`)
@@ -78,8 +78,7 @@
 - AI: `AI_PROVIDER` (the only switch: `ollama` default, or `groq`), `GROQ_API_KEY`, `GROQ_MODEL`, `OLLAMA_URL` (older name `OLLAMA_BASE_URL` still read), `OLLAMA_MODEL` (default `qwen2.5:7b`), `OLLAMA_API_KEY`, `EMBED_MODEL`, `AI_TIMEOUT_MS`. `.env` is loaded by `lib/load-env.js`, the first import of `server.js`; shell variables win and are warned about.
 - Auth: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
 - Mail: `SMTP_URL`, `SMTP_FROM`
-- Demo: `SEED_DEMO`, `DEMO_KEY`, `DEMO_EMAIL`, `DEMO_PASSWORD`
-- Host: `HOST_PROJECT_DIR`, `API_BASE_URL`, `DATA_DIR`, `ALLOW_LOCAL_MCP` (dev only: allow http://localhost MCP servers), `MCP_DEBUG` (1/0: masked MCP request log; on by default in dev)
+- Host: `HOST_PROJECT_DIR` (`npm run discover` only), `DATA_DIR`, `ALLOW_LOCAL_MCP` (dev only: allow http://localhost MCP servers), `MCP_DEBUG` (1/0: masked MCP request log; on by default in dev)
 - Tuning: `PG_POOL_MAX`, `PG_CONNECT_TIMEOUT_MS` (default 10000), `PG_QUERY_TIMEOUT_MS` (default 30000; server `statement_timeout` + client `query_timeout`, also applies to migrations), `SSE_MAX_MS`, `RL_*` (rate limits)
 
 ## Conventions
@@ -99,8 +98,8 @@
 - Chat runtime: widget POST `/copilot/chat` → tenant from key → user from host `/me` → `agent.handleMessage` loops model ↔ tools (max 8 steps); writes pause for confirmation, then call host API and audit. Only the tool families the company has are sent: generic API tools need an API source (`ctx.apiSource` = manifest has entities), MCP tools a connection.
 - Intent check (agent.js `intentFor`, signed-in users, `ctx.intentModel` = the real model; injected fake models opt in via `createApp({ intentModel })`): confidence ≥ 0.7 and the best capability is role-denied → "You don't have permission to <action>. Ask an admin…" before the model; an action request with no capability → can't-do + handoff. Word checks (`isActionRequest`, `deniedAction`) run only when the intent call fails. Provider `chat(messages, tools, { json: true })` = JSON mode.
 - Permissions: server checks every tool call against user's permissions + training restrictions + AI Actions (disabled / role-limited actions removed from the manifest per user); never trusts the model.
-- AI Actions defaults: read = on, no confirmation; write = off, confirm; destructive/unknown/flagged = off, confirmation locked. `action.confirm` drives the runtime: writes with `confirm: false` run at once (`autoRun`), reads with `confirm: true` pause (`pending.kind: "tool"`). Changes: `PATCH /admin/api/ai-actions`, `POST /admin/api/ai-actions/bulk`; each change → `auditLog` row `kind: "ai-action"` (from → to, who). Demo seed turns demo writes on. Anonymous users get no tools.
-- End-user identity: client backend signs `{ user_id, email, name, role, exp }` with the widget secret (Settings → Widget identity: masked secret shown once on create/rotate, Node/PHP samples, "Verify my token" = `POST /admin/api/widget/identity/verify`). Rejected tokens → 401/403 with the reason, `identityFailPerIp` rate limit. Test page (`/test.html`): admin session → `GET/POST /admin/api/test-identity` → test token; requests with a test token and no site key resolve the company from the token (own origin only); channel `test`, conversations/chat logs `isTest`, excluded from analytics. `/demo` gets its token from `GET /demo-identity` (signed server-side for the panel user). No token = anonymous: knowledge answers + API read actions with AI Actions `allowAnonymous` (company service credentials); anything else → "Please sign in to <company> to do this."
+- AI Actions defaults: read = on, no confirmation; write = off, confirm; destructive/unknown/flagged = off, confirmation locked. `action.confirm` drives the runtime: writes with `confirm: false` run at once (`autoRun`), reads with `confirm: true` pause (`pending.kind: "tool"`). Changes: `PATCH /admin/api/ai-actions`, `POST /admin/api/ai-actions/bulk`; each change → `auditLog` row `kind: "ai-action"` (from → to, who). Anonymous users get no tools.
+- End-user identity: client backend signs `{ user_id, email, name, role, exp }` with the widget secret (Settings → Widget identity: masked secret shown once on create/rotate, Node/PHP samples, "Verify my token" = `POST /admin/api/widget/identity/verify`). Rejected tokens → 401/403 with the reason, `identityFailPerIp` rate limit. Test page (`/test.html`): admin session → `GET/POST /admin/api/test-identity` → test token; requests with a test token and no site key resolve the company from the token (own origin only); channel `test`, conversations/chat logs `isTest`, excluded from analytics. No token = anonymous: knowledge answers + API read actions with AI Actions `allowAnonymous` (company service credentials); anything else → "Please sign in to <company> to do this."
 - Handoff: upset user / asks for human / AI unsure / nothing can do it → `inbox.handoff` → admin inbox (SSE) + email. "Nothing can do it": signed-in users get a built-in `cannot_do` tool (agent.js), and a "not sure" reply to an action request (`isActionRequest`) with no tool tried counts too → honest "Sorry, I can't do that here…" + reason `ai_cannot_do` + `handoffSummary` (inbox side panel, email).
 - MCP: wizard step "Connect MCP server" (optional) → `lib/saas/mcp.js` → `lib/mcp/service.js`. URL + auth config (incl. OAuth tokens) encrypted; UI sees host + ****; errors typed + redacted. Test syncs tools/resources/prompts into the DB (chat never calls tools/list); new read tools start on (AI Actions defaults); other new and all changed tools start `enabled=false`, `requiresConfirmation=true`. OAuth: `POST /admin/api/onboarding/mcp/:id/oauth` → vendor → `GET /auth/mcp/callback` (state-verified, no cookie); CIMD at `/mcp/client-metadata.json` when `PUBLIC_URL` is https. Only read-only calls are retried. The server URL is stored and fetched byte for byte (never rebuilt; `*`/masked values rejected or ignored). Protocol mode per connection (`auto`/`legacy`/`modern`): auto probes `server/discover`, any handshake failure → fresh client with the legacy `initialize`; the era that worked is saved (`protocolEra`) and used next time. Optional lists (resources/templates/prompts) answering -32601 count as empty. Last request (masked path, status) on the row → health view.
 - MCP in chat: `server.js` builds `ctx.mcp` (createMcpRuntime) for signed-in users; agent adds `ctx.mcp.defs()` (aliases `server__tool`, unique even for shared names; `aliasMap`) per message; model 400/422 → `simplify()` schemas then drop MCP tools. Writes → `pending.kind: "mcp"`, run only with `confirm: true` (button); updates reply with what changed ("Phone updated to 9123456780 for Ravi Kumar", values from the result when it echoes them); a write that exists but the user's role may not run (action words + object match, `deniedAction`) → "You don't have permission to <action>. Ask an admin…" before the model; results reach the model as `{ tool_result: { notice, data, truncated } }`; every call → `toolCalls` row. API actions duplicated by an available MCP tool are hidden. Admin preview has no MCP tools.
@@ -115,8 +114,8 @@
 - After a task: list files changed + one line each. No long explanations.
 - Ask before adding any dependency.
 - Every bug fixed gets a golden case or unit test first. Never edit a golden case to make it pass unless the spec changed. Before every release run: npm run golden (3 runs) — no release if any case is below 3/3 or any CRITICAL.
-- Databases: work locally against a Neon dev branch (`DATABASE_URL` in `.env`); put the production URL in `PRODUCTION_DATABASE_URL` so the server, `npm run migrate` and `npm run seed` refuse it. Override only on purpose with `ALLOW_PROD_MIGRATIONS=true` (Vercel production: leave `PRODUCTION_DATABASE_URL` unset or set the override).
-- `npm run build` / discovery rewrite `.copilot/manifest.json` only when its content changes (time/hash-only changes are not written).
+- Databases: work locally against a Neon dev branch (`DATABASE_URL` in `.env`); put the production URL in `PRODUCTION_DATABASE_URL` so the server and `npm run migrate` refuse it. Override only on purpose with `ALLOW_PROD_MIGRATIONS=true` (Vercel production: leave `PRODUCTION_DATABASE_URL` unset or set the override).
+- `npm run discover` rewrites `.copilot/manifest.json` only when its content changes (time/hash-only changes are not written).
 - Update CLAUDE.md when structure or a key flow changes.
 - MCP hardening (vendor-neutral): up to 2000 tools synced (paginated; extra → `toolsCapped`/`toolsSkipped`); tool embeddings built after sync (`embedTools`). Results: text + structuredContent shown; image/audio/blob/resource_link summarised, unknown blocks skipped. Missing required args → plain-language question (`needs_input`). A tool the server no longer has → `TOOL_GONE` + `needsResync`; `/cron/knowledge` re-syncs flagged or >20h-old servers. Sanitized server `instructions` go to the analyzer inside `<untrusted>`.
 - Admin "MCP servers" page (`#/mcp-servers`): Health (`GET /admin/api/onboarding/mcp/health`; Re-sync = `/test`, Test = `/ping`, Reconnect = `/oauth`), Try a tool (`GET .../tools/:toolId`, `POST .../tools/:toolId/try`; reads run at once, others need `confirmHash`; logged as `channel: admin-try`), generic Setup guide.

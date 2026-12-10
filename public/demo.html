@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="light dark" />
+<title>Try Copilot on your own MCP server or OpenAPI spec</title>
+<meta name="description" content="See Copilot work on your own system: connect an MCP server or upload an OpenAPI spec, then chat with it in the playground." />
+<link rel="stylesheet" href="/ui.css" />
+<script src="/ui.js"></script>
+<style>
+  body { background: var(--surface); }
+  .container { max-width: 1040px; margin: 0 auto; padding: 0 var(--space-6); }
+  header .container { display: flex; align-items: center; height: 64px; gap: var(--space-4); }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: var(--text-md); color: var(--text); text-decoration: none !important; }
+  .brand .logo-mark { width: 28px; height: 28px; border-radius: 8px; } .brand .logo-mark svg { width: 16px; height: 16px; }
+  .head-cta { margin-left: auto; display: flex; align-items: center; gap: var(--space-2); }
+  .head-cta a.login { color: var(--muted); font-weight: 500; padding: 6px 12px; }
+  .intro { text-align: center; max-width: 680px; margin: var(--space-10) auto var(--space-8); }
+  .intro h1 { font-size: var(--text-4xl, 2.5rem); letter-spacing: -.03em; line-height: 1.1; margin-bottom: var(--space-4); }
+  .intro p { color: var(--muted); font-size: var(--text-lg); line-height: 1.6; }
+  .paths { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-6); }
+  .path { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-6); }
+  .path .ic { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: var(--accent-soft, var(--surface-2)); color: var(--accent-text); }
+  .path .ic svg { width: 20px; height: 20px; }
+  .path h2 { font-size: var(--text-xl); }
+  .path p { color: var(--muted); line-height: 1.6; }
+  .path ul { margin: 0; padding-left: 1.1em; color: var(--muted); line-height: 1.7; }
+  .path .btn { margin-top: auto; align-self: flex-start; }
+  .next { margin: var(--space-10) auto; max-width: 760px; }
+  .next h2 { font-size: var(--text-xl); margin-bottom: var(--space-4); text-align: center; }
+  .next ol { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); list-style: none; padding: 0; counter-reset: n; }
+  .next li { counter-increment: n; color: var(--muted); font-size: var(--text-sm); line-height: 1.5; }
+  .next li::before { content: counter(n); display: grid; place-items: center; width: 28px; height: 28px; margin-bottom: var(--space-2); border-radius: 50%; background: var(--surface-2); color: var(--text); font-weight: 600; }
+  .next li b { display: block; color: var(--text); }
+  .safe { display: flex; gap: var(--space-3); align-items: flex-start; max-width: 760px; margin: 0 auto var(--space-10); padding: var(--space-4) var(--space-5); }
+  .safe svg { flex: none; width: 20px; height: 20px; color: var(--accent-text); }
+  .safe p { color: var(--muted); line-height: 1.6; margin: 0; }
+  @media (max-width: 760px) { .paths { grid-template-columns: 1fr; } .next ol { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+</style>
+</head>
+<body>
+<header>
+  <div class="container">
+    <a class="brand" href="/"><span class="logo-mark" data-i="sparkles"></span>Copilot</a>
+    <div class="head-cta">
+      <a class="login" href="/admin">Log in</a>
+      <button class="icon-btn" type="button" data-theme-toggle></button>
+    </div>
+  </div>
+</header>
+
+<main class="container" id="main">
+  <div class="intro">
+    <h1>Try Copilot on your own system</h1>
+    <p>The demo runs on your own API. Connect an MCP server or upload an OpenAPI spec, then chat with your copilot in the playground. Setup takes a few minutes and nothing is written to your system without your approval.</p>
+  </div>
+
+  <div class="paths">
+    <section class="card path" aria-labelledby="mcp-title">
+      <span class="ic" data-i="zap"></span>
+      <h2 id="mcp-title">Connect an MCP server</h2>
+      <p>Paste your server's URL. We sync its tools, sort them by risk and keep every change off until you approve it.</p>
+      <ul>
+        <li>Streamable HTTP or SSE</li>
+        <li>No auth, a key in the URL, bearer token, custom headers or OAuth</li>
+        <li>Large servers: pick the features to import</li>
+      </ul>
+      <a class="btn lg" href="/admin?start=mcp">Connect an MCP server <span data-i="arrowRight"></span></a>
+    </section>
+
+    <section class="card path" aria-labelledby="api-title">
+      <span class="ic" data-i="database"></span>
+      <h2 id="api-title">Upload an OpenAPI spec</h2>
+      <p>Upload your API description and your API's base URL. We discover the records and actions, then test them with read-only calls.</p>
+      <ul>
+        <li>OpenAPI 3.x or Swagger 2.0, JSON or YAML</li>
+        <li>No spec? A Postman collection or an endpoint list works too</li>
+        <li>Your users' own permissions, from your role map</li>
+      </ul>
+      <a class="btn lg" href="/admin?start=api">Upload an OpenAPI spec <span data-i="arrowRight"></span></a>
+    </section>
+  </div>
+
+  <section class="next" aria-labelledby="next-title">
+    <h2 id="next-title">What happens next</h2>
+    <ol>
+      <li><b>Create an account</b>Free while you test, no card.</li>
+      <li><b>Connect</b>Your MCP server or your API and its spec.</li>
+      <li><b>Try it</b>Chat in the playground as any of your roles.</li>
+      <li><b>Go live</b>Paste one script tag into your app.</li>
+    </ol>
+  </section>
+
+  <div class="card safe">
+    <span data-i="shield"></span>
+    <p>Setup only reads. Connection tests send GET requests and read-only tool calls; creates, updates and deletes stay off until you turn them on, and each one asks your user to confirm before it runs.</p>
+  </div>
+</main>
+
+<script>
+  for (const el of document.querySelectorAll("[data-i]")) el.insertAdjacentHTML("afterbegin", UI.icon(el.dataset.i));
+  UI.bindThemeToggles();
+</script>
+</body>
+</html>

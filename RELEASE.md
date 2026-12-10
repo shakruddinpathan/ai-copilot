@@ -14,7 +14,7 @@ The rules behind it are in `CLAUDE.md` ("Rules for working here") and `docs/PROD
 - [ ] Working tree is clean and the branch is up to date with `main` (`git status`, `git pull`).
 - [ ] CI is green for the release commit (GitHub Actions: unit tests, golden `--validate`, self-tests).
 - [ ] `npm test` passes locally.
-- [ ] `npm run build` passes and leaves no diff (`git status` shows nothing new, including `.copilot/manifest.json`).
+- [ ] `npm run build` passes and leaves no diff (`git status` shows nothing new).
 - [ ] `npm run golden` (3 runs, the default) on the production provider:
       `npm run golden -- --provider groq`
   - [ ] every case is **3/3**
@@ -34,6 +34,6 @@ The rules behind it are in `CLAUDE.md` ("Rules for working here") and `docs/PROD
 
 ## After the release
 
-- [ ] Open the deployed widget (`/demo`) and do one read, one confirmed write and one handoff.
+- [ ] Open the deployed test page (`/test.html`, signed in as the admin of a live company) and do one read, one confirmed write and one handoff. Check that `/demo` opens and both of its buttons lead to sign-up.
 - [ ] Check the admin MCP health page and Vercel logs for new errors in the first hour.
 - [ ] If anything is wrong: roll back in Vercel (Deployments → previous → Promote), then add the failure as a golden case before fixing it.

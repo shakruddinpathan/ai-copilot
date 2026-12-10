@@ -11,7 +11,7 @@ const WRITE_NAME = /^(create|update|delete)_/;
 // Keywords for expect.asks_for (English + Hinglish): the field's own name always counts
 const ASK_WORDS = {
   amount: ["amount", "how much", "price", "total", "value", "₹", "kitna", "kitne", "kitni", "rakam"],
-  customer: ["customer", "advertiser", "which company", "who", "client", "contact", "kaun", "kis company", "kiske liye", "kis customer", "grahak"],
+  customer: ["customer", "which company", "who", "client", "contact", "kaun", "kis company", "kiske liye", "kis customer", "grahak"],
   email: ["email", "e-mail", "mail id", "mail", "email id", "email address", "email kya"],
 };
 

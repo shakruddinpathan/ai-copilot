@@ -188,6 +188,8 @@ export async function createApp({ port = Number(process.env.PORT || 3000), model
     const ownBaseUrl = server.listening ? `http://127.0.0.1:${server.address().port}` : publicUrl || `${proto}://${req.headers["x-forwarded-host"] || req.headers.host}`;
     try {
       if (req.method === "GET" && url.pathname === "/") return send(res, 200, await readFile(path.join(HERE, "public/index.html")), "text/html; charset=utf-8");
+      // Public demo: connect your own MCP server or upload your own OpenAPI spec (both lead into the setup wizard)
+      if (req.method === "GET" && (url.pathname === "/demo" || url.pathname === "/demo.html")) return send(res, 200, await readFile(path.join(HERE, "public/demo.html")), "text/html; charset=utf-8");
       // The shared design system assets
       if (req.method === "GET" && url.pathname === "/ui.css") return send(res, 200, await readFile(path.join(HERE, "public/ui.css")), "text/css; charset=utf-8");
       if (req.method === "GET" && url.pathname === "/ui.js") return send(res, 200, await readFile(path.join(HERE, "public/ui.js")), "text/javascript; charset=utf-8");

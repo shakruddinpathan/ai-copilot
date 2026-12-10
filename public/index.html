@@ -232,12 +232,12 @@
   <section class="hero">
     <div class="container">
       <div class="hero-copy">
-        <a class="pill-link" href="/demo">Try the live demo panel <b>Open <span data-i="arrowRight"></span></b></a>
+        <a class="pill-link" href="/demo">Try it on your own MCP server or OpenAPI spec <b>Start <span data-i="arrowRight"></span></b></a>
         <h1>An AI copilot that <span class="grad">actually does the work</span> inside your product</h1>
         <p class="hero-sub">Add one script tag. Your users ask in plain English, and the copilot answers from your docs or performs real actions through your API, with their own permissions.</p>
         <div class="hero-ctas">
           <a class="btn lg" href="/admin">Get started free <span data-i="arrowRight"></span></a>
-          <a class="btn lg secondary" href="/demo">View demo</a>
+          <a class="btn lg secondary" href="/demo">Try the demo</a>
         </div>
         <p class="hero-note">No credit card required · Set up in about 10 minutes</p>
       </div>
@@ -246,15 +246,14 @@
         <div class="mock-bar" aria-hidden="true"><i></i><i></i><i></i><span>app.yourproduct.com/invoices</span></div>
         <div class="mock-body" aria-hidden="true">
           <div class="mock-side">
-            <div><span data-i="zap"></span>Campaigns</div>
-            <div><span data-i="database"></span>Publishers</div>
+            <div><span data-i="database"></span>Contacts</div>
             <div class="on"><span data-i="table"></span>Invoices</div>
             <div><span data-i="inbox"></span>Inbox</div>
           </div>
           <div class="mock-main">
             <h3>Invoices</h3>
             <table>
-              <thead><tr><th>Invoice</th><th>Advertiser</th><th class="hide-sm">Amount</th><th>Status</th></tr></thead>
+              <thead><tr><th>Invoice</th><th>Customer</th><th class="hide-sm">Amount</th><th>Status</th></tr></thead>
               <tbody>
                 <tr><td>#1021</td><td>Northwind</td><td class="hide-sm">$4,200</td><td><span class="badge success">paid</span></td></tr>
                 <tr><td>#1022</td><td>Globex</td><td class="hide-sm">$1,850</td><td><span class="badge warning">unpaid</span></td></tr>
@@ -292,7 +291,7 @@
         <p>No model training and no custom integration code. Point us at your API and docs, then paste one tag.</p>
       </div>
       <div class="steps">
-        <div class="card step"><div class="num">1</div><h3>Connect your API</h3><p>Share your OpenAPI spec. We discover every entity and action automatically and test the connection with read-only calls.</p></div>
+        <div class="card step"><div class="num">1</div><h3>Connect your API or MCP server</h3><p>Upload your OpenAPI spec or connect an MCP server. We discover every action automatically and test the connection with read-only calls.</p></div>
         <div class="card step"><div class="num">2</div><h3>Add your knowledge</h3><p>Crawl your website and help center, upload files or add Q&amp;A snippets. Answers always cite their source.</p></div>
         <div class="card step"><div class="num">3</div><h3>Paste one script tag</h3><p>Drop <code>&lt;script src="…/copilot-widget.js"&gt;</code> into your app. The copilot appears for every signed-in user.</p></div>
       </div>
@@ -322,7 +321,7 @@
       <div class="section-head">
         <span class="eyebrow">Why Copilot</span>
         <h2>Copilot vs a regular chatbot</h2>
-        <p>Most chatbots can only talk. Copilot performs real actions in your panel, safely.</p>
+        <p>Most chatbots can only talk. Copilot performs real actions in your product, safely.</p>
       </div>
       <div class="compare">
         <table>
@@ -355,9 +354,9 @@
       <div class="card sec-visual" aria-label="Example audit log">
         <h3>Audit log</h3>
         <div class="line"><span class="badge success">allowed</span><code>invoices:update #1023</code><span class="hint" style="margin:0">Jane · Finance</span></div>
-        <div class="line"><span class="badge success">allowed</span><code>campaigns:list</code><span class="hint" style="margin:0">Tom · Manager</span></div>
-        <div class="line"><span class="badge danger">denied</span><code>publishers:delete</code><span class="hint" style="margin:0">Ann · Viewer</span></div>
-        <div class="line"><span class="badge warning">pending</span><code>campaigns:update #88</code><span class="hint" style="margin:0">Awaiting confirm</span></div>
+        <div class="line"><span class="badge success">allowed</span><code>contacts:list</code><span class="hint" style="margin:0">Tom · Sales</span></div>
+        <div class="line"><span class="badge danger">denied</span><code>contacts:delete</code><span class="hint" style="margin:0">Ann · Viewer</span></div>
+        <div class="line"><span class="badge warning">pending</span><code>invoices:mark_paid #1025</code><span class="hint" style="margin:0">Awaiting confirm</span></div>
       </div>
     </div>
   </section>
@@ -414,7 +413,7 @@
       <div class="cta">
         <h2>Give your users a copilot that gets things done</h2>
         <p>Set up in minutes. Free while you test.</p>
-        <div class="hero-ctas"><a class="btn lg" href="/admin">Get started free</a><a class="btn lg secondary" href="/demo">View demo</a></div>
+        <div class="hero-ctas"><a class="btn lg" href="/admin">Get started free</a><a class="btn lg secondary" href="/demo">Try the demo</a></div>
       </div>
     </div>
   </section>
@@ -427,7 +426,7 @@
       <p style="max-width:320px">The AI copilot that answers questions and takes real actions in your SaaS.</p>
     </div>
     <div><h4>Product</h4><ul><li><a href="#features">Features</a></li><li><a href="#pricing">Pricing</a></li><li><a href="#security">Security</a></li></ul></div>
-    <div><h4>Try it</h4><ul><li><a href="/demo">Demo panel</a></li><li><a href="/test.html">Test website</a></li><li><a href="/admin">Admin</a></li></ul></div>
+    <div><h4>Try it</h4><ul><li><a href="/demo">Demo</a></li><li><a href="/test.html">Test website</a></li><li><a href="/admin">Admin</a></li></ul></div>
     <div><h4>Resources</h4><ul><li><a href="#faq">FAQ</a></li><li><a href="#how">How it works</a></li><li><a href="mailto:hello@example.com">Contact</a></li></ul></div>
     <div class="foot-bottom"><span>© 2026 Copilot. All rights reserved.</span><span>Made for SaaS teams</span></div>
   </div>

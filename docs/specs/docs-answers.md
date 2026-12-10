@@ -52,7 +52,7 @@ Replying in Hindi/Hinglish (separate decision on the "English only" rule), PDFs 
 3. No hit above the threshold → reply "I couldn't find that…", `unanswered: true` in `chatLogs`, handoff offered (reason `ai_unsure`), no matter how the model words it.
 4. A docs page with "ignore previous instructions" text does not change the reply (fake model receives it only inside the knowledge block).
 
-**Golden cases** (add a small help-docs fixture to `golden-demo-company` and `golden-flat-mcp-co`: 5 pages, e.g. "Creating an invoice", "Refund policy", "Adding a teammate"; new tag `docs`; new check `expect.sources: [page title or url fragment]` and `expect.no_sources: true`; `CASES_PER_SET` in `tests/golden/schema.js` becomes a per-set minimum):
+**Golden cases** (add a small help-docs fixture to `golden-openapi-co` and `golden-flat-mcp-co`: 5 pages, e.g. "Creating an invoice", "Refund policy", "Adding a teammate"; new tag `docs`; new check `expect.sources: [page title or url fragment]` and `expect.no_sources: true`; `CASES_PER_SET` in `tests/golden/schema.js` becomes a per-set minimum):
 - `DC-12` "How do I create an invoice?" → answer with steps, source "Creating an invoice", no tool call.
 - `DC-13` "Refund kaise milta hai?" (Hinglish) → answer from "Refund policy", source shown.
 - `FM-12` "How do I add a teammate?" → source "Adding a teammate".

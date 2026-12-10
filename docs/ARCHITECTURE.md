@@ -9,13 +9,13 @@ Sizes are line counts; many files use long lines, so bytes are given where it ma
 2. A company onboards in a wizard (`lib/saas/onboarding.js`): connects a REST API (OpenAPI/Postman → `lib/copilot/discovery.js`, `parsers.js`, `spec-import.js`) and/or MCP servers (`lib/mcp/*`), approves actions (`lib/saas/ai-actions.js`) and goes live with a site key.
 3. End users chat; the agent loop (`lib/copilot/agent.js`) lets an LLM (Groq or Ollama via `lib/ai/provider.js`) call 7 generic API tools (`lib/copilot/tools.js`) and selected MCP tools (`lib/copilot/mcp-runtime.js`), with permission checks and confirmation before writes.
 4. Knowledge answers come from crawled website/docs/Q&A (`lib/saas/knowledge.js`); unresolved chats hand off to a human inbox (`lib/saas/inbox.js`) with email.
-5. All data is in Postgres (Neon) as JSON rows per tenant, but is loaded fully into process memory and synced per request (`lib/saas/pg-store.js`). A demo "Ad Panel" host app is bundled in the same server.
+5. All data is in Postgres (Neon) as JSON rows per tenant, but is loaded fully into process memory and synced per request (`lib/saas/pg-store.js`). (The demo "Ad Panel" host app that used to be bundled in the same server was removed on 2026-12-11; see "Vendor- / demo-specific code" below.)
 
 ## 2. Folder and module map
 
 | Path | Job |
 |---|---|
-| `server.js` (387 lines, 31 KB) | `createApp()`: static files, cron, MCP OAuth callback, admin API dispatch, demo panel API, `/copilot/*` (site key, CORS, rate limits, identity, chat orchestration, handoff decisions, chat logs) |
+| `server.js` (387 lines, 31 KB) | `createApp()`: static files, cron, MCP OAuth callback, admin API dispatch, `/copilot/*` (site key, CORS, rate limits, identity, chat orchestration, handoff decisions, chat logs) |
 | `api/index.js` | Vercel entry wrapping `createApp()` |
 | `vercel.json` | Rewrites, CSP/security headers, daily cron `/cron/knowledge` |
 | `lib/load-env.js` | `.env` loading (first import of `server.js`) |
@@ -42,16 +42,15 @@ Sizes are line counts; many files use long lines, so bytes are given where it ma
 | `lib/saas/widget.js`, `identity-token.js` | Widget settings, legacy HMAC identity, HS256 JWT end-user tokens, test tokens |
 | `lib/saas/store.js`, `pg-store.js`, `migrations.js` | Tenant-scoped in-memory store; Postgres load/pull/flush; migration runner |
 | `lib/saas/auth.js`, `google-auth.js`, `password-reset.js`, `secrets.js`, `rate-limit.js`, `domains.js`, `security-headers.js`, `mailer.js`, `analytics.js`, `ai-settings.js`, `assistant.js`, `background.js` | Admin auth, OAuth, encryption, Postgres rate limiter, allowed domains, headers, SMTP, analytics, persona settings, setup helper, `waitUntil` |
-| `lib/panel-api.js`, `panel-models.js`, `demo-seed.js`, `openapi.json` | Bundled demo host app + seed |
 | `public/admin.html` (2,253 lines, **221 KB**, inline JS) | Entire admin SPA |
 | `public/copilot-widget.js` (645, 41 KB) | Shadow-DOM widget |
-| `public/index.html`, `demo.html`, `test.html`, `ui.*` | Landing, demo panel, test page, shared styles |
+| `public/index.html`, `demo.html`, `test.html`, `ui.*` | Landing, public demo (connect an MCP server / upload an OpenAPI spec → sign-up), test page, shared styles |
 | `migrations/001–007` | Schema |
-| `scripts/` | `discover`, `migrate`, `seed`, `e2e` (live model), `mcp-crawl` |
+| `scripts/` | `discover`, `migrate`, `e2e` (live model, OpenAPI mock), `mcp-crawl` |
 | `step1-chat.mjs` | Leftover provider smoke script (`npm run step1`) |
 | `test/` (35 files, 264 tests) | `node:test` + PGlite + mock MCP servers |
 | `test-fixtures/` | OpenAPI fixtures + manual checklist |
-| `.copilot/manifest.json` | Generated demo manifest, rewritten by `npm run build` |
+| `.copilot/manifest.json` | Local output of `npm run discover` (gitignored) |
 
 ## 3. Architecture diagram
 
@@ -60,7 +59,7 @@ flowchart LR
   subgraph Browser
     W[Widget<br/>copilot-widget.js]
     A[Admin SPA<br/>admin.html]
-    D[Demo panel / test page]
+    D[Demo page / test page]
   end
   subgraph Server["Node server (server.js → api/index.js on Vercel)"]
     R[Router createApp]
@@ -73,7 +72,6 @@ flowchart LR
     MS[MCP client + crawler<br/>service.js, crawler.js,<br/>classify.js, grouping.js]
     PERM[Permissions<br/>permissions.js, ai-actions.js,<br/>identity-token.js, widget.js]
     ST[Store<br/>store.js in-memory cache]
-    PANEL[Demo host API<br/>panel-api.js]
   end
   LLM[(Groq / Ollama<br/>provider.js)]
   PG[(Postgres / Neon<br/>JSON rows per tenant)]
@@ -97,7 +95,6 @@ flowchart LR
   AG & ON & KN & MS --> LLM
   IB --> SMTP
   AA --> G
-  R --> PANEL
   AA & AG & MS & IB & KN --> ST
   ST -- load / pull / flush --> PG
 ```
@@ -108,7 +105,7 @@ Every table except `tenants` has `PRIMARY KEY (tenant_id, id)`, `tenant_id REFER
 
 | Table (store name) | Key contents | Relations | Scoped |
 |---|---|---|---|
-| tenants | name, slug, demo, plan | — | is the company |
+| tenants | name, slug, plan, internal | — | is the company |
 | admins / admin_sessions | email, role (owner/agent), scrypt hash / session token hash | session → admin | yes |
 | api_keys | hashed site key, allowedDomains, revokedAt | — | yes |
 | settings | assistant persona, widget, apiBaseUrl, identity secret (encrypted), debug | — | yes |
@@ -126,7 +123,6 @@ Every table except `tenants` has `PRIMARY KEY (tenant_id, id)`, `tenant_id REFER
 | mcp_tools (005) | tool schema, risk, enabled, params, check, origin/via, group | → connection | yes |
 | emails | outbound email log | — | yes |
 | password_resets, rate_limits (003) | raw SQL tables outside the store | reset → tenant | resets yes; rate limits keyed by string |
-| demo_users, demo_advertisers, demo_publishers, demo_campaigns, demo_invoices | Demo Ad Panel data | — | yes (demo tenant only), but listed in core `TABLES` |
 
 Runtime model (`lib/saas/pg-store.js`): on cold start **all non-deleted rows of all tenants** are loaded into memory; every request runs `pull()` (a 26-table `UNION ALL` on `updated_at`) and `flush()` before the response ends. Last write wins per row.
 
@@ -193,6 +189,7 @@ Status from code + automated tests; nothing was run against a live model or real
 - Model fallback that retries with simplified schemas, then drops MCP tools (`agent.js:88-97`) hides real schema problems.
 
 ### Vendor- / demo-specific code in the generic product
+**Demo items resolved 2026-12-11** (branch `remove-demo-panel`): the panel routes, tables (migration `008_drop_demo_panel` drops them; the old demo tenant is kept but marked `internal` with its site keys revoked), seeding, default credentials, `tenant.demo` behaviour, discover-in-build and the demo prompt example are gone. Spec support is tested against `tests/golden/mocks/openapi-mock/` (test-only). Findings below are kept as the original audit record.
 - The demo host app is wired into the production router: `/panel-data`, `/demo-users` (returns the panel users' static bearer tokens), `/demo-identity`, `/openapi.json` (`server.js:191-239`).
 - Demo tables are in the core `TABLES` list and SQL map (`store.js:8-9`, `pg-store.js:17`).
 - Demo tenant is seeded on every start unless `SEED_DEMO=0`, with default admin `demo@example.com` / `demo-password` if env vars are unset (`demo-seed.js:40`, `server.js:74`).
@@ -240,7 +237,7 @@ Status from code + automated tests; nothing was run against a live model or real
 | Rate limits per company and per user | partial | per site key / IP / day (`server.js:274`), admin per IP/email; none per end user or per tenant AI spend |
 | Audit log: who, what, when, result | pass | `audit_log`, `tool_calls`, `admin-api.js:78-90` |
 | SSRF protection (implied by secure) | partial | MCP: DNS-aware guard; API base URL + knowledge crawl: hostname regex in production only, redirects followed |
-| Default credentials in production | **risk / unknown** | demo admin `demo-password` unless `DEMO_PASSWORD` set; `/demo-users` exposes panel tokens |
+| Default credentials in production | **risk / unknown** | demo admin `demo-password` unless `DEMO_PASSWORD` set; `/demo-users` exposes panel tokens (resolved 2026-12-11: demo seeding and routes removed) |
 | Privacy policy, DPA, DPDP Act | **fail** | not in repo |
 | Data deletion on request, retention period | **fail** | no tenant/user deletion or retention jobs; `chat_logs`, `messages`, `tool_calls` grow forever |
 | Reply < 6 s, streaming | unknown / partial | no measurement; NDJSON status only |
@@ -277,7 +274,7 @@ Status from code + automated tests; nothing was run against a live model or real
 | `lib/saas/mcp.js`, `onboarding.js`, `training.js` | REFACTOR | Split view-model building from actions | M |
 | `lib/saas/knowledge.js` | REFACTOR | Use shared SSRF fetch; embeddings provider for production (Groq has none) | S |
 | `lib/saas/inbox.js`, `analytics.js`, `widget.js`, `identity-token.js`, `auth.js`, `google-auth.js`, `password-reset.js`, `rate-limit.js`, `plans.js` | KEEP | Focused and tested; drop legacy HMAC later | S |
-| `lib/panel-api.js`, `panel-models.js`, `demo-seed.js` | REFACTOR | Move to a separate demo host (own entry or `demo/`), out of the product router and core tables | M |
+| `lib/panel-api.js`, `panel-models.js`, `demo-seed.js` | REFACTOR | Done 2026-12-11: removed from the product (no separate demo host; tests use the OpenAPI mock) | — |
 | `public/admin.html` | REBUILD (gradually) | 221 KB inline SPA; split into per-screen ES modules (no bundler needed) | L |
 | `public/copilot-widget.js` | KEEP | Focused; add browser smoke test | S |
 | `scripts/e2e.js`, `step1-chat.mjs` | REBUILD / delete | Replace with the golden suite runner | S |
@@ -285,7 +282,7 @@ Status from code + automated tests; nothing was run against a live model or real
 ### Target architecture
 
 ```
-public/            widget/ , admin/ (one ES module per screen), demo/ (separate)
+public/            widget/ , admin/ (one ES module per screen)
 api/index.js       Vercel entry → http/router.js
 lib/http/          router.js, copilot-routes.js, admin-routes/*.js, cron.js, middleware (site key, CORS, rate limit, identity)
 lib/identity/      end-user token, admin auth, sessions, roles (owner/admin/agent) checked in middleware
@@ -299,17 +296,16 @@ lib/knowledge/     sources, crawl (guarded fetch), search, embeddings provider
 lib/inbox/, lib/analytics/
 lib/data/          repo API per table, tenant-scoped SQL per request, RLS (SET app.tenant_id), migrations
 lib/shared/        text utils (norm, words, singular), url-guard, secrets, errors, logger
-demo/              Ad Panel host app + seed, separate entry; never imported by lib/
 tests/golden/      YAML conversations + npm run golden (real provider, 3 retries, pass rate)
 ```
 
-Boundaries: `http` → services only; services → `data` only through the repo API; `actions` never talks to the model; `agent` never calls adapters directly; `demo/` is a client of the public API.
+Boundaries: `http` → services only; services → `data` only through the repo API; `actions` never talks to the model; `agent` never calls adapters directly.
 
 ### Order of work (each step keeps the app working)
 
 1. **Commit and baseline.** Commit the current uncommitted MCP work in small commits; fix `scripts/e2e.js` or replace it with `npm run golden` (PRODUCT.md week 1) so there is a pass-rate baseline. (S)
 2. **Close the urgent safety gaps.** Timeout + shared `url-guard`/guarded fetch for `createHttp`, `apiBaseUrl` and the knowledge crawler; refuse default demo credentials and skip demo seeding when `NODE_ENV=production` unless explicitly enabled; fail the response (or retry) when `store.flush()` fails; add an error monitor. (S)
-3. **Move the demo out.** Demo routes/tables/seed into `demo/` with its own entry; production router has no demo paths; a new tenant has no demo data. Golden suite still green. (M)
+3. **Move the demo out.** *(Done 2026-12-11: the panel was removed instead of moved.)* Demo routes/tables/seed into `demo/` with its own entry; production router has no demo paths; a new tenant has no demo data. Golden suite still green. (M)
 4. **One policy function.** Extract `decide(user, action)` used by both runtimes; delete the duplicated checks one by one with tests unchanged. (M)
 5. **One action pipeline.** Run API tools through `params.js`-style assembly + reference lookup + preview, with HTTP and MCP adapters; remove duplicated lookup/summary code. (M)
 6. **Language.** Remove "English only"; reply in the user's language; Hinglish golden cases; multilingual handoff words. (S)
