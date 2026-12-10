@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { createApp, DEMO_KEY } from "../server.js";
+import { createApp } from "../server.js";
+import { setupApiCompany, API_KEY, API_EMAIL, API_PASSWORD } from "./helpers/api-company.js";
 import { createPgStore } from "../lib/saas/pg-store.js";
 
 const SPEC = { openapi: "3.0.0", info: { title: "Helpdesk" }, paths: {
@@ -14,13 +15,15 @@ const SPEC = { openapi: "3.0.0", info: { title: "Helpdesk" }, paths: {
 }, components: { schemas: { Ticket: { type: "object", properties: { id: { type: "integer" }, subject: { type: "string" } }, required: ["subject"] } } } };
 
 let app, base, dataDir, pg;
+let apiCo;
 before(async () => {
   dataDir = await mkdtemp(path.join(tmpdir(), "tenancy-"));
   pg = new PGlite();
   app = await createApp({ pgClient: pg, model: async () => ({ content: "ok" }), dataDir });
   base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
+  apiCo = await setupApiCompany(app);
 });
-after(() => app.server.close());
+after(() => { apiCo?.stop(); app.server.close(); });
 
 // Minimal cookie-keeping client per tenant admin
 function client() {
@@ -94,9 +97,9 @@ test("copilot routes resolve the tenant from the widget key", async () => {
   assert.equal((await acme("PATCH", "/ai-actions", { ids: [(await acme("GET", "/ai-actions")).body.actions.find((a) => a.risk === "read").id], allowAnonymous: true })).status, 200);
   assert.deepEqual(Object.keys((await copilot(acmeKey, "GET", "/manifest")).body.entities), ["ticket"]);
   assert.deepEqual(Object.keys((await copilot(globexKey, "GET", "/manifest")).body.entities), []);
-  const demoManifest = await fetch(base + "/copilot/manifest", { headers: { origin: base, "x-copilot-key": DEMO_KEY, authorization: "Bearer admin-token" } }).then((r) => r.json());
-  assert.ok(Object.keys(demoManifest.entities).includes("invoice"), "the demo key resolves the demo company");
-  // A non-demo tenant never falls back to this server's demo API
+  const booksManifest = await fetch(base + "/copilot/manifest", { headers: { origin: base, "x-copilot-key": API_KEY, authorization: "Bearer admin-token" } }).then((r) => r.json());
+  assert.ok(Object.keys(booksManifest.entities).includes("invoice"), "each key resolves its own company");
+  // A company without an API URL never falls back to another company's or this server's API
   const g = await copilot(globexKey, "POST", "/chat", { message: "list invoices" });
   assert.equal(g.status, 503);
 });
@@ -109,13 +112,13 @@ test("revoked keys stop working", async () => {
 });
 
 test("chat logs and audit are scoped to the tenant that owns the key", async () => {
-  const r = await fetch(base + "/copilot/chat", { method: "POST", headers: { "content-type": "application/json", "x-copilot-key": DEMO_KEY, authorization: "Bearer admin-token", origin: base }, body: JSON.stringify({ message: "hello", sessionId: "s1" }) });
+  const r = await fetch(base + "/copilot/chat", { method: "POST", headers: { "content-type": "application/json", "x-copilot-key": API_KEY, authorization: "Bearer admin-token", origin: base }, body: JSON.stringify({ message: "hello", sessionId: "s1" }) });
   assert.equal(r.status, 200);
-  const demo = app.store.tenant(app.demoTenant.id);
-  assert.ok(demo.all("chatLogs").some((l) => l.text === "hello" && l.role === "user"));
+  const books = app.store.tenant(apiCo.tenantId);
+  assert.ok(books.all("chatLogs").some((l) => l.text === "hello" && l.role === "user"));
   assert.deepEqual((await acme("GET", "/chat-logs")).body, []);
   assert.deepEqual((await globex("GET", "/chat-logs")).body, []);
-  assert.deepEqual((await acme("GET", "/audit")).body.filter((e) => e.kind !== "setup" && e.kind !== "ai-action"), [], "no copilot activity from the demo key reaches Acme");
+  assert.deepEqual((await acme("GET", "/audit")).body.filter((e) => e.kind !== "setup" && e.kind !== "ai-action"), [], "no copilot activity from another company's key reaches Acme");
 });
 
 test("store: scoped queries cannot read or write other tenants' rows", () => {
@@ -139,8 +142,11 @@ test("data persists across restarts", async () => {
   assert.ok(reloaded.findAdminByEmail("gus@globex.test"));
 });
 
-test("restarting reuses the seeded demo tenant instead of creating another", async () => {
+test("restarting reloads the same companies instead of creating new ones", async () => {
+  await app.store.flush();
+  const count = app.store.tenantIds().length;
   const again = await createApp({ pgClient: pg, model: async () => ({ content: "ok" }), dataDir });
-  assert.equal(again.demoTenant.id, app.demoTenant.id);
+  assert.equal(again.store.tenantIds().length, count);
+  assert.equal(again.store.findTenantBySlug("books").id, apiCo.tenantId);
   again.server.close();
 });

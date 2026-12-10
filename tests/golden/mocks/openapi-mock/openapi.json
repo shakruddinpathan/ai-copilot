@@ -247,6 +247,7 @@
           "id": { "type": "integer", "readOnly": true },
           "number": { "type": "string", "readOnly": true, "description": "Invoice number, e.g. INV-1001" },
           "contactId": { "type": "integer", "description": "The customer (contact) billed" },
+          "ccContactIds": { "type": "array", "items": { "type": "integer" }, "x-ref": "Contact", "description": "Other contacts who get a copy of the invoice" },
           "amount": { "type": "number", "minimum": 0.01, "description": "Amount in INR" },
           "month": { "type": "string", "description": "Billing month, e.g. 2026-12" },
           "status": { "type": "string", "enum": ["unpaid", "paid", "overdue", "cancelled"], "default": "unpaid" },
@@ -259,6 +260,7 @@
         "required": ["contactId", "amount"],
         "properties": {
           "contactId": { "type": "integer", "description": "The customer (contact) billed" },
+          "ccContactIds": { "type": "array", "items": { "type": "integer" }, "x-ref": "Contact", "description": "Other contacts who get a copy of the invoice" },
           "amount": { "type": "number", "minimum": 0.01, "description": "Amount in INR" },
           "month": { "type": "string", "description": "Billing month, e.g. 2026-12" },
           "status": { "type": "string", "enum": ["unpaid", "paid", "overdue", "cancelled"], "default": "unpaid" }
@@ -268,6 +270,7 @@
         "type": "object",
         "properties": {
           "contactId": { "type": "integer", "description": "The customer (contact) billed" },
+          "ccContactIds": { "type": "array", "items": { "type": "integer" }, "x-ref": "Contact", "description": "Other contacts who get a copy of the invoice" },
           "amount": { "type": "number", "minimum": 0.01, "description": "Amount in INR" },
           "month": { "type": "string", "description": "Billing month, e.g. 2026-12" },
           "status": { "type": "string", "enum": ["unpaid", "paid", "overdue", "cancelled"] }

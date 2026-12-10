@@ -1,4 +1,4 @@
-// Discovery without an OpenAPI spec: a pasted endpoint list or a Postman collection; and the demo's served spec.
+// Discovery without an OpenAPI spec: a pasted endpoint list or a Postman collection; and a served spec (the OpenAPI mock).
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp } from "node:fs/promises";
@@ -8,6 +8,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { createApp } from "../server.js";
 import { endpointsToOpenApi, postmanToOpenApi, normalizePath, SpecImportError } from "../lib/copilot/spec-import.js";
 import { buildManifest } from "../lib/copilot/discovery.js";
+import { startOpenapiMock } from "../tests/golden/mocks/openapi-mock/server.js";
 
 let app, base, cookie = "";
 const admin = async (method, p, body) => {
@@ -46,25 +47,28 @@ before(async () => {
 });
 after(() => app.server.close());
 
-test("the demo Ad Panel spec is served at /openapi.json and covers every route", async () => {
-  const r = await fetch(base + "/openapi.json");
-  assert.equal(r.status, 200);
-  assert.match(r.headers.get("content-type"), /application\/json/);
-  const spec = await r.json();
-  assert.match(spec.openapi, /^3\./);
-  const ops = Object.entries(spec.paths).flatMap(([p, o]) => Object.keys(o).map((m) => `${m.toUpperCase()} ${p}`));
-  assert.equal(ops.length, 22);
-  for (const res of ["advertisers", "publishers", "campaigns", "invoices"]) {
-    for (const op of [`GET /api/${res}`, `POST /api/${res}`, `GET /api/${res}/{id}`, `PATCH /api/${res}/{id}`, `DELETE /api/${res}/{id}`]) assert.ok(ops.includes(op), op);
-  }
-  assert.ok(ops.includes("POST /api/invoices/{id}/mark-paid") && ops.includes("GET /api/me"));
-  assert.deepEqual(spec.components.schemas.Invoice.properties.status.enum, ["unpaid", "paid", "overdue", "cancelled"]);
-  const m = await manifestOf(spec);
-  assert.deepEqual(Object.keys(m.entities).sort(), ["advertiser", "campaign", "invoice", "publisher"]);
-  assert.equal(m.entities.invoice.actions.mark_paid.kind, "custom");
-  assert.equal(m.entities.invoice.actions.mark_paid.permission, "invoices:mark_paid");
-  assert.equal(m.entities.campaign.fields.advertiserId.ref, "advertiser");
-  assert.equal(m.auth.meEndpoint, "/api/me");
+test("the OpenAPI mock's spec is served at /openapi.json and covers every route", async () => {
+  const host = await startOpenapiMock();
+  try {
+    const r = await fetch(host.url + "/openapi.json");
+    assert.equal(r.status, 200);
+    assert.match(r.headers.get("content-type"), /application\/json/);
+    const spec = await r.json();
+    assert.match(spec.openapi, /^3\./);
+    const ops = Object.entries(spec.paths).flatMap(([p, o]) => Object.keys(o).filter((m) => m !== "parameters").map((m) => `${m.toUpperCase()} ${p}`));
+    assert.equal(ops.length, 12);
+    for (const res of ["contacts", "invoices"]) {
+      for (const op of [`GET /api/${res}`, `POST /api/${res}`, `GET /api/${res}/{id}`, `PATCH /api/${res}/{id}`, `DELETE /api/${res}/{id}`]) assert.ok(ops.includes(op), op);
+    }
+    assert.ok(ops.includes("POST /api/invoices/{id}/mark-paid") && ops.includes("GET /api/me"));
+    assert.deepEqual(spec.components.schemas.Invoice.properties.status.enum, ["unpaid", "paid", "overdue", "cancelled"]);
+    const m = await manifestOf(spec);
+    assert.deepEqual(Object.keys(m.entities).sort(), ["contact", "invoice"]);
+    assert.equal(m.entities.invoice.actions.mark_paid.kind, "custom");
+    assert.equal(m.entities.invoice.actions.mark_paid.permission, "invoices:mark_paid");
+    assert.equal(m.entities.invoice.fields.contactId.ref, "contact");
+    assert.equal(m.auth.meEndpoint, "/api/me");
+  } finally { await host.stop(); }
 });
 
 test("endpoint list → OpenAPI → manifest", async () => {

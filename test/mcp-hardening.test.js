@@ -9,7 +9,8 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
-import { createApp, DEMO_KEY } from "../server.js";
+import { createApp } from "../server.js";
+import { setupApiCompany, API_KEY, API_EMAIL, API_PASSWORD } from "./helpers/api-company.js";
 import { toModelSchema, validate } from "../lib/mcp/schema.js";
 import { formatResult, aliasMap } from "../lib/copilot/mcp-runtime.js";
 
@@ -132,10 +133,10 @@ async function admin(method, p, body) {
 }
 let sid = 0;
 async function chat(message, { session = `h${++sid}`, confirm } = {}) {
-  const r = await fetch(`${base}/copilot/chat`, { method: "POST", headers: { authorization: "Bearer admin-token", "content-type": "application/json", "x-copilot-key": DEMO_KEY, origin: base }, body: JSON.stringify({ message, sessionId: session, ...(confirm !== undefined && { confirm }) }) });
+  const r = await fetch(`${base}/copilot/chat`, { method: "POST", headers: { authorization: "Bearer admin-token", "content-type": "application/json", "x-copilot-key": API_KEY, origin: base }, body: JSON.stringify({ message, sessionId: session, ...(confirm !== undefined && { confirm }) }) });
   return r.json();
 }
-const db = () => app.store.tenant(app.demoTenant.id);
+const db = () => app.store.tenant(apiCo.tenantId);
 const toolRow = (connId, name) => db().get("mcpTools", { connectionId: connId, name });
 async function addServer(name, url) {
   const c = (await admin("POST", "/onboarding/mcp", { name, serverUrl: url })).body;
@@ -144,17 +145,19 @@ async function addServer(name, url) {
   return t.body;
 }
 
+let apiCo;
 before(async () => {
   process.env.ALLOW_LOCAL_MCP = "true";
   const [b, s, h] = [await mockServer(billing), await mockServer(support), await mockServer(huge)];
   app = await createApp({ pgClient: new PGlite(), model, dataDir: await mkdtemp(path.join(tmpdir(), "mcp-hard-")), rateLimits: { chatPerClient: { limit: 1000, windowMs: 60_000 } } });
   base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
-  assert.equal((await admin("POST", "/login", { email: process.env.DEMO_EMAIL || "demo@example.com", password: process.env.DEMO_PASSWORD || "demo-password" })).status, 200);
+  apiCo = await setupApiCompany(app);
+  assert.equal((await admin("POST", "/login", { email: API_EMAIL, password: API_PASSWORD })).status, 200);
   conns.billing = await addServer("Billing", b);
   conns.support = await addServer("Support", s);
   conns.huge = await addServer("Metrics", h);
 });
-after(() => { app.server.close(); for (const s of servers) s.close(); });
+after(() => { apiCo?.stop(); app.server.close(); for (const s of servers) s.close(); });
 
 test("odd tool definitions sync safely: no annotations/title, long descriptions, empty, deep and unusual schemas", () => {
   const notes = toolRow(conns.billing.id, "notes");

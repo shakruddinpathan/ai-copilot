@@ -2,7 +2,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
@@ -11,12 +11,13 @@ import { createMemoryStore } from "../lib/saas/store.js";
 const createStore = () => createMemoryStore({}, () => {});
 import { markMilestone, timingFor, timingReport } from "../lib/saas/onboarding-timing.js";
 import { signJwt } from "../lib/saas/identity-token.js";
+import { startOpenapiMock, SPEC_TEXT } from "../tests/golden/mocks/openapi-mock/server.js";
 
-let app, base, spec, mcp, mcpUrl;
-// "show campaigns" makes the model look records up (a successful action); anything else is small talk
+let app, base, spec, mcp, mcpUrl, host;
+// "show invoices" makes the model look records up (a successful action); anything else is small talk
 const model = async (messages) => {
   const last = messages.at(-1);
-  return last.role === "user" && /campaigns/.test(last.content) ? { content: "", tool_calls: [{ function: { name: "search_records", arguments: { entity: "campaign" } } }] } : { content: "Hi" };
+  return last.role === "user" && /invoices/.test(last.content) ? { content: "", tool_calls: [{ function: { name: "search_records", arguments: { entity: "invoice" } } }] } : { content: "Hi" };
 };
 before(async () => {
   process.env.ALLOW_LOCAL_MCP = "true";
@@ -35,9 +36,10 @@ before(async () => {
   mcpUrl = `http://127.0.0.1:${mcp.address().port}/mcp`;
   app = await createApp({ pgClient: new PGlite(), model, dataDir: await mkdtemp(path.join(tmpdir(), "timing-")) });
   base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
-  spec = await readFile(new URL("../openapi.json", import.meta.url), "utf8");
+  spec = SPEC_TEXT;
+  host = await startOpenapiMock();
 });
-after(() => { app.server.close(); mcp.close(); });
+after(() => { app.server.close(); mcp.close(); host.stop(); });
 
 async function signup(company, email) {
   let cookie = "";
@@ -64,13 +66,13 @@ test("an API company records every step, once, and the first go-live time never 
   assert.ok(t.milestones.every((m) => m.at === null));
   assert.equal(t.minutesToLive, null);
 
-  await acme("PATCH", "/onboarding/company", { companyName: "Acme", productName: "AdPanel", websiteUrl: "https://acme.test" });
-  await acme("PATCH", "/onboarding/connection", { baseUrl: base, authType: "bearer", credentials: { token: "admin-token" } });
+  await acme("PATCH", "/onboarding/company", { companyName: "Acme", productName: "Acme Books", websiteUrl: "https://acme.test" });
+  await acme("PATCH", "/onboarding/connection", { baseUrl: host.url, authType: "bearer", credentials: { token: "admin-token" } });
 
   // A failed discovery is counted, and a later success doesn't forget it
-  await acme("PATCH", "/onboarding/connection", { baseUrl: base, authType: "bearer", credentials: { token: "" }, specText: "{ not a spec" });
+  await acme("PATCH", "/onboarding/connection", { baseUrl: host.url, authType: "bearer", credentials: { token: "" }, specText: "{ not a spec" });
   assert.equal((await acme("POST", "/onboarding/discover", {})).status, 422);
-  await acme("PATCH", "/onboarding/connection", { baseUrl: base, authType: "bearer", credentials: { token: "" }, specText: spec, specName: "openapi.json" });
+  await acme("PATCH", "/onboarding/connection", { baseUrl: host.url, authType: "bearer", credentials: { token: "" }, specText: spec, specName: "openapi.json" });
   assert.equal((await acme("POST", "/onboarding/discover", {})).status, 200);
 
   // Turning on a read action is not an approval; turning on a write is
@@ -82,7 +84,7 @@ test("an API company records every step, once, and the first go-live time never 
   assert.equal((await acme("PATCH", "/ai-actions", { ids: [write.id], enabled: true })).status, 200);
 
   const { secret } = (await acme("POST", "/widget/identity/secret", {})).body;
-  await acme("PUT", "/onboarding/permissions", { mode: "roles", meEndpoint: "/api/me", roles: { admin: ["campaign:list"] } });
+  await acme("PUT", "/onboarding/permissions", { mode: "roles", meEndpoint: "/api/me", roles: { admin: ["invoice:list"] } });
   const token = signJwt({ user_id: "u1", name: "Uma", role: "admin", exp: Math.floor(Date.now() / 1000) + 600 }, secret);
   assert.equal((await acme("POST", "/widget/identity/verify", { token })).body.valid, true);
   assert.equal((await acme("POST", "/onboarding/playground", { message: "hello" })).status, 200);
@@ -111,18 +113,18 @@ test("an API company records every step, once, and the first go-live time never 
   };
   const visitor = { "x-copilot-key": live.body.siteKey, origin: "https://acme.test", "x-copilot-user-token": token };
   const { userToken } = (await acme("POST", "/test-identity", { role: "admin" })).body;
-  const tried = await chat("show campaigns", { origin: base, "x-copilot-user-token": userToken });
+  const tried = await chat("show invoices", { origin: base, "x-copilot-user-token": userToken });
   assert.equal(tried.body.actions?.[0]?.ok, true, JSON.stringify(tried.body));
   assert.equal((await chat("hello", visitor)).status, 200);
   assert.equal(at(await timing(acme), "workingAt"), null);
-  const real = await chat("show campaigns", visitor);
+  const real = await chat("show invoices", visitor);
   assert.equal(real.body.actions?.[0]?.ok, true, JSON.stringify(real.body));
   assert.equal(typeof (await timing(acme)).minutesToWorking, "number");
 
   const first = at(t, "liveAt");
   await new Promise((r) => setTimeout(r, 5));
   await acme("POST", "/onboarding/go-live", {});
-  await acme("PATCH", "/onboarding/company", { companyName: "Acme", productName: "AdPanel 2", websiteUrl: "https://acme.test" });
+  await acme("PATCH", "/onboarding/company", { companyName: "Acme", productName: "Acme Books 2", websiteUrl: "https://acme.test" });
   assert.equal(at(await timing(acme), "liveAt"), first);
   assert.equal(at(await timing(acme), "companyAt"), at(t, "companyAt"));
 

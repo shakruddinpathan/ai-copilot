@@ -17,6 +17,7 @@ try {
   assert.deepEqual(Object.keys(manifest.entities).sort(), ["contact", "invoice"]);
   assert.equal(manifest.entities.invoice.actions.mark_paid.permission, "invoices:mark_paid");
   assert.equal(manifest.entities.invoice.fields.contactId.ref, "contact");
+  assert.deepEqual([manifest.entities.invoice.fields.ccContactIds.ref, manifest.entities.invoice.fields.ccContactIds.many], ["contact", true]);
   assert.equal(manifest.auth.meEndpoint, "/api/me");
   assert.equal((await fetch(mock.url + "/openapi.json").then((r) => r.json())).info.title, "Books API");
 
@@ -36,6 +37,7 @@ try {
   const paid = await call("POST", "/api/invoices/1/mark-paid", "finance-token");
   assert.equal(paid.body.status, "paid");
   assert.equal((await call("POST", "/api/invoices/1/mark-paid", "finance-token")).status, 409);
+  assert.equal((await call("PATCH", "/api/invoices/1", "finance-token", { ccContactIds: [9] })).status, 422);
   assert.equal((await call("PATCH", "/api/contacts/3", "sales-token", { phone: "9123456780" })).body.phone, "9123456780");
   assert.equal((await call("DELETE", "/api/contacts/3", "sales-token")).body.deleted, true);
 

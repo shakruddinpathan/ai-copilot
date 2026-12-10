@@ -8,7 +8,8 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
-import { createApp, DEMO_KEY } from "../server.js";
+import { createApp } from "../server.js";
+import { setupApiCompany, API_KEY, API_EMAIL, API_PASSWORD } from "./helpers/api-company.js";
 
 let orgs = [{ organization_id: "ORG-1", name: "Main org" }];
 const TOOLS = [
@@ -66,6 +67,7 @@ async function model(messages, tools = []) {
   return { content: "Okay." };
 }
 
+let apiCo;
 before(async () => {
   process.env.ALLOW_LOCAL_MCP = "true";
   mcpServer = http.createServer((req, res) => {
@@ -80,9 +82,10 @@ before(async () => {
   await new Promise((r) => mcpServer.listen(0, "127.0.0.1", r));
   app = await createApp({ pgClient: new PGlite(), model, dataDir: await mkdtemp(path.join(tmpdir(), "mcp-ctx-")), rateLimits: { chatPerClient: { limit: 1000, windowMs: 60_000 } } });
   base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
-  assert.equal((await admin("POST", "/login", { email: process.env.DEMO_EMAIL || "demo@example.com", password: process.env.DEMO_PASSWORD || "demo-password" })).status, 200);
+  apiCo = await setupApiCompany(app);
+  assert.equal((await admin("POST", "/login", { email: API_EMAIL, password: API_PASSWORD })).status, 200);
 });
-after(() => { app.server.close(); mcpServer.close(); });
+after(() => { apiCo?.stop(); app.server.close(); mcpServer.close(); });
 
 async function admin(method, p, body) {
   const r = await fetch(base + "/admin/api" + p, { method, headers: { "content-type": "application/json", ...(cookie && { cookie }) }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -90,7 +93,7 @@ async function admin(method, p, body) {
   return { status: r.status, body: await r.json() };
 }
 async function chat(message, session) {
-  const r = await fetch(`${base}/copilot/chat`, { method: "POST", headers: { authorization: "Bearer admin-token", "content-type": "application/json", "x-copilot-key": DEMO_KEY, origin: base }, body: JSON.stringify({ message, sessionId: session }) });
+  const r = await fetch(`${base}/copilot/chat`, { method: "POST", headers: { authorization: "Bearer admin-token", "content-type": "application/json", "x-copilot-key": API_KEY, origin: base }, body: JSON.stringify({ message, sessionId: session }) });
   return r.json();
 }
 async function connect(name) {

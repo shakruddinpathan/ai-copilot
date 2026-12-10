@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { createApp } from "../server.js";
+import { setupApiCompany, API_KEY, API_EMAIL, API_PASSWORD } from "./helpers/api-company.js";
 import { classifyTools } from "../lib/mcp/classify.js";
 import { textList, resultData, crawl } from "../lib/mcp/crawler.js";
 
@@ -65,6 +66,7 @@ function rpc(style, msg, res) {
 // The model never helps: heuristics alone must classify and crawl
 const model = async () => ({ content: "I am not sure." });
 
+let apiCo;
 before(async () => {
   process.env.ALLOW_LOCAL_MCP = "true";
   mcpServer = http.createServer((req, res) => {
@@ -80,16 +82,17 @@ before(async () => {
   mcpBase = `http://127.0.0.1:${mcpServer.address().port}`;
   app = await createApp({ pgClient: new PGlite(), model, dataDir: await mkdtemp(path.join(tmpdir(), "mcp-style-")) });
   base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
-  assert.equal((await admin("POST", "/login", { email: process.env.DEMO_EMAIL || "demo@example.com", password: process.env.DEMO_PASSWORD || "demo-password" })).status, 200);
+  apiCo = await setupApiCompany(app);
+  assert.equal((await admin("POST", "/login", { email: API_EMAIL, password: API_PASSWORD })).status, 200);
 });
-after(() => { app.server.close(); mcpServer.close(); });
+after(() => { apiCo?.stop(); app.server.close(); mcpServer.close(); });
 
 async function admin(method, p, body) {
   const r = await fetch(base + "/admin/api" + p, { method, headers: { "content-type": "application/json", ...(cookie && { cookie }) }, body: body === undefined ? undefined : JSON.stringify(body) });
   if (r.headers.get("set-cookie")) cookie = r.headers.get("set-cookie").split(";")[0];
   return { status: r.status, body: await r.json() };
 }
-const db = () => app.store.tenant(app.demoTenant.id);
+const db = () => app.store.tenant(apiCo.tenantId);
 async function connect(style) {
   const conn = (await admin("POST", "/onboarding/mcp", { name: `${style}-${Date.now()}`, serverUrl: `${mcpBase}/mcp/${style}` })).body;
   const synced = (await admin("POST", `/onboarding/mcp/${conn.id}/test`, {})).body;

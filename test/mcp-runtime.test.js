@@ -1,4 +1,4 @@
-// MCP tools in the chat runtime, end to end: demo company + a fake MCP server (Streamable HTTP) + a scripted model.
+// MCP tools in the chat runtime, end to end: a company on the OpenAPI mock + a fake MCP server (Streamable HTTP) + a scripted model.
 // Tool selection (top 15), schema conversion + fallback, validation against the original schema, permission checks
 // (enabled / role / plan), confirmation cards (button only), untrusted + truncated results, friendly errors with a
 // handoff offer, "MCP preferred" over duplicate API actions, and the toolCalls audit table.
@@ -9,7 +9,8 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
-import { createApp, DEMO_KEY } from "../server.js";
+import { createApp } from "../server.js";
+import { setupApiCompany, API_KEY, API_EMAIL, API_PASSWORD } from "./helpers/api-company.js";
 import { AIError } from "../lib/ai/provider.js";
 import { toModelSchema, validate } from "../lib/mcp/schema.js";
 import { redactArgs, formatResult } from "../lib/copilot/mcp-runtime.js";
@@ -64,6 +65,7 @@ async function model(messages, tools = []) {
   return { content: "Okay." };
 }
 
+let apiCo;
 before(async () => {
   process.env.ALLOW_LOCAL_MCP = "true";
   mcpServer = http.createServer((req, res) => {
@@ -78,14 +80,15 @@ before(async () => {
   await new Promise((r) => mcpServer.listen(0, "127.0.0.1", r));
   app = await createApp({ pgClient: new PGlite(), model, dataDir: await mkdtemp(path.join(tmpdir(), "mcp-rt-")), rateLimits: { chatPerClient: { limit: 1000, windowMs: 60_000 } } });
   base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
-  assert.equal((await admin("POST", "/login", { email: process.env.DEMO_EMAIL || "demo@example.com", password: process.env.DEMO_PASSWORD || "demo-password" })).status, 200);
+  apiCo = await setupApiCompany(app);
+  assert.equal((await admin("POST", "/login", { email: API_EMAIL, password: API_PASSWORD })).status, 200);
   conn = (await admin("POST", "/onboarding/mcp", { name: "Payments", serverUrl: `http://127.0.0.1:${mcpServer.address().port}/mcp` })).body;
   const t = await admin("POST", `/onboarding/mcp/${conn.id}/test`, {});
   assert.equal(t.body.status, "connected", t.body.lastError);
   const on = await admin("PATCH", "/ai-actions", { ids: ["mark_invoice_paid", "refund_payout", "update_payout_note"].map((n) => `mcp:${conn.id}:${n}`), enabled: true });
   assert.equal(on.status, 200, JSON.stringify(on.body));
 });
-after(() => { app.server.close(); mcpServer.close(); });
+after(() => { apiCo?.stop(); app.server.close(); mcpServer.close(); });
 
 async function admin(method, p, body) {
   const r = await fetch(base + "/admin/api" + p, { method, headers: { "content-type": "application/json", ...(cookie && { cookie }) }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -94,10 +97,10 @@ async function admin(method, p, body) {
 }
 let sid = 0;
 async function chat(token, message, { session = `s${++sid}`, confirm } = {}) {
-  const r = await fetch(`${base}/copilot/chat`, { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json", "x-copilot-key": DEMO_KEY, origin: base }, body: JSON.stringify({ message, sessionId: session, ...(confirm !== undefined && { confirm }) }) });
+  const r = await fetch(`${base}/copilot/chat`, { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json", "x-copilot-key": API_KEY, origin: base }, body: JSON.stringify({ message, sessionId: session, ...(confirm !== undefined && { confirm }) }) });
   return r.json();
 }
-const db = () => app.store.tenant(app.demoTenant.id);
+const db = () => app.store.tenant(apiCo.tenantId);
 const toolCalls = (tool) => db().all("toolCalls").filter((c) => c.tool === tool);
 const mcpNames = (tools) => tools.map((t) => t.function.name).filter((n) => n.includes("__"));
 
@@ -169,11 +172,11 @@ test("permission checks before every call: enabled, role, plan", async () => {
   assert.match(r.reply, /NO TOOL mark_invoice_paid/, "a tool this role can't use is not offered to the model");
   r = await chat("finance-token", "mark INV-1001 paid via UPI, otp 424242");
   assert.ok(r.pending, "the allowed role gets the card");
-  app.store.setTenantPlan(app.demoTenant.id, "free");
+  app.store.setTenantPlan(apiCo.tenantId, "free");
   r = await chat("finance-token", "mark INV-1001 paid via UPI, otp 424242", { session: "plan" });
   assert.match(r.reply, /NO TOOL/);
   assert.ok(!r.pending);
-  app.store.setTenantPlan(app.demoTenant.id, "standard");
+  app.store.setTenantPlan(apiCo.tenantId, "standard");
   // Enabled at selection time, turned off before Confirm: the server re-checks and refuses
   r = await chat("finance-token", "mark INV-1001 paid via UPI, otp 424242", { session: "late" });
   await admin("PATCH", "/ai-actions", { ids: [id], enabled: false });
@@ -212,7 +215,7 @@ test("a schema the model rejects is simplified and retried; arguments still vali
 });
 
 test("MCP preferred: an API action duplicated by an MCP tool this user can use is hidden", async () => {
-  const caps = async () => (await (await fetch(`${base}/copilot/capabilities`, { headers: { authorization: "Bearer finance-token", "x-copilot-key": DEMO_KEY, origin: base } })).json()).capabilities;
+  const caps = async () => (await (await fetch(`${base}/copilot/capabilities`, { headers: { authorization: "Bearer finance-token", "x-copilot-key": API_KEY, origin: base } })).json()).capabilities;
   const inv = (await caps()).find((c) => c.entity === "invoice");
   assert.ok(!inv.custom_actions.some((a) => a.startsWith("mark_paid")), "mark_paid comes from the MCP tool instead");
   await admin("PATCH", "/ai-actions", { ids: [`mcp:${conn.id}:mark_invoice_paid`], enabled: false });

@@ -3,13 +3,14 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { createApp } from "../server.js";
 import { startFlatMcp } from "../tests/golden/mocks/flat-mcp/server.js";
 import { WRITE_TOOLS } from "../tests/golden/mocks/flat-mcp/tools.js";
+import { startOpenapiMock, SPEC_TEXT } from "../tests/golden/mocks/openapi-mock/server.js";
 import { signJwt } from "../lib/saas/identity-token.js";
 
 // Fake model: "show invoices" → the MCP list_invoices tool (or the API search when there is no MCP tool);
@@ -25,7 +26,7 @@ const model = async (messages, tools = []) => {
   return { content: "Hi" };
 };
 
-let app, base, spec, flat, proxy, proxyUrl;
+let app, base, spec, flat, host, proxy, proxyUrl;
 const hostCalls = []; // every request the host API received through the proxy
 before(async () => {
   process.env.ALLOW_LOCAL_MCP = "true";
@@ -33,20 +34,21 @@ before(async () => {
   // Many companies sign up from one test IP
   app = await createApp({ pgClient: new PGlite(), model, dataDir: await mkdtemp(path.join(tmpdir(), "selfserve-")), rateLimits: { authPerIp: { limit: 100, windowMs: 60_000 } } });
   base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
-  spec = await readFile(new URL("../openapi.json", import.meta.url), "utf8");
-  // The company's API = the demo panel API behind a recording proxy
+  spec = SPEC_TEXT;
+  // The company's API = the OpenAPI mock behind a recording proxy
+  host = await startOpenapiMock();
   proxy = http.createServer(async (req, res) => {
     hostCalls.push(`${req.method} ${req.url}`);
     let body = "";
     for await (const c of req) body += c;
-    const r = await fetch(base + req.url, { method: req.method, headers: { ...req.headers, host: undefined }, body: body || undefined });
+    const r = await fetch(host.url + req.url, { method: req.method, headers: { ...req.headers, host: undefined }, body: body || undefined });
     res.writeHead(r.status, { "content-type": r.headers.get("content-type") || "application/json" });
     res.end(Buffer.from(await r.arrayBuffer()));
   });
   await new Promise((r) => proxy.listen(0, "127.0.0.1", r));
   proxyUrl = `http://127.0.0.1:${proxy.address().port}`;
 });
-after(async () => { app.server.close(); proxy.close(); await flat.stop(); });
+after(async () => { app.server.close(); proxy.close(); await flat.stop(); await host.stop(); });
 
 async function signup(company, email) {
   let cookie = "";
@@ -117,7 +119,7 @@ test("1. MCP-only company: sign up → connect MCP → sync → approve a write 
   assert.equal(s.steps.live, true);
 });
 
-test("2. API-only company with the demo spec ends live", async () => {
+test("2. API-only company with an OpenAPI spec ends live", async () => {
   const co = await signup("Api Only Co", "ann@api-only.test");
   await co("PATCH", "/onboarding/company", { companyName: "Api Only", productName: "AdPanel", description: "Invoices and contacts for small firms", websiteUrl: "https://ads.test" });
   await co("PATCH", "/onboarding/connection", { baseUrl: proxyUrl, authType: "bearer", credentials: { token: "admin-token" }, specText: spec, specName: "openapi.json" });

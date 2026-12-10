@@ -11,7 +11,8 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
-import { createApp, DEMO_KEY } from "../server.js";
+import { createApp } from "../server.js";
+import { setupApiCompany, API_KEY, API_EMAIL, API_PASSWORD } from "./helpers/api-company.js";
 import { classifyTools } from "../lib/mcp/classify.js";
 import { classifyParams } from "../lib/mcp/params.js";
 
@@ -185,6 +186,7 @@ async function model(messages, tools = []) {
 }
 
 let app, base, cookie = "";
+let apiCo;
 before(async () => {
   process.env.ALLOW_LOCAL_MCP = "true";
   mcpServer = http.createServer((req, res) => {
@@ -201,9 +203,10 @@ before(async () => {
   mcpBase = `http://127.0.0.1:${mcpServer.address().port}`;
   app = await createApp({ pgClient: new PGlite(), model, dataDir: await mkdtemp(path.join(tmpdir(), "mcp-contract-")), rateLimits: { chatPerClient: { limit: 1000, windowMs: 60_000 } } });
   base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
-  assert.equal((await admin("POST", "/login", { email: process.env.DEMO_EMAIL || "demo@example.com", password: process.env.DEMO_PASSWORD || "demo-password" })).status, 200);
+  apiCo = await setupApiCompany(app);
+  assert.equal((await admin("POST", "/login", { email: API_EMAIL, password: API_PASSWORD })).status, 200);
 });
-after(() => { app.server.close(); mcpServer.close(); });
+after(() => { apiCo?.stop(); app.server.close(); mcpServer.close(); });
 
 async function admin(method, p, body, jar = { get: () => cookie, set: (c) => { cookie = c; } }) {
   const r = await fetch(base + "/admin/api" + p, { method, headers: { "content-type": "application/json", ...(jar.get() && { cookie: jar.get() }) }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -212,16 +215,16 @@ async function admin(method, p, body, jar = { get: () => cookie, set: (c) => { c
 }
 let sid = 0;
 async function chat(message, { session, confirm } = {}) {
-  const r = await fetch(`${base}/copilot/chat`, { method: "POST", headers: { authorization: "Bearer admin-token", "content-type": "application/json", "x-copilot-key": DEMO_KEY, origin: base }, body: JSON.stringify({ message, sessionId: session, ...(confirm !== undefined && { confirm }) }) });
+  const r = await fetch(`${base}/copilot/chat`, { method: "POST", headers: { authorization: "Bearer admin-token", "content-type": "application/json", "x-copilot-key": API_KEY, origin: base }, body: JSON.stringify({ message, sessionId: session, ...(confirm !== undefined && { confirm }) }) });
   return r.json();
 }
-// "Do you mean an invoice in Billing or an invoice in Demo Ad Panel API?" → answer with the service
+// "Do you mean an invoice in Billing or an invoice in Books API?" → answer with the service
 async function ask(message, session) {
   const r = await chat(message, { session });
   const m = /^Do you mean .* in (.+?) or /.exec(r.reply || "");
   return m ? chat(m[1], { session }) : r;
 }
-const db = () => app.store.tenant(app.demoTenant.id);
+const db = () => app.store.tenant(apiCo.tenantId);
 const mcpDefs = () => (seenTools.at(-1) || []).filter((t) => t.function.name.includes("__"));
 
 // Connect one style, sync it, approve its create_customer (writes start off), run both requests, disconnect

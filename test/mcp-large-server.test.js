@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { createApp } from "../server.js";
+import { setupApiCompany, API_KEY, API_EMAIL, API_PASSWORD } from "./helpers/api-company.js";
 import { crawl } from "../lib/mcp/crawler.js";
 import { classifyTools } from "../lib/mcp/classify.js";
 
@@ -41,6 +42,7 @@ function callMeta(n, a) {
 }
 
 let mcpServer, mcpBase, app, base, cookie = "";
+let apiCo;
 before(async () => {
   process.env.ALLOW_LOCAL_MCP = "true";
   mcpServer = http.createServer((req, res) => {
@@ -61,9 +63,10 @@ before(async () => {
   mcpBase = `http://127.0.0.1:${mcpServer.address().port}`;
   app = await createApp({ pgClient: new PGlite(), model: async () => ({ content: "I am not sure." }), dataDir: await mkdtemp(path.join(tmpdir(), "mcp-large-")) });
   base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
-  assert.equal((await admin("POST", "/login", { email: process.env.DEMO_EMAIL || "demo@example.com", password: process.env.DEMO_PASSWORD || "demo-password" })).status, 200);
+  apiCo = await setupApiCompany(app);
+  assert.equal((await admin("POST", "/login", { email: API_EMAIL, password: API_PASSWORD })).status, 200);
 });
-after(() => { app.server.close(); mcpServer.close(); });
+after(() => { apiCo?.stop(); app.server.close(); mcpServer.close(); });
 
 async function admin(method, p, body) {
   const r = await fetch(base + "/admin/api" + p, { method, headers: { "content-type": "application/json", ...(cookie && { cookie }) }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -122,7 +125,7 @@ test("stage 2: only the chosen features are imported, 150 per feature, then 'imp
   assert.equal(c.features.find((f) => f.key === "CRM › Deals").selected, false);
   assert.deepEqual(c.summary, { tools: 192, features: 2, approved: c.tools.filter((t) => t.enabled).length });
   // Discovered tools run through the executor with their product id
-  const t = app.store.tenant(app.demoTenant.id).get("mcpTools", { connectionId: c.id, name: "books_list_invoices_0" });
+  const t = app.store.tenant(apiCo.tenantId).get("mcpTools", { connectionId: c.id, name: "books_list_invoices_0" });
   assert.deepEqual(t.via.extra, { product_id: "books" });
   // Import the rest of Invoices
   const all = (await admin("POST", `/onboarding/mcp/${conn.id}/features`, { features: ["CRM › Contacts", "Books › Invoices"], limits: { "Books › Invoices": 160 } })).body;
@@ -132,7 +135,7 @@ test("stage 2: only the chosen features are imported, 150 per feature, then 'imp
 });
 
 test("bulk actions per group: turn off all, approve all Read (writes and flagged tools stay off)", async () => {
-  const g = "CRM › Contacts", db = app.store.tenant(app.demoTenant.id);
+  const g = "CRM › Contacts", db = app.store.tenant(apiCo.tenantId);
   // One flagged read tool in the group
   const flagged = db.get("mcpTools", { connectionId: conn.id, name: "crm_list_contacts_0" });
   db.update("mcpTools", { id: flagged.id }, { suspicious: true, enabled: false });

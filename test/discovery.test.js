@@ -8,21 +8,36 @@ import { buildManifest, ensureManifest } from "../lib/copilot/discovery.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-test("discovers the demo host: entities, fields, enums, relations, actions, permissions, auth", async () => {
-  const m = await buildManifest(ROOT);
-  assert.deepEqual(Object.keys(m.entities).sort(), ["advertiser", "campaign", "invoice", "publisher"]);
+// A host project = the OpenAPI mock's spec + a roles file in code (the scan reads both)
+const MOCK_SPEC = path.join(ROOT, "tests/golden/mocks/openapi-mock/openapi.json");
+async function mockProject() {
+  const dir = await mkdtemp(path.join(tmpdir(), "disc-host-"));
+  await writeFile(path.join(dir, "openapi.json"), await readFile(MOCK_SPEC, "utf8"));
+  await writeFile(path.join(dir, "roles.js"), 'export const ROLE_PERMISSIONS = {\n  admin: ["*"],\n  finance: ["invoices:*", "contacts:read"],\n  viewer: ["*:read"],\n};\n');
+  return dir;
+}
+
+test("discovers a spec + code host: entities, fields, enums, relations, actions, permissions, auth", async () => {
+  const m = await buildManifest(await mockProject());
+  assert.deepEqual(Object.keys(m.entities).sort(), ["contact", "invoice"]);
   const inv = m.entities.invoice;
   assert.deepEqual(inv.fields.status.enum, ["unpaid", "paid", "overdue", "cancelled"]);
   assert.equal(inv.fields.number.readOnly, true);
   assert.equal(inv.fields.amount.required, true);
-  assert.equal(inv.fields.advertiserId.ref, "advertiser");
+  assert.equal(inv.fields.contactId.ref, "contact");
   assert.equal(inv.actions.mark_paid.kind, "custom");
   assert.equal(inv.actions.mark_paid.permission, "invoices:mark_paid");
   assert.equal(inv.actions.delete.permission, "invoices:delete");
-  assert.equal(m.entities.campaign.fields.publisherIds.many, true);
-  assert.deepEqual(m.entities.campaign.fields.status.enum, ["active", "paused", "ended"]);
+  assert.equal(inv.fields.ccContactIds.many, true);
+  assert.equal(m.entities.contact.fields.name.required, true);
   assert.equal(m.auth.meEndpoint, "/api/me");
   assert.deepEqual(m.auth.roles.viewer, ["*:read"]);
+});
+
+test("an OpenAPI minimum becomes the field's min rule (checked before saving)", async () => {
+  const m = await buildManifest(await mockProject());
+  assert.equal(m.entities.invoice.fields.amount.min, 0.01);
+  assert.equal(m.entities.invoice.fields.month.min, undefined);
 });
 
 test("discovers a different stack (Prisma + zod + NestJS + Express) with no OpenAPI", async () => {

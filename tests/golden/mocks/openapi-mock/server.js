@@ -32,16 +32,16 @@ export const DEFAULT_SEED = {
     { id: 3, name: "Ravi Kumar", email: "ravi.kumar@example.com", phone: "9811000003", createdAt: AT },
   ],
   invoices: [
-    { id: 1, number: "INV-1001", contactId: 1, amount: 12000, month: "2026-11", status: "unpaid", paidAt: null, createdAt: AT },
-    { id: 2, number: "INV-1002", contactId: 2, amount: 5500, month: "2026-10", status: "paid", paidAt: AT, createdAt: AT },
-    { id: 3, number: "INV-1003", contactId: 2, amount: 8000, month: "2026-09", status: "overdue", paidAt: null, createdAt: AT },
+    { id: 1, number: "INV-1001", ccContactIds: [], contactId: 1, amount: 12000, month: "2026-11", status: "unpaid", paidAt: null, createdAt: AT },
+    { id: 2, number: "INV-1002", ccContactIds: [], contactId: 2, amount: 5500, month: "2026-10", status: "paid", paidAt: AT, createdAt: AT },
+    { id: 3, number: "INV-1003", ccContactIds: [], contactId: 2, amount: 8000, month: "2026-09", status: "overdue", paidAt: null, createdAt: AT },
   ],
 };
 
 const STATUSES = ["unpaid", "paid", "overdue", "cancelled"];
 const FIELDS = {
   contacts: { name: { type: "string", required: true }, email: { type: "string" }, phone: { type: "string" } },
-  invoices: { contactId: { type: "number", required: true, ref: "contacts" }, amount: { type: "number", required: true, min: 0.01 }, month: { type: "string" }, status: { type: "string", enum: STATUSES } },
+  invoices: { contactId: { type: "number", required: true, ref: "contacts" }, ccContactIds: { type: "array", ref: "contacts" }, amount: { type: "number", required: true, min: 0.01 }, month: { type: "string" }, status: { type: "string", enum: STATUSES } },
 };
 
 export function hasPermission(granted, needed) {
@@ -69,11 +69,12 @@ export function createApi(initial = {}) {
     for (const [k, v] of Object.entries(body)) {
       const f = FIELDS[res][k];
       if (!f) return `Unknown field ${k}`;
+      if (f.type === "array" && (!Array.isArray(v) || v.some((x) => typeof x !== "number"))) return `${k} must be a list of ids`;
       if (f.type === "number" && (typeof v !== "number" || Number.isNaN(v))) return `${k} must be a number`;
       if (f.type === "string" && typeof v !== "string") return `${k} must be a string`;
       if (f.enum && !f.enum.includes(v)) return `${k} must be one of: ${f.enum.join(", ")}`;
       if (f.min !== undefined && v < f.min) return `${k} must be at least ${f.min}`;
-      if (f.ref && !state[f.ref].some((r) => r.id === v)) return `Contact ${v} does not exist`;
+      if (f.ref) for (const id of [].concat(v)) if (!state[f.ref].some((r) => r.id === id)) return `Contact ${id} does not exist`;
     }
     if (!partial) for (const [k, f] of Object.entries(FIELDS[res])) if (f.required && (body[k] === undefined || body[k] === "")) return `${k} is required`;
     return null;
@@ -114,7 +115,7 @@ export function createApi(initial = {}) {
       if (err) return { status: 422, body: { error: err } };
       const id = nextId(rows);
       const item = res === "invoices"
-        ? { id, number: `INV-${1000 + id}`, status: "unpaid", paidAt: null, ...body, createdAt: now() }
+        ? { id, number: `INV-${1000 + id}`, ccContactIds: [], status: "unpaid", paidAt: null, ...body, createdAt: now() }
         : { id, email: null, phone: null, ...body, createdAt: now() };
       rows.push(item);
       return { status: 201, body: structuredClone(item) };

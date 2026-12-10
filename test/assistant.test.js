@@ -1,11 +1,12 @@
 // Onboarding assistant: plain-English failure explanations, health checklist and per-step retry.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { createApp } from "../server.js";
+import { startOpenapiMock, SPEC_TEXT } from "../tests/golden/mocks/openapi-mock/server.js";
 import { diagnose, unclearFields } from "../lib/saas/assistant.js";
 
 test("diagnose maps each failure to one clear ask", () => {
@@ -29,14 +30,15 @@ test("unclearFields flags enums and vague fields without a description", () => {
   assert.deepEqual(unclearFields(m, { entities: { order: { fields: { status: "Order state" } } } }).map((u) => u.field), ["ref_code"]);
 });
 
-let app, base, spec;
+let app, base, spec, host;
 before(async () => {
   const dataDir = await mkdtemp(path.join(tmpdir(), "assistant-"));
   app = await createApp({ pgClient: new PGlite(), model: async (msgs) => ({ content: `Assistant saw ${msgs[0].content.includes("Setup status") ? "status" : "nothing"}` }), dataDir });
   base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
-  spec = await readFile(new URL("../openapi.json", import.meta.url), "utf8");
+  spec = SPEC_TEXT;
+  host = await startOpenapiMock();
 });
-after(() => app.server.close());
+after(() => { app.server.close(); host.stop(); });
 
 function client() {
   let cookie = "";
@@ -62,7 +64,7 @@ test("checklist starts with everything missing and a first ask", async () => {
 
 test("no spec: discovery failure asks for the spec file or endpoint list", async () => {
   await c("PATCH", "/onboarding/company", { companyName: "Initech", productName: "TPS" });
-  await c("PATCH", "/onboarding/connection", { baseUrl: base + "/nothing-here", authType: "bearer", credentials: { token: "admin-token" } });
+  await c("PATCH", "/onboarding/connection", { baseUrl: host.url + "/nothing-here", authType: "bearer", credentials: { token: "admin-token" } });
   const h = await c("POST", "/onboarding/assistant/retry", { step: "discover" });
   assert.equal(item(h, "discover").status, "failing");
   assert.equal(item(h, "discover").kind, "no_spec");
@@ -70,7 +72,7 @@ test("no spec: discovery failure asks for the spec file or endpoint list", async
 });
 
 test("wrong base URL: tests fail with 404 and the assistant asks to confirm the URL", async () => {
-  await c("PATCH", "/onboarding/connection", { baseUrl: base + "/nothing-here", authType: "bearer", credentials: { token: "" }, specText: spec });
+  await c("PATCH", "/onboarding/connection", { baseUrl: host.url + "/nothing-here", authType: "bearer", credentials: { token: "" }, specText: spec });
   assert.equal(item(await c("POST", "/onboarding/assistant/retry", { step: "discover" }), "discover").status, "done");
   const h = await c("POST", "/onboarding/assistant/retry", { step: "test" });
   assert.equal(item(h, "test").status, "failing");
@@ -79,13 +81,13 @@ test("wrong base URL: tests fail with 404 and the assistant asks to confirm the 
 });
 
 test("invalid key: 401 asks for a new key; retry turns the step green once fixed", async () => {
-  await c("PATCH", "/onboarding/connection", { baseUrl: base, authType: "bearer", credentials: { token: "wrong-token" } });
+  await c("PATCH", "/onboarding/connection", { baseUrl: host.url, authType: "bearer", credentials: { token: "wrong-token" } });
   let h = await c("POST", "/onboarding/assistant/retry", { step: "test" });
   assert.equal(item(h, "test").kind, "invalid_key");
   assert.match(item(h, "test").ask, /new API key/);
   h = await c("POST", "/onboarding/assistant/retry", { step: "connect" });
   assert.equal(item(h, "connect").status, "failing");
-  await c("PATCH", "/onboarding/connection", { baseUrl: base, authType: "bearer", credentials: { token: "admin-token" } });
+  await c("PATCH", "/onboarding/connection", { baseUrl: host.url, authType: "bearer", credentials: { token: "admin-token" } });
   h = await c("POST", "/onboarding/assistant/retry", { step: "connect" });
   assert.equal(item(h, "connect").status, "done");
   h = await c("POST", "/onboarding/assistant/retry", { step: "test" });
