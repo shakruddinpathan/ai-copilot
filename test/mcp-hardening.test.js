@@ -148,7 +148,7 @@ before(async () => {
   process.env.ALLOW_LOCAL_MCP = "true";
   const [b, s, h] = [await mockServer(billing), await mockServer(support), await mockServer(huge)];
   app = await createApp({ pgClient: new PGlite(), model, dataDir: await mkdtemp(path.join(tmpdir(), "mcp-hard-")), rateLimits: { chatPerClient: { limit: 1000, windowMs: 60_000 } } });
-  base = `http://127.0.0.1:${await app.listen(0)}`;
+  base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
   assert.equal((await admin("POST", "/login", { email: process.env.DEMO_EMAIL || "demo@example.com", password: process.env.DEMO_PASSWORD || "demo-password" })).status, 200);
   conns.billing = await addServer("Billing", b);
   conns.support = await addServer("Support", s);

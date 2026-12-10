@@ -35,7 +35,7 @@ async function fakeModel(messages) {
 let app, base;
 before(async () => {
   app = await createApp({ pgClient: new PGlite(), model: fakeModel, dataDir: await mkdtemp(path.join(tmpdir(), "copilot-data-")), rateLimits: { chatPerClient: { limit: 1000, windowMs: 60_000 } } });
-  base = `http://127.0.0.1:${await app.listen(0)}`;
+  base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
 });
 after(() => app.server.close());
 

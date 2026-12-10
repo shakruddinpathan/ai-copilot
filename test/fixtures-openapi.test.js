@@ -89,7 +89,7 @@ test("broken.yaml and other bad input: clean SpecError with a line number, never
 
 test("broken.yaml through the setup wizard: a 422 with a clear message, nothing saved", async () => {
   const app = await createApp({ pgClient: new PGlite(), dataDir: await mkdtemp(path.join(tmpdir(), "fx-")), seedDemo: false, model: async () => ({ content: "" }) });
-  const base = `http://127.0.0.1:${await app.listen(0)}`;
+  const base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
   let cookie = "";
   const call = async (method, p, body) => {
     const r = await fetch(base + "/admin/api" + p, { method, headers: { "content-type": "application/json", ...(cookie && { cookie }) }, body: body && JSON.stringify(body) });

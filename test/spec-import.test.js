@@ -41,7 +41,7 @@ const POSTMAN = {
 
 before(async () => {
   app = await createApp({ pgClient: new PGlite(), model: async () => ({ content: "ok" }), dataDir: await mkdtemp(path.join(tmpdir(), "spec-import-")), seedDemo: false });
-  base = `http://127.0.0.1:${await app.listen(0)}`;
+  base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
   await admin("POST", "/signup", { company: "Shop", email: "owner@shop.test", password: "password-1" });
 });
 after(() => app.server.close());

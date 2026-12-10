@@ -28,7 +28,7 @@ async function fakeModel(messages) {
 let app, base, cookie = "";
 before(async () => {
   app = await createApp({ pgClient: new PGlite(), model: fakeModel, dataDir: await mkdtemp(path.join(tmpdir(), "ai-actions-")), rateLimits: { chatPerClient: { limit: 1000, windowMs: 60_000 } } });
-  base = `http://127.0.0.1:${await app.listen(0)}`;
+  base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
   assert.equal((await admin("POST", "/login", { email: process.env.DEMO_EMAIL || "demo@example.com", password: process.env.DEMO_PASSWORD || "demo-password" })).status, 200);
 });
 after(() => app.server.close());

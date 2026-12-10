@@ -28,7 +28,7 @@ export async function createGoldenRunner({ databaseUrl, pgClient, model, dataDir
   const chatModel = model || defaultModel;
   const app = await createApp({ port: 0, databaseUrl, pgClient, model: chatModel, ...(dataDir && { dataDir }), seedDemo: false, scheduler: false,
     rateLimits: Object.fromEntries(["widgetPerKey", "widgetPerClient", "chatPerClient", "chatPerKeyDay"].map((k) => [k, NO_LIMIT])) });
-  const port = await app.listen(0);
+  const port = await app.listen(0, "127.0.0.1");
   const base = `http://127.0.0.1:${port}`;
 
   let demoDb = null;

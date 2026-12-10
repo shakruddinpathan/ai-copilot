@@ -66,14 +66,14 @@ before(async () => {
     const body = pages[req.url];
     res.writeHead(body ? 200 : 404, { "Content-Type": "text/html" }); res.end(body || "nope");
   });
-  await new Promise((r) => site.listen(0, r));
+  await new Promise((r) => site.listen(0, "127.0.0.1", r));
   siteUrl = `http://127.0.0.1:${site.address().port}`;
   const model = async (messages) => {
     const sys = messages[0].content;
     return { content: /^\[1\] Pricing/m.test(sys) ? "The Pro plan costs 49 dollars per month [1]." : /^\[1\] /m.test(sys) ? "Here is what I found [1]." : NOT_SURE };
   };
   app = await createApp({ pgClient: new PGlite(), model, dataDir: await mkdtemp(path.join(tmpdir(), "knowledge-")), seedDemo: false });
-  base = `http://127.0.0.1:${await app.listen(0)}`;
+  base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
 });
 after(() => { app.server.close(); site.close(); });
 

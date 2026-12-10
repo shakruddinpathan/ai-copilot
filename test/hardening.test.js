@@ -23,7 +23,7 @@ before(async () => {
   const mailer = { send: async (m) => { sent.push(m); } };
   app = await createApp({ pgClient: (pg = new PGlite()), model: async () => { throw new Error("db password=hunter2 at /srv/app/x.js:1"); }, mailer, publicUrl: "https://app.test",
     dataDir: await mkdtemp(path.join(tmpdir(), "hardening-")), seedDemo: false });
-  base = `http://127.0.0.1:${await app.listen(0)}`;
+  base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
   siteKey = (await admin("POST", "/signup", { company: "Shop", email: "owner@shop.test", password: "password-1" })).body.apiKey;
   await admin("PATCH", "/settings", { allowedDomains: "shop.example.com" });
 });

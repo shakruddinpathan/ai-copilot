@@ -60,7 +60,7 @@
 - Install: `npm install`
 - Dev: `npm start` (http://localhost:3000); Vercel-like: `vercel dev`
 - Build: `npm run build` (discover + `node --check` on all files)
-- Test: `npm test`; live model: `npm run test:e2e`
+- Test: `npm test` (`node --test "test/**/*.test.js"`, Node from `.nvmrc`); live model: `npm run test:e2e`
 - Golden suite: `npm run golden` (3 runs, real model, `.env.golden`); `-- --runs 1` for a quick check; `-- --validate` (schema only, no model); `npm run selftest` (golden checks/report + flat and discovery mocks, both layouts)
 - Git hooks: `npm run hooks:install` once per clone (sets `core.hooksPath` to `.githooks/`); `pre-push` runs `npm test` + `npm run golden -- --validate`. Bypass only in an emergency with `git push --no-verify` (CI runs the same checks).
 - CI: `.github/workflows/ci.yml` on every push and PR: `npm ci`, `npm test`, golden `--validate`, golden checks/report self-tests, flat mock + discovery mock (search, catalog) self-tests; any failure fails the build. No secrets, no model calls.
@@ -89,7 +89,7 @@
 - Copilot/public routes: in `server.js` `createApp` handler via `req.method` + `url.pathname`.
 - Data access: always `store.tenant(id)` → `db.get/all/insert/update/remove(table, where)`; no raw SQL in feature code.
 - New table: add to `TABLES` (store.js), `SQL_TABLES` (pg-store.js) and a new `migrations/NNN_*.sql` (tenant_id in PK).
-- Tests: `node:test` + `node:assert/strict`; `createApp({ pgClient: new PGlite(), model: fakeModel, dataDir: tmp })`, `listen(0)`, hit real HTTP with `fetch`. No live AI in unit tests.
+- Tests: `node:test` + `node:assert/strict`; `createApp({ pgClient: new PGlite(), model: fakeModel, dataDir: tmp })`, `app.listen(0, "127.0.0.1")` (every test server binds 127.0.0.1: a server on all interfaces can lose `127.0.0.1:<port>` to another process's bind on macOS, which made tests flaky), hit real HTTP with `fetch`. No live AI in unit tests.
 
 ## Key flows
 - Onboarding: admin signs up → wizard in `onboarding.js` saves company, API connection, discovers manifest, runs read-only tests, review/permissions, playground, go-live (embed snippet + site key).

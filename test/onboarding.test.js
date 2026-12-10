@@ -13,7 +13,7 @@ let app, base, dataDir, spec;
 before(async () => {
   dataDir = await mkdtemp(path.join(tmpdir(), "onboarding-"));
   app = await createApp({ pgClient: new PGlite(), model: async () => ({ content: "Hi from the playground" }), dataDir });
-  base = `http://127.0.0.1:${await app.listen(0)}`;
+  base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
   spec = await readFile(new URL("../openapi.json", import.meta.url), "utf8");
 });
 after(() => app.server.close());

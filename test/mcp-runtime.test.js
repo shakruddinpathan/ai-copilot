@@ -77,7 +77,7 @@ before(async () => {
   });
   await new Promise((r) => mcpServer.listen(0, "127.0.0.1", r));
   app = await createApp({ pgClient: new PGlite(), model, dataDir: await mkdtemp(path.join(tmpdir(), "mcp-rt-")), rateLimits: { chatPerClient: { limit: 1000, windowMs: 60_000 } } });
-  base = `http://127.0.0.1:${await app.listen(0)}`;
+  base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
   assert.equal((await admin("POST", "/login", { email: process.env.DEMO_EMAIL || "demo@example.com", password: process.env.DEMO_PASSWORD || "demo-password" })).status, 200);
   conn = (await admin("POST", "/onboarding/mcp", { name: "Payments", serverUrl: `http://127.0.0.1:${mcpServer.address().port}/mcp` })).body;
   const t = await admin("POST", `/onboarding/mcp/${conn.id}/test`, {});

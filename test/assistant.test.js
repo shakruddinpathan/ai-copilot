@@ -33,7 +33,7 @@ let app, base, spec;
 before(async () => {
   const dataDir = await mkdtemp(path.join(tmpdir(), "assistant-"));
   app = await createApp({ pgClient: new PGlite(), model: async (msgs) => ({ content: `Assistant saw ${msgs[0].content.includes("Setup status") ? "status" : "nothing"}` }), dataDir });
-  base = `http://127.0.0.1:${await app.listen(0)}`;
+  base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
   spec = await readFile(new URL("../openapi.json", import.meta.url), "utf8");
 });
 after(() => app.server.close());

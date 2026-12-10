@@ -23,7 +23,7 @@ let app, base;
 before(async () => {
   const model = async (messages) => ({ content: /moon|refund/i.test(messages.at(-1).content) ? "I'm not sure about that." : "Sure, happy to help." });
   app = await createApp({ pgClient: new PGlite(), model, dataDir: await mkdtemp(path.join(tmpdir(), "analytics-")), seedDemo: false });
-  base = `http://127.0.0.1:${await app.listen(0)}`;
+  base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
 });
 after(() => app.server.close());
 

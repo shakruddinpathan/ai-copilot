@@ -67,7 +67,7 @@ before(async () => {
 
   pg = new PGlite();
   app = await createApp({ pgClient: pg, model: async () => ({ content: "hi" }), dataDir: await mkdtemp(path.join(tmpdir(), "mcp-")) });
-  base = `http://127.0.0.1:${await app.listen(0)}`;
+  base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
   let cookie = "";
   acme = async (method, p, body) => {
     const r = await fetch(base + "/admin/api" + p, { method, headers: { "content-type": "application/json", ...(cookie ? { cookie } : {}) }, body: body ? JSON.stringify(body) : undefined });

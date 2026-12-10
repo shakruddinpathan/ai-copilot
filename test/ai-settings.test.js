@@ -36,7 +36,7 @@ let app, base, calls = [];
 before(async () => {
   const model = async (messages) => { calls.push(messages[0].content); return { content: `Hello from ${/Your name is "([^"]+)"/.exec(messages[0].content)?.[1]}` }; };
   app = await createApp({ pgClient: new PGlite(), model, dataDir: await mkdtemp(path.join(tmpdir(), "ai-settings-")), seedDemo: false });
-  base = `http://127.0.0.1:${await app.listen(0)}`;
+  base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
 });
 after(() => app.server.close());
 

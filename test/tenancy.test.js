@@ -18,7 +18,7 @@ before(async () => {
   dataDir = await mkdtemp(path.join(tmpdir(), "tenancy-"));
   pg = new PGlite();
   app = await createApp({ pgClient: pg, model: async () => ({ content: "ok" }), dataDir });
-  base = `http://127.0.0.1:${await app.listen(0)}`;
+  base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
 });
 after(() => app.server.close());
 

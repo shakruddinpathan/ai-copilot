@@ -37,7 +37,7 @@ let admin, secret;
 
 before(async () => {
   app = await createApp({ pgClient: new PGlite(), model, dataDir: await mkdtemp(path.join(tmpdir(), "ident-")), rateLimits: { chatPerClient: { limit: 1000, windowMs: 60_000 }, identityFailPerIp: { limit: 12, windowMs: 60_000 } } });
-  base = `http://127.0.0.1:${await app.listen(0)}`;
+  base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
   demoDb = app.store.tenant(app.demoTenant.id);
   admin = session();
   assert.equal((await admin("POST", "/login", { email: "demo@example.com", password: "demo-password" })).status, 200);

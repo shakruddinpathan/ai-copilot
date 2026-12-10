@@ -15,7 +15,7 @@ before(async () => {
   pg = new PGlite();
   const opts = async () => ({ model, pgClient: pg, multiInstance: true, seedDemo: false, dataDir: await mkdtemp(path.join(tmpdir(), "pg-")) });
   A = await createApp(await opts()); B = await createApp(await opts());
-  baseA = `http://127.0.0.1:${await A.listen(0)}`; baseB = `http://127.0.0.1:${await B.listen(0)}`;
+  baseA = `http://127.0.0.1:${await A.listen(0, "127.0.0.1")}`; baseB = `http://127.0.0.1:${await B.listen(0, "127.0.0.1")}`;
 });
 after(async () => { A.server.close(); B.server.close(); await pg.close(); });
 

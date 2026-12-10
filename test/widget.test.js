@@ -33,7 +33,7 @@ before(async () => {
     return { content: "I can only answer questions right now." };
   };
   app = await createApp({ pgClient: new PGlite(), model, dataDir: await mkdtemp(path.join(tmpdir(), "widget-")) });
-  base = `http://127.0.0.1:${await app.listen(0)}`;
+  base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
   demoDb = app.store.tenant(app.demoTenant.id);
 });
 after(() => app.server.close());

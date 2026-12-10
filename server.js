@@ -396,7 +396,7 @@ export async function createApp({ port = Number(process.env.PORT || 3000), root 
   // Open event streams would keep close() waiting forever: end them first
   const close = server.close.bind(server);
   server.close = (cb) => { stopScheduler(); hub.closeAll(); return close(cb); };
-  return { server, handler, store, demoTenant, sessions, hub, listen: (p = port) => new Promise((r) => server.listen(p, () => r(server.address().port))) };
+  return { server, handler, store, demoTenant, sessions, hub, listen: (p = port, host) => new Promise((r) => server.listen(p, host, () => r(server.address().port))) };
 }
 
 if (!process.env.VERCEL && process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

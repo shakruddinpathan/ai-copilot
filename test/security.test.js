@@ -17,7 +17,7 @@ before(async () => {
   dataDir = await mkdtemp(path.join(tmpdir(), "security-"));
   app = await createApp({ pgClient: (pg = new PGlite()), model: async () => ({ content: "ok" }), dataDir, seedDemo: false, rateLimits: {
     widgetPerClient: { limit: 5, windowMs: 60_000 }, authPerEmail: { limit: 3, windowMs: 60_000 } } });
-  base = `http://127.0.0.1:${await app.listen(0)}`;
+  base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
   let cookie = "";
   admin = async (method, p, body) => {
     const r = await fetch(base + "/admin/api" + p, { method, headers: { "content-type": "application/json", ...(cookie && { cookie }) }, body: body && JSON.stringify(body) });
