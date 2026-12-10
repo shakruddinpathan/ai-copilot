@@ -37,6 +37,7 @@ import { assertNotProduction } from "./lib/saas/db-guard.js";
 import { background, onBackgroundDone } from "./lib/saas/background.js";
 import * as training from "./lib/saas/training.js";
 import { applyAiActions } from "./lib/saas/ai-actions.js";
+import { markMilestone } from "./lib/saas/onboarding-timing.js";
 import { verifyUserToken, testTokenCompany, isTestToken, signJwt, CLIENT_MAX_TTL_S, IdentityError } from "./lib/saas/identity-token.js";
 import { createMcpRuntime } from "./lib/copilot/mcp-runtime.js";
 import { createMcpService } from "./lib/mcp/service.js";
@@ -359,6 +360,8 @@ export async function createApp({ port = Number(process.env.PORT || 3000), root 
         db.insert("chatLogs", { ...who, role: "assistant", text: result.reply ?? "", conversationId: conv.id, unanswered: !asked && inbox.aiUnsure(result), actions: (result.actions || []).map((a) => ({ tool: a.tool, ok: a.ok })) });
         if (result.reply) inbox.addMessage(db, hub, conv, { role: "ai", text: result.reply, authorName: st.assistantName, sources: result.sources });
         const reason = asked ? (upset && !inbox.wantsHuman(message) ? "user_upset" : "user_asked") : handoffOn && result.cannotDo ? "ai_cannot_do" : handoffOn && inbox.aiCannotHelp(result) ? ((result.actions || []).length >= 2 && !/not sure|can.?t help|unable/i.test(result.reply || "") ? "ai_failed" : "ai_unsure") : null;
+        // Setup timing: the first real visitor who got an answer from the company's content or a successful action
+        if (!ctx.user.isTest && !reason && ((result.actions || []).some((a) => a.ok) || result.sources?.length)) markMilestone(db, "workingAt");
         if (reason) {
           const h = await inbox.handoff(db, hub, conv, { reason, mailer, adminUrl: publicUrl || `${proto}://${req.headers.host}`, settings: st, summary: result.cannotDo?.summary || null });
           if (h.email) background(h.email);

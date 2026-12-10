@@ -52,6 +52,7 @@ export async function resetCompany(store, name, { fx, source = {}, publicUrl, mo
   const co = fx.companies[name];
   if (!co) throw new ResetError(`No fixture company "${name}"`);
   const t = store.findTenantBySlug(name) || store.createTenant({ name: co.name, slug: name, demo: false });
+  store.setTenantInternal(t.id, true);
   const db = store.tenant(t.id);
   for (const table of TENANT_TABLES) db.remove(table);
   await store.flush(); // soft-delete old rows first: capability_id / (connection_id, name) unique indexes would clash with the new rows

@@ -30,6 +30,7 @@
 - `lib/copilot/audit.js` — per-tenant audit log.
 - `lib/saas/admin-api.js` — all `/admin/api/*` routes (route string dispatch).
 - `lib/saas/onboarding.js` — setup wizard steps (company → connect → mcp → discover → test → review → permissions → playground → live).
+- `lib/saas/onboarding-timing.js` — setup milestones (`onboarding.milestones`, first time only: company, connection, source ready, first write approved, identity, playground, live, working), `timingFor` (`GET /admin/api/onboarding/timing`) and `timingReport` across companies (internal + demo left out).
 - `lib/saas/mcp.js` — MCP connections per company: input validation, admin view, add/edit/remove; `connectionHealth` (24h error rate/latency from `toolCalls`), `pingConnection`, `toolDetail` + `tryTool` (admin debugger), `resyncDue` (cron); delegates server calls to `lib/mcp/service.js`.
 - `lib/mcp/service.js` — `createMcpService(db)`: `testConnection`, `syncCapabilities`, `callTool`, `readResource`, `startOAuth`; `finishOAuth(store, query)`. Official SDK, connect per call, SSE fallback.
 - `lib/mcp/` (others) — `errors.js` (typed `McpServiceError`), `oauth.js` (stored OAuth / client-credentials providers, CIMD), `catalog.js` (tool sync + diff, risk classification, capability normalization), `untrusted.js` (prompt-injection scan/strip for server text), `classify.js` (meta-tool roles from names/descriptions/schemas; style from roles via `styleOf`: flat = no executor, discovery = executor + (almost) only meta-tools, hybrid = executor + business tools; LLM once if unsure, never overrides sure roles; `CLASSIFY_VERSION`; `wrapCall` for the executor), `crawler.js` (generic discovery crawl: catalog → lister → schema, results parsed from structuredContent / JSON in text / markdown or plain lists (`resultData`), root listers (no required params) first, args filled only from earlier steps (id/key field preferred) or the admin's context values; schema examples / AI only as a last resort (`guessed` in the log, never for a param a listing tool provides); "not registered / not found" → the entry's other format, then other branches continue; each product/feature crawled, pagination, limits, step log with result shape), `grouping.js` (entity groups from tool names: shared prefix + verb dropped, plural merged, sub-entities join parents, leftovers "Other"; `verbRank`/`byVerb` = list, get, create, update first), `params.js` (business/reference/internal params; container objects (path_variables, query_params, body… = names made only of container words) are flattened and each inner field classified, `assemble` rebuilds the nesting + internal fills), `schema.js` (JSON Schema → model tool schema, arg validation), `connection-store.js` (encrypted row access), `guarded-fetch.js` (SSRF-safe fetch for the SDK), `secrets.js`, `redact.js`, `url-guard.js`.
@@ -50,7 +51,7 @@
 - `lib/panel-api.js`, `lib/panel-models.js`, `lib/demo-seed.js`, `openapi.json` — demo host app (copilot never imports these).
 - `migrations/NNN_name.sql` — DB schema.
 - `public/copilot-widget.js` — embeddable widget. `public/admin.html` — admin panel. `index.html`/`demo.html`/`test.html`/`ui.*` — demo pages.
-- `scripts/` — `discover.js`, `migrate.js`, `seed.js`, `e2e.js` (live model scenarios).
+- `scripts/` — `discover.js`, `migrate.js`, `seed.js`, `e2e.js` (live model scenarios), `onboarding-times.js` (setup times; sets the tenant `internal` flag).
 - `test/*.test.js` — `node:test` suites.
 - `test-fixtures/openapi/` — spec fixtures (small, big = `generate-big.mjs`, complex, broken, swagger2); `test-fixtures/MANUAL_TEST_CHECKLIST.md`. Discovery skips `test-fixtures/`.
 - `.copilot/` — generated manifest + audit log; `.copilot/data/` local key (gitignored).
@@ -67,6 +68,7 @@
 - Release: follow `RELEASE.md`.
 - Lint: none configured (`npm run build` is the syntax check)
 - Migrate / seed: `npm run migrate`, `npm run seed`
+- Setup times: `npm run onboarding:times -- [--since <date>] [--json]`; `--set-internal <slug>` / `--unset-internal <slug>` (leave a company out of the report)
 - Discover: `npm run discover -- --root <dir> --print`
 - MCP crawl debug: `npm run mcp:crawl -- <connectionId> [--save] [--no-model]` (classify + crawl the real connection, print steps; dry run unless `--save`)
 - Deploy: push to Vercel (build = `npm run build`); set env in Vercel project settings.
@@ -92,7 +94,7 @@
 - Tests: `node:test` + `node:assert/strict`; `createApp({ pgClient: new PGlite(), model: fakeModel, dataDir: tmp })`, `app.listen(0, "127.0.0.1")` (every test server binds 127.0.0.1: a server on all interfaces can lose `127.0.0.1:<port>` to another process's bind on macOS, which made tests flaky), hit real HTTP with `fetch`. No live AI in unit tests.
 
 ## Key flows
-- Onboarding: admin signs up → wizard in `onboarding.js` saves company, API connection, discovers manifest, runs read-only tests, review/permissions, playground, go-live (embed snippet + site key).
+- Onboarding: admin signs up → wizard in `onboarding.js` saves company, API connection, discovers manifest, runs read-only tests, review/permissions, playground, go-live (embed snippet + site key). Each step's first time and failure count are recorded for the setup-time report. Tenant `internal` is set only by a server script (and golden reset), never through an API.
 - Analyzer: `training.analyze()` re-discovers API, crawls website/docs into knowledge, asks model for a company profile → admin confirms and answers training questions.
 - Chat runtime: widget POST `/copilot/chat` → tenant from key → user from host `/me` → `agent.handleMessage` loops model ↔ tools (max 8 steps); writes pause for confirmation, then call host API and audit. Only the tool families the company has are sent: generic API tools need an API source (`ctx.apiSource` = manifest has entities), MCP tools a connection.
 - Intent check (agent.js `intentFor`, signed-in users, `ctx.intentModel` = the real model; injected fake models opt in via `createApp({ intentModel })`): confidence ≥ 0.7 and the best capability is role-denied → "You don't have permission to <action>. Ask an admin…" before the model; an action request with no capability → can't-do + handoff. Word checks (`isActionRequest`, `deniedAction`) run only when the intent call fails. Provider `chat(messages, tools, { json: true })` = JSON mode.
