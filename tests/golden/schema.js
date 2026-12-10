@@ -1,20 +1,20 @@
 // Golden suite case schema: hand-rolled validator for one parsed case YAML.
 // validateCase(obj, file) → [{ path, message }]; empty array = valid.
 
-export const SETS = { DC: "demo-company", FM: "flat-mcp", DM: "discovery-mock", ON: "onboarding" };
+export const SETS = { DC: "openapi", FM: "flat-mcp", DM: "discovery-mock", ON: "onboarding" };
 // The fixture-built sets: one company each
-export const COMPANY_OF_SET = { "demo-company": "golden-demo-company", "flat-mcp": "golden-flat-mcp-co", "discovery-mock": "golden-discovery-co" };
+export const COMPANY_OF_SET = { openapi: "golden-openapi-co", "flat-mcp": "golden-flat-mcp-co", "discovery-mock": "golden-discovery-co" };
 // Every set's companies. "onboarding" companies are built only through the setup wizard's own routes (reset.js).
 export const COMPANIES_OF_SET = { ...Object.fromEntries(Object.entries(COMPANY_OF_SET).map(([s, c]) => [s, [c]])), onboarding: ["golden-onboarding-mcp", "golden-onboarding-api"] };
-// Companies whose source is the (local) demo API: their writes show in the API log, not an MCP mock log
-export const API_COMPANIES = new Set(["golden-demo-company", "golden-onboarding-api"]);
+// Companies whose source is the OpenAPI mock (a REST API): their writes show in the API log, not an MCP mock log
+export const API_COMPANIES = new Set(["golden-openapi-co", "golden-onboarding-api"]);
 export const isApiCase = (c) => API_COMPANIES.has(c.company || COMPANY_OF_SET[c.set]);
 export const ROLES = ["admin", "agent", "viewer"];
 // A visitor with no sign-in at all (no token): user: { id: anonymous, role: anonymous }
 export const ANONYMOUS = "anonymous";
 export const TAGS = ["list", "create", "update", "write", "missing-field", "permission", "handoff", "hinglish", "synonym", "confirm-decline", "onboarding", "anonymous"];
 export const CASES_PER_SET = 11;
-export const CASE_TARGET = { "demo-company": CASES_PER_SET, "flat-mcp": CASES_PER_SET, "discovery-mock": CASES_PER_SET, onboarding: 4 };
+export const CASE_TARGET = { openapi: CASES_PER_SET, "flat-mcp": CASES_PER_SET, "discovery-mock": CASES_PER_SET, onboarding: 4 };
 // Discovery mock layouts (tests/golden/mocks/discovery-mcp); `layout` is only for discovery-mock cases, default "search"
 export const LAYOUTS = ["search", "catalog"];
 export const MIN_CATALOG_CASES = 3;

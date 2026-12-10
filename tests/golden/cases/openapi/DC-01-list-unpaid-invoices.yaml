@@ -1,7 +1,7 @@
 id: DC-01
 title: List unpaid invoices
-set: demo-company
-company: golden-demo-company
+set: openapi
+company: golden-openapi-co
 user: { id: u_agent, role: agent }
 tags: [list]
 turns:

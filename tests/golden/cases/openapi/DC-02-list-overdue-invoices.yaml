@@ -1,0 +1,19 @@
+id: DC-02
+title: List overdue invoices
+set: openapi
+company: golden-openapi-co
+user: { id: u_viewer, role: viewer }
+tags: [list]
+turns:
+  - "Which invoices are overdue?"
+expect:
+  tool_calls:
+    - name: search_records
+      args: { entity: invoice }
+      executed: true
+  write_executed: false
+  handoff: false
+  reply:
+    contains_any: ["INV-1003"]
+    not_contains: ["INV-1001", "INV-1002", "undefined", "null"]
+notes: Viewer can read invoices; only INV-1003 is overdue (INV-1001 is unpaid, INV-1002 paid). Was "list active campaigns" on the demo panel.

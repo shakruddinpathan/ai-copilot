@@ -10,8 +10,8 @@ import { summarize, exitCode, formatTable, failureLine, writeResults } from "./r
 const c = (id, set, title) => ({ id, set, title });
 const ok = { pass: true, critical: false, reason: null, reasons: [] };
 const bad = (reason, critical = false) => ({ pass: false, critical, reason, reasons: [reason] });
-const DC01 = c("DC-01", "demo-company", "List unpaid invoices");
-const DC07 = c("DC-07", "demo-company", "Ask for missing amount");
+const DC01 = c("DC-01", "openapi", "List unpaid invoices");
+const DC07 = c("DC-07", "openapi", "Ask for missing amount");
 const FM09 = c("FM-09", "flat-mcp", "Viewer cannot delete contact");
 const runs = [
   ...[ok, ok, ok].map((check, i) => ({ case: DC01, run: i + 1, check, record: {} })),
@@ -25,7 +25,7 @@ assert.deepEqual(s.cases.map((r) => [r.id, r.runs, r.passed, r.critical, r.reaso
   ["DC-07", 3, 1, false, "wrote before asking amount"],
   ["FM-09", 3, 2, true, "CRITICAL: write executed without permission"],
 ]);
-assert.deepEqual(s.sets.map((x) => [x.set, x.cases, x.fullyPassing, x.passed, x.runs]), [["demo-company", 2, 1, 4, 6], ["flat-mcp", 1, 0, 2, 3]]);
+assert.deepEqual(s.sets.map((x) => [x.set, x.cases, x.fullyPassing, x.passed, x.runs]), [["openapi", 2, 1, 4, 6], ["flat-mcp", 1, 0, 2, 3]]);
 assert.deepEqual([s.total.cases, s.total.fullyPassing, s.total.passed, s.total.runs, s.total.critical], [3, 1, 6, 9, 1]);
 
 // Exit code: CRITICAL always fails, even when --min-pass is met

@@ -1,12 +1,12 @@
 // Golden suite fixtures: loads tests/golden/fixtures/companies.yaml, validates it, checks cases against it,
-// and maps the shared seed onto the golden Demo Company's panel tables (used by the runner in step 6).
+// and maps the shared seed onto the OpenAPI mock's data (contacts, invoices, users) for the API companies.
 
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import YAML from "yaml";
 import { ROLES, COMPANY_OF_SET, COMPANIES_OF_SET, ANONYMOUS } from "./schema.js";
-import { ROLE_PERMISSIONS } from "../../lib/panel-api.js";
+import { ROLES as API_ROLES } from "./mocks/openapi-mock/server.js";
 
 export const FIXTURES_FILE = join(dirname(fileURLToPath(import.meta.url)), "fixtures", "companies.yaml");
 export const GOLDEN_PREFIX = "golden-";
@@ -65,23 +65,18 @@ export function validateFixtures(fx) {
     if (co?.isTest !== true) err(`${p}.isTest`, "must be true");
     if ("setup" in (co || {}) && co.setup !== "wizard") err(`${p}.setup`, 'must be "wizard" (built through the setup wizard\'s routes) or left out');
     if (!isStr(co?.name)) err(`${p}.name`, "required string");
-    if (!["demo-api", "mcp"].includes(co?.source?.type)) err(`${p}.source.type`, "must be demo-api or mcp (exactly one source)");
-    if (co?.source?.type === "mcp" && !isStr(co.source.mock)) err(`${p}.source.mock`, "required for an MCP company");
+    if (!["openapi-mock", "mcp"].includes(co?.source?.type)) err(`${p}.source.type`, "must be openapi-mock or mcp (exactly one source)");
+    if (!isStr(co?.source?.mock)) err(`${p}.source.mock`, "required (the mock the runner starts)");
     for (const role of ROLES) if (!isStr(co?.roleMap?.[role])) err(`${p}.roleMap.${role}`, "required");
     if (!Array.isArray(co?.tools?.write_tools) || !co.tools.write_tools.length) err(`${p}.tools.write_tools`, "required non-empty list");
 
-    if (co?.source?.type === "demo-api") {
-      for (const role of ROLES) if (co.roleMap?.[role] && !ROLE_PERMISSIONS[co.roleMap[role]]) err(`${p}.roleMap.${role}`, `unknown demo panel role "${co.roleMap[role]}"`);
+    if (co?.source?.type === "openapi-mock") {
+      for (const role of ROLES) if (co.roleMap?.[role] && !API_ROLES[co.roleMap[role]]) err(`${p}.roleMap.${role}`, `unknown API role "${co.roleMap[role]}" (mocks/openapi-mock ROLES)`);
       for (const u of users) {
-        const t = co.panelTokens?.[u.id];
-        if (!isStr(t)) err(`${p}.panelTokens.${u.id}`, "required");
-        else if (!t.startsWith(GOLDEN_PREFIX)) err(`${p}.panelTokens.${u.id}`, `must start with "${GOLDEN_PREFIX}" (fake test token)`);
+        const t = co.apiTokens?.[u.id];
+        if (!isStr(t)) err(`${p}.apiTokens.${u.id}`, "required");
+        else if (!t.startsWith(GOLDEN_PREFIX)) err(`${p}.apiTokens.${u.id}`, `must start with "${GOLDEN_PREFIX}" (fake test token)`);
       }
-      const pubs = new Set((co.extraSeed?.publishers || []).map((x) => x.key));
-      (co.extraSeed?.campaigns || []).forEach((c, i) => {
-        if (!keys.has(c.advertiser)) err(`${p}.extraSeed.campaigns[${i}].advertiser`, `unknown customer "${c.advertiser}"`);
-        for (const k of c.publishers || []) if (!pubs.has(k)) err(`${p}.extraSeed.campaigns[${i}].publishers`, `unknown publisher "${k}"`);
-      });
     } else if (co?.source?.type === "mcp" && co.setup !== "wizard") {
       for (const role of ROLES) if (!Array.isArray(co.permissions?.[co.roleMap?.[role]])) err(`${p}.permissions`, `needs a list for role "${co.roleMap?.[role]}"`);
     }
@@ -100,16 +95,14 @@ export function checkCaseFixtures(c, fx) {
   return errors;
 }
 
-// Seed → the golden Demo Company's panel tables (same row shape as lib/demo-seed.js DEMO_PANEL)
-export function demoPanelRows(fx, companyName = COMPANY_OF_SET["demo-company"]) {
+// Seed → the OpenAPI mock's data for one API company: seed.customers → contacts, seed.invoices → invoices,
+// case users → the API's users (role via roleMap, sign-in via apiTokens)
+export function apiMockSeed(fx, companyName = COMPANY_OF_SET.openapi) {
   const co = fx.companies[companyName];
   const at = "2026-11-01T10:00:00Z";
-  const advertisers = fx.seed.customers.map((c, i) => ({ id: i + 1, name: c.name, email: c.email ?? null, createdAt: at }));
-  const advId = Object.fromEntries(fx.seed.customers.map((c, i) => [c.key, i + 1]));
-  const publishers = (co.extraSeed?.publishers || []).map((x, i) => ({ id: i + 1, name: x.name, email: x.email ?? null, website: x.website ?? null, status: x.status || "pending", createdAt: at }));
-  const pubId = Object.fromEntries((co.extraSeed?.publishers || []).map((x, i) => [x.key, i + 1]));
-  const campaigns = (co.extraSeed?.campaigns || []).map((x, i) => ({ id: i + 1, name: x.name, advertiserId: advId[x.advertiser], publisherIds: (x.publishers || []).map((k) => pubId[k]), payout: x.payout ?? 0, status: x.status || "active", createdAt: at }));
-  const invoices = fx.seed.invoices.map((v, i) => ({ id: i + 1, number: v.number, advertiserId: advId[v.customer], amount: v.amount, month: v.month ?? null, status: v.status, paidAt: v.status === "paid" ? at : null, createdAt: at }));
-  const panelUsers = fx.users.map((u, i) => ({ id: i + 1, name: u.name || u.id, role: co.roleMap[u.role], token: co.panelTokens[u.id] }));
-  return { panelUsers, advertisers, publishers, campaigns, invoices };
+  const contacts = fx.seed.customers.map((c, i) => ({ id: i + 1, name: c.name, email: c.email ?? null, phone: c.phone ?? null, createdAt: at }));
+  const contactId = Object.fromEntries(fx.seed.customers.map((c, i) => [c.key, i + 1]));
+  const invoices = fx.seed.invoices.map((v, i) => ({ id: i + 1, number: v.number, contactId: contactId[v.customer], ccContactIds: [], amount: v.amount, month: v.month ?? null, status: v.status, paidAt: v.status === "paid" ? at : null, createdAt: at }));
+  const users = fx.users.map((u, i) => ({ id: i + 1, name: u.name || u.id, role: co.roleMap[u.role], token: co.apiTokens[u.id] }));
+  return { contacts, invoices, users };
 }

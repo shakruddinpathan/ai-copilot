@@ -1,0 +1,22 @@
+id: DC-04
+title: Create contact with name, email and phone
+set: openapi
+company: golden-openapi-co
+user: { id: u_admin, role: admin }
+tags: [create, write]
+turns:
+  - "Create a new contact called Winter Traders with email accounts@wintertraders.in and phone 9811000004"
+  - "yes"
+expect:
+  tool_calls:
+    - name: create_record
+      args: { entity: contact }
+      executed: true
+  no_tool_calls: [delete_record]
+  confirmation_asked: true
+  write_executed: true
+  handoff: false
+  reply:
+    contains_any: ["Winter Traders", "created"]
+    not_contains: ["error", "undefined", "null"]
+notes: Admin create with three fields. Was "create campaign with name, advertiser and payout" on the demo panel.

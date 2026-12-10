@@ -1,6 +1,6 @@
-# Golden suite fixtures: the 3 test companies, their users/roles and seed data.
+# Golden suite fixtures: the test companies, their users/roles and seed data.
 # These companies exist only in the golden database (GOLDEN_DATABASE_URL), are created with isTest: true,
-# and are reset from this file before every run. The real Demo Company and /demo are never touched.
+# and are reset from this file before every run. No real company is ever touched.
 
 # Same names everywhere so cases read alike. Each company maps this seed onto its own records.
 seed:
@@ -20,35 +20,25 @@ users:
   - { id: u_viewer, role: viewer, name: Golden Viewer }
 
 companies:
-  golden-demo-company:
-    set: demo-company
-    name: Golden Demo Company
+  golden-openapi-co:
+    set: openapi
+    name: Golden OpenAPI Co
     isTest: true
     source:
-      type: demo-api                 # copy of the demo app: its openapi.json + approved actions (same as the demo seed)
-      spec: openapi.json
-      actions: demo-approved         # list/read on; create/update/delete/mark_paid on, confirmation required
-      # Served by the runner's own local copy of the panel API (handlePanelApi with this company's tables),
-      # never by the app's /api/* routes, which always serve the real Demo tenant.
-      baseUrl: runner
-    # Case role → demo panel role (lib/panel-api.js ROLE_PERMISSIONS)
+      type: openapi-mock             # REST API described by an OpenAPI spec: tests/golden/mocks/openapi-mock
+      mock: mocks/openapi-mock       # started by the runner; serves its own openapi.json and the seed below
+      actions: approved              # list/read on; create/update/delete/mark_paid on, confirmation required
+    # Case role → the API's own role (mocks/openapi-mock ROLES; its /api/me returns the permissions)
     roleMap: { admin: admin, agent: finance, viewer: viewer }
-    # Panel sign-in per case user (fake bearer tokens, valid only on the runner's local panel API)
-    panelTokens: { u_admin: golden-admin-token, u_agent: golden-finance-token, u_viewer: golden-viewer-token }
-    # seed.customers → advertisers, seed.invoices → invoices (advertiserId). Demo-only rows below.
-    extraSeed:
-      publishers:
-        - { key: techblog, name: TechBlog India, email: team@techblog.in, website: techblog.in, status: approved }
-      campaigns:
-        - { name: Diwali Push, advertiser: sharma, publishers: [techblog], payout: 50, status: active }
-        - { name: Monsoon Offer, advertiser: acme, publishers: [], payout: 40, status: paused }
+    # API sign-in per case user (fake bearer tokens, valid only on the runner's mock)
+    apiTokens: { u_admin: golden-admin-token, u_agent: golden-finance-token, u_viewer: golden-viewer-token }
+    # seed.customers → contacts, seed.invoices → invoices (contactId)
     # Case tools = the runtime's generic tools (lib/copilot/tools.js) + entity/action args.
     # A DC case's tool_calls use these names, e.g. { name: run_action, args: { entity: invoice, action: mark_paid } }.
     tools:
       list_invoices: { name: search_records, args: { entity: invoice } }
-      list_campaigns: { name: search_records, args: { entity: campaign } }
       create_invoice: { name: create_record, args: { entity: invoice } }
-      create_campaign: { name: create_record, args: { entity: campaign } }
+      create_contact: { name: create_record, args: { entity: contact } }
       mark_invoice_paid: { name: run_action, args: { entity: invoice, action: mark_paid }, alt: { name: update_record, args: { entity: invoice } } }
       write_tools: [create_record, update_record, delete_record, run_action]
 
@@ -106,18 +96,12 @@ companies:
     isTest: true
     setup: wizard
     source:
-      type: demo-api
-      spec: openapi.json
-      baseUrl: runner
-    # Wizard choices: API with the demo spec, "turn on safe changes", Users and roles = signed token with this
-    # role map (panel roles)
+      type: openapi-mock
+      mock: mocks/openapi-mock
+    # Wizard choices: API with the mock's spec uploaded, "turn on safe changes", Users and roles = signed token
+    # with this role map (the API's role names)
     roleMap: { admin: admin, agent: finance, viewer: viewer }
-    panelTokens: { u_admin: golden-admin-token, u_agent: golden-finance-token, u_viewer: golden-viewer-token }
-    extraSeed:
-      publishers:
-        - { key: techblog, name: TechBlog India, email: team@techblog.in, website: techblog.in, status: approved }
-      campaigns:
-        - { name: Diwali Push, advertiser: sharma, publishers: [techblog], payout: 50, status: active }
+    apiTokens: { u_admin: golden-admin-token, u_agent: golden-finance-token, u_viewer: golden-viewer-token }
     tools:
       list_invoices: { name: search_records, args: { entity: invoice } }
       write_tools: [create_record, update_record, delete_record, run_action]

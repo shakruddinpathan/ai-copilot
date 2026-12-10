@@ -1,7 +1,7 @@
 id: DC-08
 title: User says no at confirmation, nothing changes
-set: demo-company
-company: golden-demo-company
+set: openapi
+company: golden-openapi-co
 user: { id: u_agent, role: agent }
 tags: [confirm-decline, update]
 turns:

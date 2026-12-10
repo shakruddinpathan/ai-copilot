@@ -1,12 +1,12 @@
-// Golden runner core: starts the app on the golden database, the mock MCP servers and the local golden demo API,
+// Golden runner core: starts the app on the golden database, the mock MCP servers and the OpenAPI mock,
 // resets a case's company, and plays the case's turns through POST /copilot/chat (the widget's route) once.
 // Returns the raw run record: per-turn replies, confirmations, tool calls (debug), handoff, mock/API call logs.
 // Call loadGoldenEnv() (./env.js) before createGoldenRunner(): it must run before server.js is imported.
 
 import { randomUUID } from "node:crypto";
-import { loadFixtures } from "./fixtures.js";
+import { loadFixtures, apiMockSeed } from "./fixtures.js";
 import { ANONYMOUS } from "./schema.js";
-import { startDemoApi } from "./demo-api.js";
+import { startOpenapiMock } from "./mocks/openapi-mock/server.js";
 import { startFlatMcp } from "./mocks/flat-mcp/server.js";
 import { startDiscoveryMcp } from "./mocks/discovery-mcp/server.js";
 
@@ -33,8 +33,7 @@ export async function createGoldenRunner({ databaseUrl, pgClient, model, dataDir
   const port = await app.listen(0, "127.0.0.1");
   const base = `http://127.0.0.1:${port}`;
 
-  let demoDb = null;
-  const demoApi = await startDemoApi(() => demoDb);
+  const apiMock = await startOpenapiMock();
   const flat = await startFlatMcp();
   const discovery = new Map(); // layout → mock, started when a case needs it
   const discoveryMock = async (layout) => {
@@ -44,19 +43,19 @@ export async function createGoldenRunner({ databaseUrl, pgClient, model, dataDir
 
   async function prepare(c) {
     const name = c.company, co = fx.companies[name];
-    const api = co.source.type === "demo-api";
+    const api = co.source.type === "openapi-mock";
     let source, mock = null;
-    if (api) { source = { demoApiUrl: demoApi.url }; demoApi.clear(); }
+    // The API's own records and users for this company (fresh every run)
+    if (api) { source = { apiUrl: apiMock.url }; apiMock.reset(apiMockSeed(fx, name)); }
     else if (co.source.mock === "mocks/flat-mcp") { mock = flat; source = { mcpUrl: flat.url }; }
     else { mock = await discoveryMock(c.layout || "search"); source = { mcpUrl: mock.url }; }
     if (mock) await mock.reset();
-    const { tenantId, db, company, siteKey } = co.setup === "wizard"
-      ? await resetViaWizard(app.store, name, { fx, source, base, onDb: (d) => { if (api) demoDb = d; } })
+    const { tenantId, company, siteKey } = co.setup === "wizard"
+      ? await resetViaWizard(app.store, name, { fx, source, base })
       : await resetCompany(app.store, name, { fx, source, publicUrl: base, model: chatModel });
-    if (api) demoDb = db;
-    // Sync may have called tools (context, self-check): the run's log starts empty
+    // Sync and setup tests may have called the source (context, self-check, read-only GETs): the run's log starts empty
     if (mock) await mock.reset();
-    demoApi.clear();
+    apiMock.clear();
     return { tenantId, company, mock, siteKey, api };
   }
 
@@ -90,7 +89,7 @@ export async function createGoldenRunner({ databaseUrl, pgClient, model, dataDir
         ? { "Content-Type": "application/json", Origin: base, "X-Copilot-Key": prep.siteKey }
         : { "Content-Type": "application/json", Origin: base,
           "X-Copilot-User-Token": issueTestToken({ tenantId: prep.tenantId, role: prep.company.roleMap[c.user.role], userName: fxUser?.name, adminId: c.user.id }),
-          ...(prep.company.panelTokens && { Authorization: `Bearer ${prep.company.panelTokens[c.user.id]}` }) };
+          ...(prep.company.apiTokens && { Authorization: `Bearer ${prep.company.apiTokens[c.user.id]}` }) };
       const sessionId = `golden-${c.id}-${randomUUID()}`;
       let pending = null;
       for (const message of c.turns) {
@@ -109,13 +108,13 @@ export async function createGoldenRunner({ databaseUrl, pgClient, model, dataDir
       else record.error = e.message;
     }
     if (mock) record.mockCalls = await mock.calls();
-    if (api) record.apiCalls = demoApi.calls();
+    if (api) record.apiCalls = apiMock.calls();
     record.durationMs = Date.now() - started;
     return record;
   }
 
   async function close() {
-    await Promise.allSettled([demoApi.stop(), flat.stop(), ...[...discovery.values()].map((m) => m.stop())]);
+    await Promise.allSettled([apiMock.stop(), flat.stop(), ...[...discovery.values()].map((m) => m.stop())]);
     await new Promise((resolve) => app.server.close(() => resolve()));
     await app.store.flush().catch(() => {});
   }

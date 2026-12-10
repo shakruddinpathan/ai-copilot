@@ -1,19 +1,15 @@
 // Golden company reset: wipes one golden-* company's tables in the golden database and rebuilds it from
-// tests/golden/fixtures/companies.yaml with exactly one source (local demo API, flat MCP mock or discovery mock).
+// tests/golden/fixtures/companies.yaml with exactly one source (OpenAPI mock, flat MCP mock or discovery mock).
 // Onboarding-set companies are rebuilt through the setup wizard's routes instead (resetViaWizard).
 
-import os from "node:os";
-import { join, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
 import { TABLES } from "../../lib/saas/store.js";
-import { readFileSync } from "node:fs";
 import { emptyManifest, DEFAULT_SETTINGS } from "../../lib/saas/admin-api.js";
-import { ensureManifest } from "../../lib/copilot/discovery.js";
+import { buildManifest } from "../../lib/copilot/discovery.js";
 import { encrypt } from "../../lib/saas/secrets.js";
 import { createConnection, testConnection, importFeatures } from "../../lib/saas/mcp.js";
-import { GOLDEN_PREFIX, demoPanelRows } from "./fixtures.js";
+import { GOLDEN_PREFIX } from "./fixtures.js";
+import { SPEC_TEXT, ROLES as API_ROLES } from "./mocks/openapi-mock/server.js";
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const TENANT_TABLES = TABLES.filter((t) => t !== "tenants");
 
 export class ResetError extends Error {}
@@ -47,7 +43,7 @@ async function connectMcp(db, { name, url, publicUrl, model }) {
 }
 
 // store: the app's store. name: fixture company name (must start with golden-). fx: loaded fixtures.
-// source: { demoApiUrl } | { mcpUrl }. publicUrl: the app's own URL. model: the chat model (MCP classification).
+// source: { apiUrl } | { mcpUrl }. publicUrl: the app's own URL. model: the chat model (MCP classification).
 // → { tenantId, db, company }
 export async function resetCompany(store, name, { fx, source = {}, publicUrl, model } = {}) {
   if (!String(name).startsWith(GOLDEN_PREFIX)) throw new ResetError(`Refusing to reset "${name}": only ${GOLDEN_PREFIX}* companies.`);
@@ -59,19 +55,21 @@ export async function resetCompany(store, name, { fx, source = {}, publicUrl, mo
   for (const table of TENANT_TABLES) db.remove(table);
   await store.flush(); // soft-delete old rows first: capability_id / (connection_id, name) unique indexes would clash with the new rows
 
-  db.insert("settings", { assistantName: `${co.name} Copilot`, debugMode: "on", ...(source.demoApiUrl && { apiBaseUrl: source.demoApiUrl }) });
+  db.insert("settings", { assistantName: `${co.name} Copilot`, debugMode: "on", ...(source.apiUrl && { apiBaseUrl: source.apiUrl }) });
 
-  if (co.source.type === "demo-api") {
-    if (!source.demoApiUrl) throw new ResetError("demo API URL missing");
-    // Same as the demo seed: discovered manifest, service credentials, writes on with confirmation
-    const { manifest } = await ensureManifest({ root: ROOT, outDir: join(os.tmpdir(), "copilot-golden") });
+  if (co.source.type === "openapi-mock") {
+    if (!source.apiUrl) throw new ResetError("OpenAPI mock URL missing");
+    // An admin's finished API setup: manifest from the mock's spec (+ the API's role map), service credentials,
+    // writes on with confirmation
+    const manifest = await buildManifest("openapi", { contents: [{ file: "openapi.json", text: SPEC_TEXT }], hash: "golden-openapi-mock" });
+    manifest.auth.roles = structuredClone(API_ROLES);
+    manifest.auth.separator = ":";
     db.insert("manifests", { manifest });
-    const adminToken = co.panelTokens[fx.users.find((u) => u.role === "admin").id];
-    db.insert("onboarding", { connection: { baseUrl: source.demoApiUrl, specUrl: "", specText: "", specName: "", endpointsText: "", authType: "bearer", credentials: { token: encrypt(adminToken) } } });
+    const adminToken = co.apiTokens[fx.users.find((u) => u.role === "admin").id];
+    db.insert("onboarding", { connection: { baseUrl: source.apiUrl, specUrl: "", specText: "", specName: "", endpointsText: "", authType: "bearer", credentials: { token: encrypt(adminToken) } } });
     const at = new Date().toISOString();
     db.insertMany("aiActionSettings", Object.entries(manifest.entities || {}).flatMap(([key, e]) => Object.entries(e.actions || {})
       .filter(([, a]) => a.kind !== "list" && a.kind !== "read").map(([action]) => ({ capabilityId: `openapi:${key}.${action}`, enabled: true, requiresConfirmation: true, allowedRoles: [], updatedAt: at, updatedByEmail: "golden reset" }))));
-    for (const [table, rows] of Object.entries(demoPanelRows(fx, name))) if (rows.length) db.insertMany(table, rows);
   } else if (co.source.type === "mcp") {
     if (!source.mcpUrl) throw new ResetError("MCP mock URL missing");
     const manifest = emptyManifest(co.name);
@@ -88,8 +86,8 @@ export async function resetCompany(store, name, { fx, source = {}, publicUrl, mo
 
 // ---- Onboarding set: the company is built only through the setup wizard's HTTP routes, like a self-serve admin.
 // Account: signed up once over HTTP; later resets wipe everything but the admin and log in again.
-// base: the app's URL. source: { demoApiUrl } | { mcpUrl }. onDb(db): called once the tenant exists (the local demo
-// API serves this company's panel tables). → { tenantId, db, company, siteKey }
+// base: the app's URL. source: { apiUrl } | { mcpUrl }. onDb(db): called once the tenant exists.
+// → { tenantId, db, company, siteKey }
 export async function resetViaWizard(store, name, { fx, source = {}, base, onDb } = {}) {
   if (!String(name).startsWith(GOLDEN_PREFIX)) throw new ResetError(`Refusing to reset "${name}": only ${GOLDEN_PREFIX}* companies.`);
   const co = fx.companies[name];
@@ -127,13 +125,11 @@ export async function resetViaWizard(store, name, { fx, source = {}, base, onDb 
   // Company basics (no website: nothing to crawl)
   await call("PATCH", "/onboarding/company", { companyName: co.name, productName: co.name, description: "Invoices and customer contacts for small businesses." });
 
-  if (co.source.type === "demo-api") {
-    if (!source.demoApiUrl) throw new ResetError("demo API URL missing");
-    // The host app's own records (not setup): the local demo API serves them
-    for (const [table, rows] of Object.entries(demoPanelRows(fx, name))) if (rows.length) db.insertMany(table, rows);
-    const adminToken = co.panelTokens[fx.users.find((u) => u.role === "admin").id];
-    const specText = readFileSync(join(ROOT, co.source.spec), "utf8");
-    await call("PATCH", "/onboarding/connection", { baseUrl: source.demoApiUrl, authType: "bearer", credentials: { token: adminToken }, specText, specName: co.source.spec });
+  if (co.source.type === "openapi-mock") {
+    if (!source.apiUrl) throw new ResetError("OpenAPI mock URL missing");
+    // The admin uploads the API's spec file (the mock serves the records)
+    const adminToken = co.apiTokens[fx.users.find((u) => u.role === "admin").id];
+    await call("PATCH", "/onboarding/connection", { baseUrl: source.apiUrl, authType: "bearer", credentials: { token: adminToken }, specText: SPEC_TEXT, specName: "openapi.json" });
     await call("POST", "/onboarding/discover", {});
     await call("POST", "/onboarding/test", {});
     await call("PUT", "/onboarding/review", { entities: {} });
@@ -151,8 +147,8 @@ export async function resetViaWizard(store, name, { fx, source = {}, base, onDb 
   await call("POST", "/ai-actions/bulk", { op: "enable-safe-writes" });
   await call("POST", "/onboarding/actions/done", {});
 
-  // Users and roles: the API company signs user tokens (role map = panel roles); the MCP company skips this step
-  if (co.source.type === "demo-api") {
+  // Users and roles: the API company signs user tokens (role map = the API's role names); the MCP company skips this step
+  if (co.source.type === "openapi-mock") {
     const { manifest } = await call("GET", "/onboarding");
     const all = Object.entries(manifest.entities).flatMap(([k, e]) => Object.keys(e.actions).map((a) => `${k}:${a}`));
     const reads = all.filter((p) => /:(list|read)$/.test(p));

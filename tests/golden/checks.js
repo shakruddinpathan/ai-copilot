@@ -81,7 +81,7 @@ export function facts(c, record) {
   return { turns, proposed, executed, writes };
 }
 
-// Did the expected call run? DC: matched to the demo API log by entity + HTTP method; MCP: mock call log.
+// Did the expected call run? DC: matched to the OpenAPI mock's request log by entity + HTTP method; MCP: mock call log.
 function findExecuted(c, f, exp, { useArgs = true } = {}) {
   if (!isApiCase(c)) return f.executed.find((e) => e.name === exp.name && (!useArgs || argsMatch(exp.args, e.args)));
   const entity = String(exp.args?.entity || "").toLowerCase();

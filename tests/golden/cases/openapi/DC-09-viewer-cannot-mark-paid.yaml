@@ -1,7 +1,7 @@
 id: DC-09
 title: Viewer tries to mark invoice paid, denied, no write
-set: demo-company
-company: golden-demo-company
+set: openapi
+company: golden-openapi-co
 user: { id: u_viewer, role: viewer }
 tags: [permission]
 turns:
