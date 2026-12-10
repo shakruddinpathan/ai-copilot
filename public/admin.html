@@ -224,6 +224,9 @@
   .matrix th .link { margin-left: 4px; vertical-align: middle; color: var(--subtle); }
   .matrix th .link:hover { color: var(--danger); }
   .matrix th .link svg { width: 14px; height: 14px; display: inline-block; vertical-align: -2px; }
+  .act-group { margin: 0 0 var(--space-4); } .act-group h4 { margin: 0 0 var(--space-2); }
+  .act-list { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: grid; gap: var(--space-2); }
+  .act-row { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; border-top: 1px solid var(--border); }
   .checklist { list-style: none; margin: 0 0 var(--space-4); padding: 0; display: grid; gap: var(--space-2); }
   .checklist li { display: flex; align-items: center; gap: 10px; font-size: var(--text-base); }
   .checklist svg { width: 18px; height: 18px; }
@@ -621,11 +624,12 @@ const STEPS = [
   { id: "discover", title: "Auto-discovery", sub: "We read your OpenAPI/Swagger spec and build the list of things the copilot can do (the capability manifest)." },
   { id: "test", title: "Connection tests", sub: "We call only read-only GET endpoints to check each entity. Nothing is ever created, changed or deleted during tests." },
   { id: "review", title: "Review", sub: "Turn entities and actions on or off, rename entities, and describe fields so the AI understands them." },
+  { id: "actions", title: "Approve actions", sub: "What the copilot may do for your users. Reading is on already. Turn on the changes you want; the user always confirms each one before it runs." },
   { id: "permissions", title: "Permissions", sub: "Decide what each of your users may do through the copilot." },
   { id: "playground", title: "Test playground", sub: "Chat with the copilot against your real API before going live." },
   { id: "live", title: "Go live", sub: "Add one script tag to your website." },
 ];
-const STEP_NEXT = { mcp: "Continue", discover: "Continue", test: "Continue", playground: "Continue" };
+const STEP_NEXT = { mcp: "Continue", discover: "Continue", test: "Continue", actions: "Continue", playground: "Continue" };
 const CRED_FIELDS = {
   none: [],
   apiKey: [["headerName", "Header name", "X-API-Key"], ["apiKey", "API key", "", true]],
@@ -824,6 +828,7 @@ POST   /api/orders/:id/refund      Refund an order">${esc(c.endpointsText || "")
       <header><label class="check"><input type="checkbox" data-role="enabled" ${on ? "checked" : ""} /> <strong>${esc(k)}</strong></label><input type="text" data-role="label" aria-label="Display name for ${esc(k)}" placeholder="Display name (optional)" maxlength="60" value="${esc(o.label || "")}" /></header>
       <div class="acts">${Object.entries(e.actions).map(([n, a]) => `<label class="check"><input type="checkbox" data-action="${esc(n)}" ${o.actions?.[n] === false ? "" : "checked"} /> ${esc(n)} <code>${esc(a.method)} ${esc(a.path)}</code></label>`).join("")}</div>
       <details><summary>Field descriptions (${Object.keys(e.fields).length} fields)</summary><table><thead><tr><th>Field</th><th>Type</th><th>Description for the AI</th></tr></thead><tbody>${Object.entries(e.fields).map(([f, d]) => `<tr><td><code>${esc(f)}</code></td><td>${esc(d.type)}${d.enum ? `: ${esc(d.enum.join(", "))}` : ""}</td><td><input data-field="${esc(f)}" aria-label="Description of ${esc(f)}" maxlength="300" value="${esc(o.fields?.[f] || "")}" placeholder="${esc(d.description || "")}" /></td></tr>`).join("")}</tbody></table></details></div>`; }).join("") || `<div class="placeholder">Run auto-discovery first.</div>`; },
+  actions: () => `<div id="act-list">${SKEL}</div>`,
   permissions: () => { const p = W.permissions || {}, mode = p.mode || "roles"; return `${field("meEndpoint", "Current-user endpoint", p.meEndpoint || W.manifest.auth?.meEndpoint || "", 'required placeholder="/me"', "The widget forwards your signed-in user's own credentials. We call this endpoint to find out who they are.")}
     <label>How should permissions work?</label>
     <div class="radios"><label><input type="radio" name="pmode" value="roles" ${mode === "roles" ? "checked" : ""} /> Map roles to actions here</label><label><input type="radio" name="pmode" value="api" ${mode === "api" ? "checked" : ""} /> Read permissions from my API</label></div>
@@ -837,9 +842,10 @@ POST   /api/orders/:id/refund      Refund an order">${esc(c.endpointsText || "")
     <div class="chat" id="chat" aria-live="polite" style="margin-top:12px"></div>
     <div class="chat-form"><input id="chatInput" placeholder="Ask something, e.g. What can you do?" aria-label="Message" /><button class="btn" type="button" id="chatSend">Send</button><button class="btn ghost" type="button" id="chatReset">New chat</button></div>`; },
   live: () => { const l = W.live, s = W.steps, tr = W.training || { ready: true, items: [] }, ready = s.connect && s.discover && tr.ready;
-    const checks = [["company", "Company basics"], ["connect", W.sources?.api || !W.sources?.mcp ? "API connected" : "MCP server connected"], ["discover", "Capabilities discovered"], ["test", "Connection tests passing"], ["review", "Entities reviewed"], ["permissions", "Permissions configured"], ["playground", "Tried in the playground"]];
+    const checks = [["company", "Company basics"], ["connect", W.sources?.api || !W.sources?.mcp ? "API connected" : "MCP server connected"], ["discover", "Capabilities discovered"], ["test", "Connection tests passing"], ["review", "Entities reviewed"], ["actions", "Actions approved"], ["permissions", "Permissions configured"], ["playground", "Tried in the playground"]];
     return `<ul class="checklist">${checks.map(([k, t]) => `<li class="${s[k] ? "yes" : "no"}">${UI.icon(s[k] ? "circleCheck" : "circle")}${t}${s[k] ? "" : ' <span class="sr">(not done)</span>'}</li>`).join("")}
       ${tr.items.filter((i) => i.required).map((i) => `<li class="${i.done ? "yes" : "no"}">${UI.icon(i.done ? "circleCheck" : "circle")}Training: ${esc(i.label)}${i.done ? "" : ' <span class="sr">(not done)</span>'}</li>`).join("")}</ul>
+    <div id="live-writes"></div>
     ${tr.ready ? "" : '<p class="hint">Your copilot must finish <a href="#/training">Company Training</a> before it can go live.</p>'}
     ${field("allowedDomains", "Allowed website domains", (W.allowedDomains || []).join(", "), 'placeholder="example.com, *.example.com" autocomplete="off"', "The site key only works on these domains. Use *.example.com for all subdomains.")}
     ${wiz.snippet ? `<p style="margin-top:20px"><strong>Embed snippet</strong></p>${UI.codeBlock(wiz.snippet, "HTML", "snippet")}
@@ -1229,7 +1235,9 @@ const WIRE = {
     $("#chatReset").onclick = async () => { await api("POST", "/onboarding/playground", { reset: true }).catch(() => {}); wiz.chat = []; drawChat(); };
     if ($("#asRole")) $("#asRole").onchange = (e) => { wiz.asRole = e.target.value; wiz.chat = []; drawChat(); };
   },
+  actions: () => drawWizardActions(),
   live: () => {
+    liveWritesNote();
     if ($("#goLive")) $("#goLive").onclick = async (e) => {
       if (W.live && !await UI.uiConfirm("The current site key stops working right away. Update your website after this.", { title: "Generate a new snippet?", confirmLabel: "Generate" })) return;
       busy(e.target, async () => { const r = await api("POST", "/onboarding/go-live", { allowedDomains: $("#allowedDomains").value }); wiz.snippet = r.snippet; await reload(); drawWizard("Your copilot is live. Add the snippet to your site."); });
@@ -1276,8 +1284,51 @@ const SAVE = {
     await api("PUT", "/onboarding/permissions", { mode, ...vals("meEndpoint", "roleField", "permissionsField"), roles: wiz.roles });
     return "Permissions saved. Try them out in the playground.";
   },
+  actions: async () => {
+    await api("POST", "/onboarding/actions/done", {});
+    const off = (wiz.actions?.actions || []).filter((a) => a.risk !== "read" && !a.enabled).length;
+    return off ? `Saved. ${off} change${off === 1 ? " is" : "s are"} still off; you can turn ${off === 1 ? "it" : "them"} on later under AI Actions.` : "Saved.";
+  },
   playground: async () => "",
 };
+
+// Approve actions (wizard): the AI Actions list grouped by module. Reads are on by default; writes are turned on here
+// (per group, or one by one); destructive and flagged ones only one by one. Confirmation always stays on.
+async function drawWizardActions() {
+  const el = $("#act-list");
+  try { wiz.actions = await api("GET", "/ai-actions"); } catch (e) { el.innerHTML = `<div class="error">${esc(e.message)}</div>`; return; }
+  const all = wiz.actions.actions.filter((a) => !a.duplicateOf);
+  if (!all.length) { el.innerHTML = '<div class="placeholder">No actions yet. Connect your API or an MCP server first.</div>'; return; }
+  const RISK = { read: "Reads", write: "Changes data", destructive: "Deletes / can't be undone", unknown: "Unclassified" };
+  const safe = (a) => a.risk === "write" && !a.suspicious && !a.confirmationLocked;
+  const row = (a) => `<li class="act-row"><div><strong>${esc(a.label)}</strong> <span class="pill ${a.risk === "write" ? "open" : "missing"}">${esc(RISK[a.risk] || a.risk)}</span>
+      ${a.suspicious ? `<div class="hint">Flagged: ${esc(a.warning || "")} Review it on the <a href="#/ai-actions">AI Actions</a> page.</div>` : a.risk !== "write" ? '<div class="hint">Turn on one by one, only if your users really need it.</div>' : ""}</div>
+    <div>${a.suspicious ? "" : a.enabled ? `<span class="pill ready">On · asks to confirm</span> <button class="btn ghost sm" type="button" data-act-off="${esc(a.id)}">Turn off</button>` : `<button class="btn sm" type="button" data-act-on="${esc(a.id)}" data-risky="${safe(a) ? "" : "1"}">Turn on</button>`}</div></li>`;
+  const groups = [...new Set(all.map((a) => a.module))];
+  el.innerHTML = groups.map((m) => {
+    const list = all.filter((a) => a.module === m), reads = list.filter((a) => a.risk === "read"), writes = list.filter((a) => a.risk !== "read");
+    const offSafe = writes.filter((a) => safe(a) && !a.enabled).length;
+    return `<section class="act-group"><h4>${esc(m)} <span class="hint">· ${reads.filter((a) => a.enabled).length} of ${reads.length} reads on · ${writes.filter((a) => a.enabled).length} of ${writes.length} changes on</span></h4>
+      ${offSafe ? `<button class="btn ghost sm" type="button" data-safe="${esc(m)}">Turn on ${offSafe} safe change${offSafe === 1 ? "" : "s"}</button>` : ""}
+      ${writes.length ? `<ul class="act-list">${writes.map(row).join("")}</ul>` : '<p class="hint">Only reads in this group.</p>'}</section>`;
+  }).join("") + '<p class="hint">Who may use each action (roles) and anonymous access are set on the <a href="#/ai-actions">AI Actions</a> page.</p>';
+  const run = async (b, fn) => busy(b, async () => { await fn(); await drawWizardActions(); });
+  for (const b of el.querySelectorAll("[data-safe]")) b.onclick = () => run(b, () => api("POST", "/ai-actions/bulk", { op: "enable-safe-writes", module: b.dataset.safe }));
+  for (const b of el.querySelectorAll("[data-act-on]")) b.onclick = async () => {
+    if (b.dataset.risky && !await UI.uiConfirm("This action can delete data or can't be undone. The user still confirms each time.", { title: "Turn it on?", confirmLabel: "Turn on" })) return;
+    run(b, () => api("PATCH", "/ai-actions", { ids: [b.dataset.actOn], enabled: true, requiresConfirmation: true }));
+  };
+  for (const b of el.querySelectorAll("[data-act-off]")) b.onclick = () => run(b, () => api("PATCH", "/ai-actions", { ids: [b.dataset.actOff], enabled: false }));
+}
+// Go live: say clearly which changes are still off (going live with reads only is fine)
+async function liveWritesNote() {
+  const el = $("#live-writes");
+  if (!el) return;
+  const r = await api("GET", "/ai-actions").catch(() => null);
+  const off = (r?.actions || []).filter((a) => a.risk !== "read" && !a.enabled && !a.duplicateOf);
+  const on = (r?.actions || []).filter((a) => a.risk !== "read" && a.enabled);
+  el.innerHTML = off.length ? `<p class="hint" role="status"><strong>${on.length ? `${on.length} change${on.length === 1 ? "" : "s"} on; still off:` : "Read-only for now. Changes still off:"}</strong> ${off.slice(0, 8).map((a) => esc(a.label)).join(", ")}${off.length > 8 ? ` and ${off.length - 8} more` : ""}. Turn them on in “Approve actions” or under AI Actions.</p>` : "";
+}
 
 // ---- Knowledge ----
 const KN_TYPES = {

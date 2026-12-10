@@ -150,6 +150,31 @@ test("go-live without any source says what to connect", async () => {
   assert.match(r.body.error, /API.*or connect an MCP server/);
 });
 
+test("4. approve actions: per-group safe writes on (confirmation stays on), destructive stays off", async () => {
+  await flat.reset();
+  const co = await signup("Approve Co", "ann@approve.test");
+  await connectFlat(co);
+  let s = (await co("GET", "/onboarding")).body;
+  assert.equal(s.steps.review, true, "nothing to review without an API");
+  assert.equal(s.steps.actions, false);
+  const before = (await co("GET", "/ai-actions")).body;
+  const mcpActions = before.actions.filter((a) => a.source === "mcp");
+  assert.ok(mcpActions.filter((a) => a.risk === "read").every((a) => a.enabled), "reads start on");
+  assert.ok(mcpActions.filter((a) => a.risk !== "read").every((a) => !a.enabled), "writes start off");
+  assert.equal((await co("POST", "/ai-actions/bulk", { op: "enable-safe-writes", module: "no such group" })).status, 404);
+  const module = mcpActions.find((a) => a.sourceRef?.endsWith?.("update_invoice_status") || /update invoice status/i.test(a.label)).module;
+  const r = await co("POST", "/ai-actions/bulk", { op: "enable-safe-writes", module });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const after = r.body.actions.filter((a) => a.module === module);
+  for (const a of after.filter((x) => x.risk === "write")) assert.deepEqual([a.label, a.enabled, a.requiresConfirmation], [a.label, true, true]);
+  for (const a of after.filter((x) => x.risk === "destructive" || x.risk === "unknown")) assert.equal(a.enabled, false, a.label);
+  assert.ok(r.body.changed.length > 0);
+  assert.equal((await co("POST", "/onboarding/actions/done", {})).status, 200);
+  s = (await co("GET", "/onboarding")).body;
+  assert.equal(s.steps.actions, true);
+  assert.equal((await co("GET", "/onboarding/assistant")).body.checklist.find((i) => i.id === "actions").status, "done");
+});
+
 test("6. setup never sends a non-GET request to the host API or a write tool to the MCP server", () => {
   const writes = hostCalls.filter((c) => !c.startsWith("GET "));
   assert.deepEqual(writes, []);
