@@ -63,6 +63,26 @@ Result column: write **Pass** or **Fail**, and add a short note for any Fail.
 | D1 | Unpaid → paid | Mock `MODE=complex` (it has both `update_invoice_status` and `mark_invoice_paid`). Turn both on in AI Actions, with confirmation on. An unpaid invoice INV-1001 in the mock's data. | 1. In the widget, signed in: “Mark invoice INV-1001 as paid”. 2. Answer any questions (amount, payment method). 3. Check the card. 4. Click **Confirm**. 5. Ask “Is INV-1001 paid now?” | Step 1 picks **mark_invoice_paid**, not `update_invoice_status` (check debug mode or the tool call log). Step 2 asks for missing details in plain words, with the allowed values. Step 3: the card lists exactly what will be sent. Nothing runs before Confirm, and typing “yes” is not enough. Step 4 reply: “Done …” with what the server returned (status paid, payment id). Step 5 shows **paid**. The log has needs_input → pending_confirmation → ok, and the arguments contain no secrets. | |
 | D2 | Cancel | Same as D1, another unpaid invoice. | Ask to mark it paid, then press **Cancel** on the card. | Nothing is called. The log shows `cancelled`. The invoice stays unpaid. | |
 
+## E. Self-serve onboarding: an outside person, live in 30 minutes
+
+Spec: `docs/specs/self-serve-onboarding.md`. One person who has never seen the product does this alone, from a fresh
+account, while the screen is recorded. We only watch: no hints. Note every pause over 1 minute (time, step, what
+they were looking at) and every error message they saw.
+
+Before: start the app with `ALLOW_LOCAL_MCP=true npm start`, and the flat MCP mock with
+`node tests/golden/mocks/flat-mcp/server.js --port 4101` (URL `http://127.0.0.1:4101/mcp`). Give the tester only:
+the admin URL, "your API is the demo app at http://localhost:3000 (spec /openapi.json, bearer token `admin-token`)"
+and "your MCP server is at http://127.0.0.1:4101/mcp".
+
+| # | Case | Steps | Expected result | Result |
+|---|------|-------|-----------------|--------|
+| E1 | MCP server only | Sign up as a new company. Connect only the MCP server. Turn on the safe changes. Try “Mark INV-1001 as paid” in the playground. Go live. | Live in **under 30 minutes**; no step over 10 minutes. The go-live screen says “Setup took N minutes” and which changes are still off (delete contact). The playground marks INV-1001 paid after **Confirm**. | |
+| E2 | API only | Sign up as another new company. Connect the demo API, run discovery and tests, approve actions, set Users and roles with a signed token (create the secret, verify a token), go live. | Live in **under 30 minutes**; no step over 10 minutes. Every error they hit says what to do and names a step by its title. | |
+| E3 | Times recorded | After E1 and E2, run `npm run onboarding:times`. | Both companies listed with minutes to live, the slowest step and any stuck steps; the numbers match the recording within a minute. | |
+
+Findings (pauses over 1 minute, confusing words, errors): add each one to the “Where users get stuck today” table in
+the spec, with the step and what to change.
+
 ---
 
 **Summary:** ____ passed / ____ failed. **Blocking issues:** ______________________________
