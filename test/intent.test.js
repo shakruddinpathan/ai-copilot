@@ -67,3 +67,28 @@ test("parseIntent / apiCandidates", () => {
   const c = apiCandidates(manifest, [{ entity: "invoice", action: "mark_paid", phrase: "mark paid (invoice)" }]);
   assert.deepEqual(c.map((x) => [x.id, x.allowed]), [["api:invoice.list", true], ["api:invoice.mark_paid", false]]);
 });
+
+test("real MCP runtime: a role-limited tool is a deny candidate; the reply uses the tool's own words (status, not 'statu')", async () => {
+  const { createMcpRuntime } = await import("../lib/copilot/mcp-runtime.js");
+  const rows = {
+    mcpConnections: [{ id: "c1", name: "Books", createdAt: "2026-01-01T00:00:00Z" }],
+    mcpTools: [
+      { id: "t1", connectionId: "c1", name: "BooksDemo_update_invoice_status", product: "BooksDemo", title: "", description: "Change an invoice's status", enabled: true, allowedRoles: ["admin"], riskLevel: "write",
+        capability: { kind: "update", verb: "update", words: ["invoice", "statu"] }, inputSchema: { type: "object", properties: {} } },
+      { id: "t2", connectionId: "c1", name: "BooksDemo_list_invoices", product: "BooksDemo", description: "List invoices", enabled: true, allowedRoles: [], riskLevel: "read",
+        capability: { kind: "list", verb: "list", words: ["invoice"] }, inputSchema: { type: "object", properties: {} } },
+    ],
+    toolCalls: [],
+  };
+  const match = (r, where = {}) => Object.entries(where).every(([k, v]) => r[k] === v);
+  const db = { all: (t, w) => (rows[t] || []).filter((r) => match(r, w)), get: (t, w) => (rows[t] || []).find((r) => match(r, w)) || null,
+    insert: (t, r) => { (rows[t] ||= []).push(r); return r; }, update: (t, w, patch) => { for (const r of rows[t] || []) if (match(r, w)) Object.assign(r, patch); } };
+  const rt = createMcpRuntime({ db, tenant: { name: "Acme", plan: "pro" }, user: { id: "v1", authenticated: true, role: "viewer" }, service: {} });
+  await rt.select("Mark INV-1001 as paid: update invoices status");
+  const cands = rt.intentCandidates();
+  const denied = cands.find((c) => !c.allowed);
+  assert.equal(denied?.toolName, "BooksDemo_update_invoice_status");
+  assert.ok(cands.some((c) => c.allowed && c.toolName === "BooksDemo_list_invoices"));
+  assert.equal(rt.denyCapability(denied).reply, "You don't have permission to update invoice status. Ask an admin on your team if you need this.");
+  assert.equal(rows.toolCalls.at(-1).status, "denied");
+});
