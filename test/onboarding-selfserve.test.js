@@ -1,0 +1,160 @@
+// Self-serve onboarding acceptance tests (docs/specs/self-serve-onboarding.md): an MCP-only, an API-only and a
+// both-sources company go from sign-up to live through the wizard's own routes; setup never writes anywhere.
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import http from "node:http";
+import { mkdtemp, readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { PGlite } from "@electric-sql/pglite";
+import { createApp } from "../server.js";
+import { startFlatMcp } from "../tests/golden/mocks/flat-mcp/server.js";
+import { WRITE_TOOLS } from "../tests/golden/mocks/flat-mcp/tools.js";
+
+// Fake model: "show invoices" → the MCP list_invoices tool (or the API search when there is no MCP tool);
+// after a tool result, a short summary; anything else is small talk
+const model = async (messages, tools = []) => {
+  const last = messages.at(-1);
+  if (last.role === "tool") return { content: "Here they are." };
+  if (last.role === "user" && /show invoices/i.test(last.content)) {
+    const mcpTool = tools.find((t) => t.function.name.endsWith("__list_invoices"));
+    if (mcpTool) return { content: "", tool_calls: [{ function: { name: mcpTool.function.name, arguments: {} } }] };
+    if (tools.some((t) => t.function.name === "search_records")) return { content: "", tool_calls: [{ function: { name: "search_records", arguments: { entity: "invoice" } } }] };
+  }
+  return { content: "Hi" };
+};
+
+let app, base, spec, flat, proxy, proxyUrl;
+const hostCalls = []; // every request the host API received through the proxy
+before(async () => {
+  process.env.ALLOW_LOCAL_MCP = "true";
+  flat = await startFlatMcp({ host: "127.0.0.1" });
+  app = await createApp({ pgClient: new PGlite(), model, dataDir: await mkdtemp(path.join(tmpdir(), "selfserve-")) });
+  base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
+  spec = await readFile(new URL("../openapi.json", import.meta.url), "utf8");
+  // The company's API = the demo panel API behind a recording proxy
+  proxy = http.createServer(async (req, res) => {
+    hostCalls.push(`${req.method} ${req.url}`);
+    let body = "";
+    for await (const c of req) body += c;
+    const r = await fetch(base + req.url, { method: req.method, headers: { ...req.headers, host: undefined }, body: body || undefined });
+    res.writeHead(r.status, { "content-type": r.headers.get("content-type") || "application/json" });
+    res.end(Buffer.from(await r.arrayBuffer()));
+  });
+  await new Promise((r) => proxy.listen(0, "127.0.0.1", r));
+  proxyUrl = `http://127.0.0.1:${proxy.address().port}`;
+});
+after(async () => { app.server.close(); proxy.close(); await flat.stop(); });
+
+async function signup(company, email) {
+  let cookie = "";
+  const call = async (method, p, body) => {
+    const r = await fetch(base + "/admin/api" + p, { method, headers: { "content-type": "application/json", ...(cookie ? { cookie } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    const set = r.headers.get("set-cookie");
+    if (set) cookie = set.split(";")[0];
+    return { status: r.status, body: await r.json() };
+  };
+  const r = await call("POST", "/signup", { company, name: "Ann", email, password: "password-1" });
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  call.db = app.store.tenant(r.body.tenant.id);
+  return call;
+}
+async function connectFlat(co) {
+  const conn = await co("POST", "/onboarding/mcp", { name: "billing", serverUrl: flat.url, authType: "none" });
+  assert.equal(conn.status, 201, JSON.stringify(conn.body));
+  const synced = await co("POST", `/onboarding/mcp/${conn.body.id}/test`, {});
+  assert.equal(synced.body.status, "connected", JSON.stringify(synced.body.lastError));
+  return synced.body;
+}
+async function finishTraining(co) {
+  const an = await co("POST", "/training/analyze", {});
+  assert.equal(an.status, 200, JSON.stringify(an.body));
+  assert.equal((await co("POST", "/training/profile/confirm", {})).status, 200);
+  await co("PUT", "/training/answers/actions", { value: ["answer", "create", "update"] });
+  await co("PUT", "/training/answers/handoff", { value: { email: "help@acme.test", hours: { always: true } } });
+}
+
+test("1. MCP-only company: sign up → connect MCP → sync → approve a write → identity → playground → live", async () => {
+  await flat.reset();
+  const co = await signup("Mcp Only Co", "ann@mcp-only.test");
+  assert.equal((await co("PATCH", "/onboarding/company", { companyName: "Mcp Only", productName: "Books", description: "Invoices and contacts for small firms", websiteUrl: "https://books.test" })).status, 200);
+  const conn = await connectFlat(co);
+  let s = (await co("GET", "/onboarding")).body;
+  assert.deepEqual(s.sources, { api: false, mcp: true, any: true });
+  assert.equal(s.steps.connect, true);
+  assert.equal(s.steps.discover, true);
+
+  // Tests: the MCP self-check, no "run discovery first"
+  const t = await co("POST", "/onboarding/test", {});
+  assert.equal(t.status, 200, JSON.stringify(t.body));
+  assert.ok(t.body.results.some((r) => r.source === "mcp" && r.status === "passed"));
+  assert.ok(t.body.results.some((r) => /never called/.test(r.note || "")));
+
+  // The checklist no longer sends an MCP company to the API steps
+  const list = (await co("GET", "/onboarding/assistant")).body.checklist;
+  assert.ok(!list.some((i) => /^API /.test(i.label)), list.map((i) => i.label).join(", "));
+  assert.equal(list.find((i) => i.id === "mcp-tools").status, "done");
+
+  const write = conn.tools.find((x) => x.name === "update_invoice_status");
+  assert.equal((await co("PATCH", `/onboarding/mcp/${conn.id}/tools/${write.id}`, { enabled: true })).status, 200);
+  assert.equal((await co("POST", "/widget/identity/secret", {})).status, 200);
+
+  const play = await co("POST", "/onboarding/playground", { message: "show invoices" });
+  assert.equal(play.status, 200, JSON.stringify(play.body));
+  assert.match(play.body.actions[0].tool, /list_invoices$/);
+  assert.equal(play.body.actions[0].ok, true);
+
+  await finishTraining(co);
+  const live = await co("POST", "/onboarding/go-live", {});
+  assert.equal(live.status, 201, JSON.stringify(live.body));
+  assert.match(live.body.snippet, /data-site-key="/);
+  s = (await co("GET", "/onboarding")).body;
+  assert.equal(s.steps.live, true);
+});
+
+test("2. API-only company with the demo spec ends live", async () => {
+  const co = await signup("Api Only Co", "ann@api-only.test");
+  await co("PATCH", "/onboarding/company", { companyName: "Api Only", productName: "AdPanel", description: "Invoices and contacts for small firms", websiteUrl: "https://ads.test" });
+  await co("PATCH", "/onboarding/connection", { baseUrl: proxyUrl, authType: "bearer", credentials: { token: "admin-token" }, specText: spec, specName: "openapi.json" });
+  assert.equal((await co("POST", "/onboarding/discover", {})).status, 200);
+  const t = await co("POST", "/onboarding/test", {});
+  assert.equal(t.body.failed, 0);
+  assert.ok(t.body.results.every((r) => r.source !== "mcp"));
+  const play = await co("POST", "/onboarding/playground", { message: "show invoices" });
+  assert.equal(play.status, 200, JSON.stringify(play.body));
+  assert.equal(play.body.actions[0].tool, "search_records");
+  await finishTraining(co);
+  assert.equal((await co("POST", "/onboarding/go-live", {})).status, 201);
+  assert.ok((await co("GET", "/onboarding")).body.live.at);
+});
+
+test("both sources: tests cover the API and the MCP server; go-live works", async () => {
+  const co = await signup("Both Co", "ann@both.test");
+  await co("PATCH", "/onboarding/company", { companyName: "Both", productName: "AdPanel", description: "Invoices and contacts for small firms", websiteUrl: "https://both.test" });
+  await co("PATCH", "/onboarding/connection", { baseUrl: proxyUrl, authType: "bearer", credentials: { token: "admin-token" }, specText: spec, specName: "openapi.json" });
+  await co("POST", "/onboarding/discover", {});
+  await connectFlat(co);
+  const t = await co("POST", "/onboarding/test", {});
+  assert.ok(t.body.results.some((r) => r.source === "mcp") && t.body.results.some((r) => r.source !== "mcp" && r.status === "passed"));
+  assert.deepEqual((await co("GET", "/onboarding")).body.sources, { api: true, mcp: true, any: true });
+  await finishTraining(co);
+  assert.equal((await co("POST", "/onboarding/go-live", {})).status, 201);
+});
+
+test("go-live without any source says what to connect", async () => {
+  const co = await signup("Empty Co", "ann@empty.test");
+  await co("PATCH", "/onboarding/company", { companyName: "Empty", productName: "X", description: "Invoices and contacts for small firms", websiteUrl: "https://empty.test" });
+  await finishTraining(co);
+  const r = await co("POST", "/onboarding/go-live", {});
+  assert.equal(r.status, 422);
+  assert.match(r.body.error, /API.*or connect an MCP server/);
+});
+
+test("6. setup never sends a non-GET request to the host API or a write tool to the MCP server", () => {
+  const writes = hostCalls.filter((c) => !c.startsWith("GET "));
+  assert.deepEqual(writes, []);
+  assert.ok(hostCalls.length > 0, "the API was used");
+  const mcpWrites = flat.calls().filter((c) => WRITE_TOOLS.includes(c.name));
+  assert.deepEqual(mcpWrites, []);
+  assert.ok(flat.calls().length > 0, "the MCP server was used");
+});

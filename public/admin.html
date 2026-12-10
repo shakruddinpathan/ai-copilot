@@ -801,7 +801,7 @@ async function chatSend(text, confirm) {
 
 const VIEWS = {
   company: () => { const c = W.company; return `<div class="grid2"><div>${field("companyName", "Company name", c.companyName || $("#tenant-name").textContent, 'required maxlength="120" autocomplete="organization"')}</div><div>${field("productName", "Product name", c.productName, 'required maxlength="120"')}</div></div>${field("websiteUrl", "Website URL", c.websiteUrl, 'type="url" placeholder="https://example.com" autocomplete="url"')}<label for="description">Short description</label><textarea id="description" maxlength="500" placeholder="What your product does, in a sentence or two.">${esc(c.description)}</textarea>`; },
-  connect: () => { const c = W.connection; return `${field("baseUrl", "API base URL", c.baseUrl, 'type="url" required placeholder="https://api.example.com"', "Endpoint paths from your spec are called relative to this URL.")}
+  connect: () => { const c = W.connection; return `<p class="hint">Connect your REST API here, or leave the base URL empty and connect an MCP server in the next step. You need at least one; both are fine.</p>${field("baseUrl", "API base URL", c.baseUrl, 'type="url" placeholder="https://api.example.com"', "Endpoint paths from your spec are called relative to this URL.")}
     <div class="grid2"><div>${field("specUrl", "OpenAPI / Swagger URL (optional)", c.specUrl, 'placeholder="/openapi.json or a full URL"')}</div>
     <div><label for="specFile">…or upload the spec or a Postman collection (optional)</label><input id="specFile" type="file" accept=".json,.yaml,.yml,application/json" />${c.hasSpecFile && !wiz.removeSpec ? `<p class="hint">Using ${esc(c.specName)}. <button class="link" type="button" id="rmSpec">Remove</button></p>` : ""}</div></div>
     <p class="hint">Leave both empty and we'll look for the spec at common paths such as /openapi.json and /swagger.json.</p>
@@ -816,10 +816,10 @@ POST   /api/orders/:id/refund      Refund an order">${esc(c.endpointsText || "")
     <p class="hint">Use a read-only service account if you can. These credentials are used for discovery, tests and the playground. Your live users always use their own credentials.</p>
     <div id="cred-fields"></div>`; },
   mcp: () => `<div id="mcp-list">${SKEL}</div><div id="mcp-form"></div>`,
-  discover: () => { const d = W.discovery; return `<button class="btn" type="button" id="run-discover">${d ? "Run discovery again" : "Run discovery"}</button>
+  discover: () => { const d = W.discovery; if (!W.connection.baseUrl) return W.sources?.mcp ? `<p>No API connected: the copilot uses your MCP server's tools. Nothing to discover here.</p>` : `<div class="placeholder">Connect your API (or an MCP server) first.</div>`; return `<button class="btn" type="button" id="run-discover">${d ? "Run discovery again" : "Run discovery"}</button>
     ${d ? `<p class="hint">Last run ${esc(when(d.at))} from ${esc(d.source)}: <strong>${d.entities}</strong> entities, <strong>${d.actions}</strong> actions. Auth scheme: ${esc(d.scheme)}${d.meEndpoint ? `. Current-user endpoint: <code>${esc(d.meEndpoint)}</code>` : ""}.</p>${manifestTable(W.manifest)}` : ""}`; },
   test: () => { const t = W.tests; return `<button class="btn" type="button" id="run-tests">${t ? "Run tests again" : "Run connection tests"}</button>
-    ${t ? `<p class="hint">${t.passed} passed, ${t.failed} failed. Last run ${esc(when(t.at))}.</p><table><thead><tr><th>Entity</th><th>Check</th><th>Request</th><th>Result</th></tr></thead><tbody>${t.results.map((r) => `<tr><td>${esc(r.entity)}</td><td>${esc(r.action)}</td><td>${r.path ? `<code>${esc(r.method)} ${esc(r.path)}</code>` : "—"}</td><td><span class="pill ${esc(r.status)}">${esc(r.status)}</span>${r.httpStatus ? ` HTTP ${r.httpStatus}` : ""}${r.count != null ? ` · ${r.count} records` : ""}${r.ms != null ? ` · ${r.ms} ms` : ""}${r.error || r.note ? `<div class="hint">${esc(r.error || r.note)}</div>` : ""}</td></tr>`).join("")}</tbody></table>` : ""}`; },
+    ${t ? `<p class="hint">${t.passed} passed, ${t.failed} failed. Last run ${esc(when(t.at))}.</p><table><thead><tr><th>Entity / server</th><th>Check</th><th>Request</th><th>Result</th></tr></thead><tbody>${t.results.map((r) => `<tr><td>${esc(r.entity)}</td><td>${esc(r.action)}</td><td>${r.path ? `<code>${esc(r.method)} ${esc(r.path)}</code>` : "—"}</td><td><span class="pill ${esc(r.status)}">${esc(r.status)}</span>${r.httpStatus ? ` HTTP ${r.httpStatus}` : ""}${r.count != null ? ` · ${r.count} records` : ""}${r.ms != null ? ` · ${r.ms} ms` : ""}${r.error || r.note ? `<div class="hint">${esc(r.error || r.note)}</div>` : ""}</td></tr>`).join("")}</tbody></table>` : ""}`; },
   review: () => { const rv = W.review.entities || {}; return Object.entries(W.manifest.entities).map(([k, e]) => { const o = rv[k] || {}, on = o.enabled !== false; return `<div class="entity ${on ? "" : "off"}" data-entity="${esc(k)}">
       <header><label class="check"><input type="checkbox" data-role="enabled" ${on ? "checked" : ""} /> <strong>${esc(k)}</strong></label><input type="text" data-role="label" aria-label="Display name for ${esc(k)}" placeholder="Display name (optional)" maxlength="60" value="${esc(o.label || "")}" /></header>
       <div class="acts">${Object.entries(e.actions).map(([n, a]) => `<label class="check"><input type="checkbox" data-action="${esc(n)}" ${o.actions?.[n] === false ? "" : "checked"} /> ${esc(n)} <code>${esc(a.method)} ${esc(a.path)}</code></label>`).join("")}</div>
@@ -832,12 +832,12 @@ POST   /api/orders/:id/refund      Refund an order">${esc(c.endpointsText || "")
     <div id="pm-api" ${mode === "api" ? "" : "hidden"}>${field("permissionsField", "Permissions field in the current-user response", p.permissionsField || "permissions", "", 'A list of permission strings, e.g. <code>["invoices:read"]</code>. Dot paths work.')}
       <table><thead><tr><th>Action</th><th>Permission your API must grant</th></tr></thead><tbody>${Object.entries(W.manifest.entities).flatMap(([k, e]) => Object.entries(e.actions).map(([n, a]) => `<tr><td><code>${esc(k)}:${esc(n)}</code></td><td>${a.permission ? `<code>${esc(a.permission)}</code>` : '<span class="hint">None: any signed-in user</span>'}</td></tr>`)).join("")}</tbody></table></div>
     <p><button class="btn ghost sm" type="button" id="checkMe">Check current user (saved settings)</button> <span class="hint" id="meResult" role="status"></span></p>`; },
-  playground: () => { const roles = W.permissions?.mode === "roles" ? Object.keys(W.permissions.roles || {}) : []; return `<p class="hint"><strong>This chat uses your real API.</strong> Reads run right away. Anything that changes data asks you to confirm first, and confirmed changes are real.</p>
+  playground: () => { const roles = W.permissions?.mode === "roles" ? Object.keys(W.permissions.roles || {}) : []; return `<p class="hint"><strong>This chat uses your real API and MCP servers.</strong> Reads run right away. Anything that changes data asks you to confirm first, and confirmed changes are real.</p>
     ${roles.length ? `<label for="asRole">Test as</label><select id="asRole"><option value="">The user behind my saved credentials</option>${roles.map((r) => `<option value="${esc(r)}" ${wiz.asRole === r ? "selected" : ""}>Role: ${esc(r)}</option>`).join("")}</select>` : ""}
     <div class="chat" id="chat" aria-live="polite" style="margin-top:12px"></div>
     <div class="chat-form"><input id="chatInput" placeholder="Ask something, e.g. What can you do?" aria-label="Message" /><button class="btn" type="button" id="chatSend">Send</button><button class="btn ghost" type="button" id="chatReset">New chat</button></div>`; },
   live: () => { const l = W.live, s = W.steps, tr = W.training || { ready: true, items: [] }, ready = s.connect && s.discover && tr.ready;
-    const checks = [["company", "Company basics"], ["connect", "API connected"], ["discover", "Capabilities discovered"], ["test", "Connection tests passing"], ["review", "Entities reviewed"], ["permissions", "Permissions configured"], ["playground", "Tried in the playground"]];
+    const checks = [["company", "Company basics"], ["connect", W.sources?.api || !W.sources?.mcp ? "API connected" : "MCP server connected"], ["discover", "Capabilities discovered"], ["test", "Connection tests passing"], ["review", "Entities reviewed"], ["permissions", "Permissions configured"], ["playground", "Tried in the playground"]];
     return `<ul class="checklist">${checks.map(([k, t]) => `<li class="${s[k] ? "yes" : "no"}">${UI.icon(s[k] ? "circleCheck" : "circle")}${t}${s[k] ? "" : ' <span class="sr">(not done)</span>'}</li>`).join("")}
       ${tr.items.filter((i) => i.required).map((i) => `<li class="${i.done ? "yes" : "no"}">${UI.icon(i.done ? "circleCheck" : "circle")}Training: ${esc(i.label)}${i.done ? "" : ' <span class="sr">(not done)</span>'}</li>`).join("")}</ul>
     ${tr.ready ? "" : '<p class="hint">Your copilot must finish <a href="#/training">Company Training</a> before it can go live.</p>'}
@@ -845,7 +845,7 @@ POST   /api/orders/:id/refund      Refund an order">${esc(c.endpointsText || "")
     ${wiz.snippet ? `<p style="margin-top:20px"><strong>Embed snippet</strong></p>${UI.codeBlock(wiz.snippet, "HTML", "snippet")}
       <p class="hint">Paste it before <code>&lt;/body&gt;</code> on every page where the copilot should appear. The site key is public: it only identifies your company. It's shown once, so copy it now.<br>To let the copilot act as the signed-in user, define <code>window.CopilotConfig = { headers: () =&gt; ({ Authorization: "Bearer …" }) }</code> before the tag.</p>`
     : l ? `<p>Live since ${esc(when(l.at))} with site key <code>${esc(l.keyPrefix)}…</code></p><button class="btn ghost" type="button" id="goLive">Generate a new snippet</button><p class="hint">This revokes the current site key. Update your website right after.</p>`
-    : `<button class="btn" type="button" id="goLive" ${ready ? "" : "disabled"}>Go live and generate snippet</button>${s.connect && s.discover ? "" : '<p class="hint">Connect your API and run discovery first.</p>'}`}`; },
+    : `<button class="btn" type="button" id="goLive" ${ready ? "" : "disabled"}>Go live and generate snippet</button>${s.connect && s.discover ? "" : '<p class="hint">Connect your API and run discovery, or connect an MCP server, first.</p>'}`}`; },
 };
 
 const mcpState = { list: [], editing: null, headers: [] };
@@ -1208,7 +1208,7 @@ const WIRE = {
     $("#authType").onchange = drawCreds; drawCreds();
     if ($("#rmSpec")) $("#rmSpec").onclick = () => { wiz.removeSpec = true; $("#rmSpec").parentElement.remove(); };
   },
-  discover: () => { $("#run-discover").onclick = (e) => busy(e.target, async () => { const r = await api("POST", "/onboarding/discover", {}); await reload(); wiz.roles = null; drawWizard(`Found ${r.discovery.entities} entities and ${r.discovery.actions} actions.`); }); },
+  discover: () => { if ($("#run-discover")) $("#run-discover").onclick = (e) => busy(e.target, async () => { const r = await api("POST", "/onboarding/discover", {}); await reload(); wiz.roles = null; drawWizard(`Found ${r.discovery.entities} entities and ${r.discovery.actions} actions.`); }); },
   test: () => { $("#run-tests").onclick = (e) => busy(e.target, async () => { const t = await api("POST", "/onboarding/test", {}); await reload(); drawWizard(t.failed ? "" : `All ${t.passed} checks passed.`); }); },
   review: () => { for (const c of document.querySelectorAll('[data-role="enabled"]')) c.onchange = () => c.closest(".entity").classList.toggle("off", !c.checked); },
   permissions: () => {
@@ -1240,6 +1240,8 @@ const WIRE = {
 const SAVE = {
   company: async () => { await api("PATCH", "/onboarding/company", vals("companyName", "productName", "websiteUrl", "description")); return "Company details saved."; },
   connect: async () => {
+    // No API: the company connects an MCP server in the next step instead
+    if (!$("#baseUrl").value.trim() && !W.connection.baseUrl) return "No API for now. Connect your MCP server next.";
     const t = $("#authType").value, file = $("#specFile").files[0];
     const body = { ...vals("baseUrl", "specUrl", "endpointsText"), authType: t, credentials: Object.fromEntries(CRED_FIELDS[t].map(([k]) => [k, $("#cred-" + k).value])), removeSpecFile: wiz.removeSpec };
     if (file) { if (file.size > 1.8e6) throw new Error("Spec file is too large (about 1.8 MB max)"); body.specText = await file.text(); body.specName = file.name; }
