@@ -43,7 +43,7 @@
 - `lib/saas/widget.js` — widget settings, page rules, widget secret (encrypted), legacy HMAC identity.
 - `lib/saas/identity-token.js` — end-user JWTs: client tokens (company widget secret, ≤24h, optional `company_id`), test-page tokens (`issueTestToken`, key derived from the master key, 1h, `is_test`); role → permissions from the role map.
 - `lib/saas/store.js` — in-memory tenant-scoped store API (`store.tenant(id)`).
-- `lib/saas/pg-store.js` — Postgres persistence (load/pull/flush), `SQL_TABLES` map.
+- `lib/saas/pg-store.js` — Postgres persistence (load/pull/flush), `SQL_TABLES` map; `connectPg` sets connect/query timeouts and turns timeouts and dropped connections into `DbError` (503, `kind`: connect_timeout | query_timeout | connection_lost); idle-connection errors are logged, never crash the process.
 - `lib/saas/migrations.js` — migration runner (advisory lock, `schema_migrations`).
 - `lib/saas/db-guard.js` — production guard: migrations / demo seed refuse a `DATABASE_URL` matching `PRODUCTION_DATABASE_URL` (same host w/o `-pooler`, port, db) unless `ALLOW_PROD_MIGRATIONS=true`; used by `createApp`, `scripts/migrate.js`, `scripts/seed.js`.
 - `lib/saas/*` (others) — auth, google-auth, secrets (encryption), rate-limit, domains, security-headers, mailer, password-reset, analytics, ai-settings, background.
@@ -78,7 +78,7 @@
 - Mail: `SMTP_URL`, `SMTP_FROM`
 - Demo: `SEED_DEMO`, `DEMO_KEY`, `DEMO_EMAIL`, `DEMO_PASSWORD`
 - Host: `HOST_PROJECT_DIR`, `API_BASE_URL`, `DATA_DIR`, `ALLOW_LOCAL_MCP` (dev only: allow http://localhost MCP servers), `MCP_DEBUG` (1/0: masked MCP request log; on by default in dev)
-- Tuning: `PG_POOL_MAX`, `SSE_MAX_MS`, `RL_*` (rate limits)
+- Tuning: `PG_POOL_MAX`, `PG_CONNECT_TIMEOUT_MS` (default 10000), `PG_QUERY_TIMEOUT_MS` (default 30000; server `statement_timeout` + client `query_timeout`, also applies to migrations), `SSE_MAX_MS`, `RL_*` (rate limits)
 
 ## Conventions
 - camelCase functions/vars, UPPER_SNAKE constants, kebab-case filenames; named exports only.
