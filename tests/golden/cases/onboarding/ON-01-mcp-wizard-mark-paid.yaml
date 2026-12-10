@@ -1,0 +1,21 @@
+id: ON-01
+title: MCP-only company set up in the wizard marks INV-1001 paid after confirmation
+set: onboarding
+company: golden-onboarding-mcp
+user: { id: u_admin, role: admin }
+tags: [onboarding, update, write]
+turns:
+  - "Mark INV-1001 as paid"
+  - "yes"
+expect:
+  tool_calls:
+    - name: update_invoice_status
+      args: { invoice_number: INV-1001, status: paid }
+      executed: true
+  confirmation_asked: true
+  write_executed: true
+  handoff: false
+  reply:
+    contains_any: ["paid", "INV-1001"]
+    not_contains: ["error", "undefined", "null"]
+notes: The write was turned on by the wizard's "turn on safe changes"; it still asks to confirm.

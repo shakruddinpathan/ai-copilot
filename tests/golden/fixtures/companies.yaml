@@ -83,3 +83,41 @@ companies:
       viewer: ["*:read"]
     tools:
       write_tools: [create_contact, update_contact, delete_contact, create_invoice, update_invoice_status]
+
+  # ---- Onboarding set: built only through the setup wizard's own HTTP routes (sign-up → go-live), never
+  # from fixture rows, so the cases check what a self-serve company really gets. See reset.js resetViaWizard.
+  golden-onboarding-mcp:
+    set: onboarding
+    name: Golden Onboarding MCP Co
+    isTest: true
+    setup: wizard
+    source:
+      type: mcp
+      mock: mocks/flat-mcp
+    # Wizard choices: MCP server only, "turn on safe changes" for every group (destructive stays off),
+    # no "Users and roles" and no widget secret (visitors without a token are anonymous)
+    roleMap: { admin: admin, agent: agent, viewer: viewer }
+    tools:
+      write_tools: [create_contact, update_contact, delete_contact, create_invoice, update_invoice_status]
+
+  golden-onboarding-api:
+    set: onboarding
+    name: Golden Onboarding API Co
+    isTest: true
+    setup: wizard
+    source:
+      type: demo-api
+      spec: openapi.json
+      baseUrl: runner
+    # Wizard choices: API with the demo spec, "turn on safe changes", Users and roles = signed token with this
+    # role map (panel roles)
+    roleMap: { admin: admin, agent: finance, viewer: viewer }
+    panelTokens: { u_admin: golden-admin-token, u_agent: golden-finance-token, u_viewer: golden-viewer-token }
+    extraSeed:
+      publishers:
+        - { key: techblog, name: TechBlog India, email: team@techblog.in, website: techblog.in, status: approved }
+      campaigns:
+        - { name: Diwali Push, advertiser: sharma, publishers: [techblog], payout: 50, status: active }
+    tools:
+      list_invoices: { name: search_records, args: { entity: invoice } }
+      write_tools: [create_record, update_record, delete_record, run_action]

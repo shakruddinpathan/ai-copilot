@@ -5,7 +5,7 @@
 import { parseArgs } from "node:util";
 import { setTimeout as sleep } from "node:timers/promises";
 import { loadCases } from "../tests/golden/load-cases.js";
-import { SETS, CASES_PER_SET } from "../tests/golden/schema.js";
+import { SETS, CASE_TARGET } from "../tests/golden/schema.js";
 
 let args;
 try {
@@ -41,7 +41,7 @@ for (const e of errors) console.error(`✗ ${e.file}${e.path ? ` · ${e.path}` :
 if (args.case && !cases.length && !errors.length) die(`No case with id ${args.case}`);
 
 if (args.validate) {
-  const target = args.case ? 1 : args.set ? CASES_PER_SET : CASES_PER_SET * setNames.length;
+  const target = args.case ? 1 : args.set ? CASE_TARGET[args.set] : setNames.reduce((n, s) => n + CASE_TARGET[s], 0);
   const bySet = setNames.map((s) => `${s} ${cases.filter((c) => c.set === s).length}`).join(" · ");
   console.log(`${errors.length ? "FAIL" : "OK"} · ${cases.length} valid case(s) (target ${target}) · ${bySet}${errors.length ? ` · ${errors.length} error(s)` : ""}`);
   process.exit(errors.length ? 1 : 0);

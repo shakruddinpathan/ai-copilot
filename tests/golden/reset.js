@@ -1,11 +1,13 @@
 // Golden company reset: wipes one golden-* company's tables in the golden database and rebuilds it from
 // tests/golden/fixtures/companies.yaml with exactly one source (local demo API, flat MCP mock or discovery mock).
+// Onboarding-set companies are rebuilt through the setup wizard's routes instead (resetViaWizard).
 
 import os from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { TABLES } from "../../lib/saas/store.js";
-import { emptyManifest } from "../../lib/saas/admin-api.js";
+import { readFileSync } from "node:fs";
+import { emptyManifest, DEFAULT_SETTINGS } from "../../lib/saas/admin-api.js";
 import { ensureManifest } from "../../lib/copilot/discovery.js";
 import { encrypt } from "../../lib/saas/secrets.js";
 import { createConnection, testConnection, importFeatures } from "../../lib/saas/mcp.js";
@@ -82,4 +84,89 @@ export async function resetCompany(store, name, { fx, source = {}, publicUrl, mo
   }
   await store.flush();
   return { tenantId: t.id, db, company: co };
+}
+
+// ---- Onboarding set: the company is built only through the setup wizard's HTTP routes, like a self-serve admin.
+// Account: signed up once over HTTP; later resets wipe everything but the admin and log in again.
+// base: the app's URL. source: { demoApiUrl } | { mcpUrl }. onDb(db): called once the tenant exists (the local demo
+// API serves this company's panel tables). → { tenantId, db, company, siteKey }
+export async function resetViaWizard(store, name, { fx, source = {}, base, onDb } = {}) {
+  if (!String(name).startsWith(GOLDEN_PREFIX)) throw new ResetError(`Refusing to reset "${name}": only ${GOLDEN_PREFIX}* companies.`);
+  const co = fx.companies[name];
+  if (!co || co.setup !== "wizard") throw new ResetError(`"${name}" is not a wizard-built fixture company`);
+  const email = `${name}@golden.invalid`, password = "golden-wizard-pass-1";
+  let cookie = "";
+  const call = async (method, p, body) => {
+    const r = await fetch(`${base}/admin/api${p}`, { method, headers: { "content-type": "application/json", ...(cookie && { cookie }) }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const set = r.headers.get("set-cookie");
+    if (set) cookie = set.split(";")[0];
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new ResetError(`Wizard ${method} ${p} → ${r.status}: ${data.error || "failed"}`);
+    return data;
+  };
+
+  let t = store.findTenantBySlug(name);
+  if (t) {
+    const db = store.tenant(t.id);
+    for (const table of TENANT_TABLES) if (table !== "admins") db.remove(table);
+    db.insert("settings", { ...DEFAULT_SETTINGS, assistantName: `${name} Copilot` });
+    db.insert("manifests", { manifest: emptyManifest(name) });
+    await store.flush();
+    await call("POST", "/login", { email, password });
+  } else {
+    await call("POST", "/signup", { company: name, name: "Golden Admin", email, password });
+    t = store.findTenantBySlug(name);
+    if (!t) throw new ResetError(`Sign-up didn't create the "${name}" company`);
+  }
+  store.setTenantInternal(t.id, true);
+  const db = store.tenant(t.id);
+  onDb?.(db);
+  // The runner reads the tools each turn called from the debug details
+  await call("PATCH", "/settings", { debugMode: "on" });
+
+  // Company basics (no website: nothing to crawl)
+  await call("PATCH", "/onboarding/company", { companyName: co.name, productName: co.name, description: "Invoices and customer contacts for small businesses." });
+
+  if (co.source.type === "demo-api") {
+    if (!source.demoApiUrl) throw new ResetError("demo API URL missing");
+    // The host app's own records (not setup): the local demo API serves them
+    for (const [table, rows] of Object.entries(demoPanelRows(fx, name))) if (rows.length) db.insertMany(table, rows);
+    const adminToken = co.panelTokens[fx.users.find((u) => u.role === "admin").id];
+    const specText = readFileSync(join(ROOT, co.source.spec), "utf8");
+    await call("PATCH", "/onboarding/connection", { baseUrl: source.demoApiUrl, authType: "bearer", credentials: { token: adminToken }, specText, specName: co.source.spec });
+    await call("POST", "/onboarding/discover", {});
+    await call("POST", "/onboarding/test", {});
+    await call("PUT", "/onboarding/review", { entities: {} });
+  } else {
+    if (!source.mcpUrl) throw new ResetError("MCP mock URL missing");
+    const conn = await call("POST", "/onboarding/mcp", { name: "Books", serverUrl: source.mcpUrl, authType: "none" });
+    let synced = await call("POST", `/onboarding/mcp/${conn.id}/test`, {});
+    if (synced.featuresPending) synced = await call("POST", `/onboarding/mcp/${conn.id}/features`, { features: synced.features.filter((f) => f.suggested).map((f) => f.key) });
+    if (synced.status !== "connected") throw new ResetError(`MCP sync failed for ${name}: ${synced.lastError || synced.status}`);
+    await call("POST", "/onboarding/mcp/done", {});
+    await call("POST", "/onboarding/test", {});
+  }
+
+  // Approve actions: "turn on safe changes" for every group; destructive ones stay off
+  await call("POST", "/ai-actions/bulk", { op: "enable-safe-writes" });
+  await call("POST", "/onboarding/actions/done", {});
+
+  // Users and roles: the API company signs user tokens (role map = panel roles); the MCP company skips this step
+  if (co.source.type === "demo-api") {
+    const { manifest } = await call("GET", "/onboarding");
+    const all = Object.entries(manifest.entities).flatMap(([k, e]) => Object.keys(e.actions).map((a) => `${k}:${a}`));
+    const reads = all.filter((p) => /:(list|read)$/.test(p));
+    await call("PUT", "/onboarding/permissions", { mode: "token", roles: { admin: all, finance: all, viewer: reads } });
+  }
+
+  // Training (the copilot must finish it before going live): scan, profile, the two required answers
+  await call("POST", "/training/analyze", {});
+  await call("PATCH", "/training/profile", { summary: `${co.name} keeps invoices and customer contacts for small businesses.` });
+  await call("POST", "/training/profile/confirm", {});
+  await call("PUT", "/training/answers/actions", { value: ["answer", "create", "update", "submit"] });
+  await call("PUT", "/training/answers/handoff", { value: { email: "help@golden.invalid", hours: { always: true } } });
+
+  const live = await call("POST", "/onboarding/go-live", { allowedDomains: "127.0.0.1" });
+  await store.flush();
+  return { tenantId: t.id, db, company: co, siteKey: live.siteKey };
 }

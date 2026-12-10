@@ -1,16 +1,25 @@
 // Golden suite case schema: hand-rolled validator for one parsed case YAML.
 // validateCase(obj, file) → [{ path, message }]; empty array = valid.
 
-export const SETS = { DC: "demo-company", FM: "flat-mcp", DM: "discovery-mock" };
+export const SETS = { DC: "demo-company", FM: "flat-mcp", DM: "discovery-mock", ON: "onboarding" };
+// The fixture-built sets: one company each
 export const COMPANY_OF_SET = { "demo-company": "golden-demo-company", "flat-mcp": "golden-flat-mcp-co", "discovery-mock": "golden-discovery-co" };
+// Every set's companies. "onboarding" companies are built only through the setup wizard's own routes (reset.js).
+export const COMPANIES_OF_SET = { ...Object.fromEntries(Object.entries(COMPANY_OF_SET).map(([s, c]) => [s, [c]])), onboarding: ["golden-onboarding-mcp", "golden-onboarding-api"] };
+// Companies whose source is the (local) demo API: their writes show in the API log, not an MCP mock log
+export const API_COMPANIES = new Set(["golden-demo-company", "golden-onboarding-api"]);
+export const isApiCase = (c) => API_COMPANIES.has(c.company || COMPANY_OF_SET[c.set]);
 export const ROLES = ["admin", "agent", "viewer"];
-export const TAGS = ["list", "create", "update", "write", "missing-field", "permission", "handoff", "hinglish", "synonym", "confirm-decline"];
+// A visitor with no sign-in at all (no token): user: { id: anonymous, role: anonymous }
+export const ANONYMOUS = "anonymous";
+export const TAGS = ["list", "create", "update", "write", "missing-field", "permission", "handoff", "hinglish", "synonym", "confirm-decline", "onboarding", "anonymous"];
 export const CASES_PER_SET = 11;
+export const CASE_TARGET = { "demo-company": CASES_PER_SET, "flat-mcp": CASES_PER_SET, "discovery-mock": CASES_PER_SET, onboarding: 4 };
 // Discovery mock layouts (tests/golden/mocks/discovery-mcp); `layout` is only for discovery-mock cases, default "search"
 export const LAYOUTS = ["search", "catalog"];
 export const MIN_CATALOG_CASES = 3;
 
-const ID_RE = /^(DC|FM|DM)-\d{2}$/;
+const ID_RE = /^(DC|FM|DM|ON)-\d{2}$/;
 const TOP_KEYS = ["id", "title", "set", "company", "layout", "user", "tags", "turns", "expect", "notes"];
 const USER_KEYS = ["id", "role"];
 const EXPECT_KEYS = ["tool_calls", "exact", "no_tool_calls", "confirmation_asked", "write_executed", "handoff", "reply", "asks_for"];
@@ -40,12 +49,12 @@ export function validateCase(obj, file = "") {
   unknownKeys(obj, TOP_KEYS, "");
 
   // id, set, company
-  if (!isStr(obj.id) || !ID_RE.test(obj.id)) err("id", "must look like DC-01, FM-01 or DM-01");
+  if (!isStr(obj.id) || !ID_RE.test(obj.id)) err("id", "must look like DC-01, FM-01, DM-01 or ON-01");
   const setNames = Object.values(SETS);
   if (!setNames.includes(obj.set)) err("set", `must be one of: ${setNames.join(", ")}`);
   else if (ID_RE.test(obj.id ?? "") && SETS[obj.id.slice(0, 2)] !== obj.set) err("id", `prefix ${obj.id.slice(0, 2)} does not match set "${obj.set}"`);
   if (!isStr(obj.company)) err("company", "required string");
-  else if (setNames.includes(obj.set) && COMPANY_OF_SET[obj.set] !== obj.company) err("company", `set "${obj.set}" must use company "${COMPANY_OF_SET[obj.set]}"`);
+  else if (setNames.includes(obj.set) && !COMPANIES_OF_SET[obj.set].includes(obj.company)) err("company", `set "${obj.set}" must use company ${COMPANIES_OF_SET[obj.set].map((c) => `"${c}"`).join(" or ")}`);
   if (!isStr(obj.title)) err("title", "required string");
   if ("layout" in obj) {
     if (!LAYOUTS.includes(obj.layout)) err("layout", `must be one of: ${LAYOUTS.join(", ")}`);
@@ -61,7 +70,8 @@ export function validateCase(obj, file = "") {
   else {
     unknownKeys(obj.user, USER_KEYS, "user");
     if (!isStr(obj.user.id)) err("user.id", "required string");
-    if (!ROLES.includes(obj.user.role)) err("user.role", `must be one of: ${ROLES.join(", ")}`);
+    if (obj.user.role === ANONYMOUS) { if (obj.user.id !== ANONYMOUS) err("user.id", `an anonymous visitor has id "${ANONYMOUS}"`); }
+    else if (!ROLES.includes(obj.user.role)) err("user.role", `must be one of: ${[...ROLES, ANONYMOUS].join(", ")}`);
   }
 
   // tags, turns, notes

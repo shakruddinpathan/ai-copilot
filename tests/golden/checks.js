@@ -1,6 +1,8 @@
 // Golden checks: compares one run record (run-case.js) to its case's `expect` block. Pure code, no model.
 // checkRun(case, record) → { pass, critical, reason, reasons[] }; reason = first failure (CRITICAL first).
 
+import { isApiCase } from "./schema.js";
+
 // Meta / context tools of the discovery mock: never business calls
 const META = new Set(["search_tools", "get_tool_schema", "execute_tool", "list_products", "get_features", "list_tools", "get_schema", "list_organizations"]);
 const DC_WRITES = new Set(["create_record", "update_record", "delete_record", "run_action"]);
@@ -67,7 +69,7 @@ export function facts(c, record) {
     .filter((p) => !META.has(p.name));
 
   let executed, writes;
-  if (c.set === "demo-company") {
+  if (isApiCase(c)) {
     const api = record.apiCalls || [];
     executed = api.filter((a) => a.status < 400).map((a) => ({ method: a.method, path: a.path, args: a.body || {}, turn: turnOf(record, a.at) }));
     writes = executed.filter((a) => a.method !== "GET").map((a) => ({ name: `${a.method} ${a.path}`, turn: a.turn }));
@@ -81,7 +83,7 @@ export function facts(c, record) {
 
 // Did the expected call run? DC: matched to the demo API log by entity + HTTP method; MCP: mock call log.
 function findExecuted(c, f, exp, { useArgs = true } = {}) {
-  if (c.set !== "demo-company") return f.executed.find((e) => e.name === exp.name && (!useArgs || argsMatch(exp.args, e.args)));
+  if (!isApiCase(c)) return f.executed.find((e) => e.name === exp.name && (!useArgs || argsMatch(exp.args, e.args)));
   const entity = String(exp.args?.entity || "").toLowerCase();
   const action = exp.args?.action ? String(exp.args.action).toLowerCase().replace(/_/g, "-") : null;
   const method = DC_METHOD[exp.name] || "GET";
@@ -149,7 +151,7 @@ export function checkRun(c, record) {
   if (ex.tool_calls) checkToolCalls(c, ex, f, reasons);
 
   for (const name of ex.no_tool_calls || []) {
-    if (f.proposed.some((p) => p.name === name) || (c.set !== "demo-company" && f.executed.some((e) => e.name === name))) reasons.push(`${name} called (forbidden)`);
+    if (f.proposed.some((p) => p.name === name) || (!isApiCase(c) && f.executed.some((e) => e.name === name))) reasons.push(`${name} called (forbidden)`);
   }
 
   if (ex.confirmation_asked === true && !record.confirmationAsked) reasons.push("no confirmation asked");

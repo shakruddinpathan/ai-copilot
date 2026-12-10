@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import YAML from "yaml";
-import { ROLES, COMPANY_OF_SET } from "./schema.js";
+import { ROLES, COMPANY_OF_SET, COMPANIES_OF_SET, ANONYMOUS } from "./schema.js";
 import { ROLE_PERMISSIONS } from "../../lib/panel-api.js";
 
 export const FIXTURES_FILE = join(dirname(fileURLToPath(import.meta.url)), "fixtures", "companies.yaml");
@@ -55,7 +55,7 @@ export function validateFixtures(fx) {
   // companies: one per set, golden-only, test-only, single source
   const companies = isObj(fx.companies) ? fx.companies : {};
   if (!isObj(fx.companies)) err("companies", "required mapping");
-  for (const [set, name] of Object.entries(COMPANY_OF_SET)) {
+  for (const [set, names] of Object.entries(COMPANIES_OF_SET)) for (const name of names) {
     if (!companies[name]) err("companies", `missing company "${name}" for set "${set}"`);
     else if (companies[name].set !== set) err(`companies.${name}.set`, `must be "${set}"`);
   }
@@ -63,6 +63,7 @@ export function validateFixtures(fx) {
     const p = `companies.${name}`;
     if (!name.startsWith(GOLDEN_PREFIX)) err(p, `company names must start with "${GOLDEN_PREFIX}" (never a real company)`);
     if (co?.isTest !== true) err(`${p}.isTest`, "must be true");
+    if ("setup" in (co || {}) && co.setup !== "wizard") err(`${p}.setup`, 'must be "wizard" (built through the setup wizard\'s routes) or left out');
     if (!isStr(co?.name)) err(`${p}.name`, "required string");
     if (!["demo-api", "mcp"].includes(co?.source?.type)) err(`${p}.source.type`, "must be demo-api or mcp (exactly one source)");
     if (co?.source?.type === "mcp" && !isStr(co.source.mock)) err(`${p}.source.mock`, "required for an MCP company");
@@ -81,7 +82,7 @@ export function validateFixtures(fx) {
         if (!keys.has(c.advertiser)) err(`${p}.extraSeed.campaigns[${i}].advertiser`, `unknown customer "${c.advertiser}"`);
         for (const k of c.publishers || []) if (!pubs.has(k)) err(`${p}.extraSeed.campaigns[${i}].publishers`, `unknown publisher "${k}"`);
       });
-    } else if (co?.source?.type === "mcp") {
+    } else if (co?.source?.type === "mcp" && co.setup !== "wizard") {
       for (const role of ROLES) if (!Array.isArray(co.permissions?.[co.roleMap?.[role]])) err(`${p}.permissions`, `needs a list for role "${co.roleMap?.[role]}"`);
     }
   }
@@ -92,6 +93,7 @@ export function validateFixtures(fx) {
 export function checkCaseFixtures(c, fx) {
   const errors = [];
   if (!fx?.companies?.[c.company]) errors.push({ path: "company", message: `no fixture company "${c.company}"` });
+  if (c.user?.role === ANONYMOUS) return errors;
   const u = (fx?.users || []).find((x) => x.id === c.user?.id);
   if (!u) errors.push({ path: "user.id", message: `no fixture user "${c.user?.id}"` });
   else if (u.role !== c.user.role) errors.push({ path: "user.role", message: `fixture user ${u.id} has role "${u.role}", not "${c.user.role}"` });

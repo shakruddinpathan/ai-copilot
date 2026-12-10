@@ -110,6 +110,9 @@ test("1. MCP-only company: sign up → connect MCP → sync → approve a write 
   const live = await co("POST", "/onboarding/go-live", {});
   assert.equal(live.status, 201, JSON.stringify(live.body));
   assert.match(live.body.snippet, /data-site-key="/);
+  // "Setup took N minutes": go-live and the setup page both have it
+  assert.equal(typeof live.body.setupMinutes, "number");
+  assert.equal((await co("GET", "/onboarding")).body.setupMinutes, live.body.setupMinutes);
   s = (await co("GET", "/onboarding")).body;
   assert.equal(s.steps.live, true);
 });

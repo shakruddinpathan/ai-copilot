@@ -665,7 +665,7 @@ async function busy(btn, fn) {
 }
 
 async function renderSetup() {
-  $("#page").innerHTML = `<div class="setup-head"><div><h2>Setup</h2><p class="lead">Connect your product to the copilot in ${STEPS.length} steps.</p></div>
+  $("#page").innerHTML = `<div class="setup-head"><div><h2>Setup</h2><p class="lead" id="setupLead">Connect your product to the copilot in ${STEPS.length} steps.</p></div>
     <button class="btn ghost asst-toggle" type="button" id="asstToggle" aria-controls="assistant" aria-expanded="false">${UI.icon("sparkles")}Setup assistant</button></div>
     <div class="setup-grid"><div id="wizard">${SKEL}</div><aside class="panel assistant" id="assistant" aria-label="Setup assistant"></aside></div><div class="asst-scrim" id="asstScrim"></div>`;
   // Below 1280px the assistant is a drawer
@@ -682,7 +682,10 @@ async function renderSetup() {
   drawWizard();
 }
 
+// "12 minutes", "1 h 5 min": sign-up → live (onboarding timing)
+const setupTook = (m) => (m < 60 ? `${Math.max(1, Math.round(m))} minute${Math.round(m) === 1 ? "" : "s"}` : `${Math.floor(m / 60)} h ${Math.round(m % 60)} min`);
 function drawWizard(msg) {
+  if ($("#setupLead")) $("#setupLead").textContent = W.setupMinutes != null ? `Your copilot is live. Setup took ${setupTook(W.setupMinutes)}.` : `Connect your product to the copilot in ${STEPS.length} steps.`;
   const done = STEPS.filter((s) => W.steps[s.id]).length;
   const i = STEPS.findIndex((s) => s.id === wiz.step), st = STEPS[i];
   $("#wizard").innerHTML = `
@@ -853,7 +856,7 @@ POST   /api/orders/:id/refund      Refund an order">${esc(c.endpointsText || "")
     ${field("allowedDomains", "Allowed website domains", (W.allowedDomains || []).join(", "), 'placeholder="example.com, *.example.com" autocomplete="off"', "The site key only works on these domains. Use *.example.com for all subdomains.")}
     ${wiz.snippet ? `<p style="margin-top:20px"><strong>Embed snippet</strong></p>${UI.codeBlock(wiz.snippet, "HTML", "snippet")}
       <p class="hint">Paste it before <code>&lt;/body&gt;</code> on every page where the copilot should appear. The site key is public: it only identifies your company. It's shown once, so copy it now.<br>To let the copilot act as the signed-in user, define <code>window.CopilotConfig = { headers: () =&gt; ({ Authorization: "Bearer …" }) }</code> before the tag.</p>`
-    : l ? `<p>Live since ${esc(when(l.at))} with site key <code>${esc(l.keyPrefix)}…</code></p><button class="btn ghost" type="button" id="goLive">Generate a new snippet</button><p class="hint">This revokes the current site key. Update your website right after.</p>`
+    : l ? `<p>Live since ${esc(when(l.at))}${W.setupMinutes != null ? ` · setup took ${esc(setupTook(W.setupMinutes))}` : ""} with site key <code>${esc(l.keyPrefix)}…</code></p><button class="btn ghost" type="button" id="goLive">Generate a new snippet</button><p class="hint">This revokes the current site key. Update your website right after.</p>`
     : `<button class="btn" type="button" id="goLive" ${ready ? "" : "disabled"}>Go live and generate snippet</button>${s.connect && s.discover ? "" : '<p class="hint">Connect your API and run discovery, or connect an MCP server, first.</p>'}`}`; },
 };
 
@@ -1247,7 +1250,7 @@ const WIRE = {
     liveWritesNote();
     if ($("#goLive")) $("#goLive").onclick = async (e) => {
       if (W.live && !await UI.uiConfirm("The current site key stops working right away. Update your website after this.", { title: "Generate a new snippet?", confirmLabel: "Generate" })) return;
-      busy(e.target, async () => { const r = await api("POST", "/onboarding/go-live", { allowedDomains: $("#allowedDomains").value }); wiz.snippet = r.snippet; await reload(); drawWizard("Your copilot is live. Add the snippet to your site."); });
+      busy(e.target, async () => { const r = await api("POST", "/onboarding/go-live", { allowedDomains: $("#allowedDomains").value }); wiz.snippet = r.snippet; await reload(); drawWizard(`Your copilot is live${r.setupMinutes != null ? `. Setup took ${setupTook(r.setupMinutes)}` : ""}. Add the snippet to your site.${(r.warnings || []).length ? ` ${r.warnings.join(" ")}` : ""}`); });
     };
   },
 };

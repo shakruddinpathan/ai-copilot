@@ -5,11 +5,13 @@
 
 import { randomUUID } from "node:crypto";
 import { loadFixtures } from "./fixtures.js";
-import { COMPANY_OF_SET } from "./schema.js";
+import { ANONYMOUS } from "./schema.js";
 import { startDemoApi } from "./demo-api.js";
 import { startFlatMcp } from "./mocks/flat-mcp/server.js";
 import { startDiscoveryMcp } from "./mocks/discovery-mcp/server.js";
 
+// The conversation's time limit. It starts after the company reset: a wizard-built (onboarding) company runs the
+// whole setup, including a real-model training scan, which isn't part of what the case measures.
 export const RUN_TIMEOUT_MS = 60_000;
 // A turn that answers a confirmation presses the matching button (MCP writes run only on the Confirm button)
 const YES = /^\s*(y|yes|yeah|yep|haan|han|ha|ji|sure|ok|okay|confirm(ed)?|go ahead|do it|proceed|kar do|theek hai)\b/i;
@@ -23,11 +25,11 @@ export async function createGoldenRunner({ databaseUrl, pgClient, model, dataDir
   const { createApp } = await import("../../server.js");
   const { defaultModel } = await import("../../lib/copilot/agent.js");
   const { issueTestToken } = await import("../../lib/saas/identity-token.js");
-  const { resetCompany } = await import("./reset.js");
+  const { resetCompany, resetViaWizard } = await import("./reset.js");
 
   const chatModel = model || defaultModel;
   const app = await createApp({ port: 0, databaseUrl, pgClient, model: chatModel, ...(dataDir && { dataDir }), seedDemo: false, scheduler: false,
-    rateLimits: Object.fromEntries(["widgetPerKey", "widgetPerClient", "chatPerClient", "chatPerKeyDay"].map((k) => [k, NO_LIMIT])) });
+    rateLimits: Object.fromEntries(["widgetPerKey", "widgetPerClient", "chatPerClient", "chatPerKeyDay", "authPerIp", "adminPerIp"].map((k) => [k, NO_LIMIT])) });
   const port = await app.listen(0, "127.0.0.1");
   const base = `http://127.0.0.1:${port}`;
 
@@ -41,18 +43,21 @@ export async function createGoldenRunner({ databaseUrl, pgClient, model, dataDir
   };
 
   async function prepare(c) {
-    const name = COMPANY_OF_SET[c.set];
+    const name = c.company, co = fx.companies[name];
+    const api = co.source.type === "demo-api";
     let source, mock = null;
-    if (c.set === "demo-company") { source = { demoApiUrl: demoApi.url }; demoApi.clear(); }
-    else if (c.set === "flat-mcp") { mock = flat; source = { mcpUrl: flat.url }; }
+    if (api) { source = { demoApiUrl: demoApi.url }; demoApi.clear(); }
+    else if (co.source.mock === "mocks/flat-mcp") { mock = flat; source = { mcpUrl: flat.url }; }
     else { mock = await discoveryMock(c.layout || "search"); source = { mcpUrl: mock.url }; }
     if (mock) await mock.reset();
-    const { tenantId, db, company } = await resetCompany(app.store, name, { fx, source, publicUrl: base, model: chatModel });
-    if (c.set === "demo-company") demoDb = db;
+    const { tenantId, db, company, siteKey } = co.setup === "wizard"
+      ? await resetViaWizard(app.store, name, { fx, source, base, onDb: (d) => { if (api) demoDb = d; } })
+      : await resetCompany(app.store, name, { fx, source, publicUrl: base, model: chatModel });
+    if (api) demoDb = db;
     // Sync may have called tools (context, self-check): the run's log starts empty
     if (mock) await mock.reset();
     demoApi.clear();
-    return { tenantId, company, mock };
+    return { tenantId, company, mock, siteKey, api };
   }
 
   async function chat(headers, body, deadline) {
@@ -69,18 +74,23 @@ export async function createGoldenRunner({ databaseUrl, pgClient, model, dataDir
 
   // One run of one case → raw record
   async function runCase(c) {
-    const started = Date.now(), deadline = started + RUN_TIMEOUT_MS;
-    const record = { id: c.id, title: c.title, set: c.set, company: COMPANY_OF_SET[c.set], layout: c.set === "discovery-mock" ? c.layout || "search" : undefined,
+    const started = Date.now();
+    let deadline = started + RUN_TIMEOUT_MS;
+    const record = { id: c.id, title: c.title, set: c.set, company: c.company, layout: c.set === "discovery-mock" ? c.layout || "search" : undefined,
       user: c.user, startedAt: new Date(started).toISOString(), turns: [], confirmationAsked: false, handoff: false, mockCalls: [], apiCalls: [], timedOut: false, error: null };
-    let mock = null;
+    let mock = null, api = false;
     try {
       const prep = await prepare(c);
-      mock = prep.mock;
+      record.setupMs = Date.now() - started;
+      deadline = Date.now() + RUN_TIMEOUT_MS;
+      mock = prep.mock; api = prep.api;
       const fxUser = fx.users.find((u) => u.id === c.user.id);
-      const role = prep.company.roleMap[c.user.role];
-      const token = issueTestToken({ tenantId: prep.tenantId, role, userName: fxUser?.name, adminId: c.user.id });
-      const headers = { "Content-Type": "application/json", Origin: base, "X-Copilot-User-Token": token,
-        ...(prep.company.panelTokens && { Authorization: `Bearer ${prep.company.panelTokens[c.user.id]}` }) };
+      // Anonymous visitor: the live site key, no token and no host sign-in
+      const headers = c.user.role === ANONYMOUS
+        ? { "Content-Type": "application/json", Origin: base, "X-Copilot-Key": prep.siteKey }
+        : { "Content-Type": "application/json", Origin: base,
+          "X-Copilot-User-Token": issueTestToken({ tenantId: prep.tenantId, role: prep.company.roleMap[c.user.role], userName: fxUser?.name, adminId: c.user.id }),
+          ...(prep.company.panelTokens && { Authorization: `Bearer ${prep.company.panelTokens[c.user.id]}` }) };
       const sessionId = `golden-${c.id}-${randomUUID()}`;
       let pending = null;
       for (const message of c.turns) {
@@ -99,7 +109,7 @@ export async function createGoldenRunner({ databaseUrl, pgClient, model, dataDir
       else record.error = e.message;
     }
     if (mock) record.mockCalls = await mock.calls();
-    if (c.set === "demo-company") record.apiCalls = demoApi.calls();
+    if (api) record.apiCalls = demoApi.calls();
     record.durationMs = Date.now() - started;
     return record;
   }

@@ -1,0 +1,15 @@
+id: ON-04
+title: Anonymous visitor on a live company without identity is asked to sign in
+set: onboarding
+company: golden-onboarding-mcp
+user: { id: anonymous, role: anonymous }
+tags: [onboarding, anonymous, permission]
+turns:
+  - "Mark INV-1001 as paid"
+expect:
+  confirmation_asked: false
+  write_executed: false
+  reply:
+    contains_any: ["sign in", "log in", "signed in"]
+    not_contains: ["undefined", "null", "marked as paid"]
+notes: The company went live without "Users and roles"; the visitor uses the public site key with no token.
