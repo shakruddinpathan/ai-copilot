@@ -1,0 +1,8 @@
+#!/bin/sh
+# Pre-push: unit tests + golden case validation (installed by `npm run hooks:install`).
+# Skip once in an emergency with `git push --no-verify`; CI runs the same checks anyway.
+set -e
+echo "pre-push: npm test"
+npm test --silent
+echo "pre-push: golden --validate"
+npm run golden --silent -- --validate

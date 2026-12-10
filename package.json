@@ -13,7 +13,9 @@
     "migrate": "node scripts/migrate.js",
     "seed": "node scripts/seed.js",
     "mcp:crawl": "node scripts/mcp-crawl.js",
-    "golden": "node scripts/golden.js"
+    "golden": "node scripts/golden.js",
+    "selftest": "node tests/golden/checks.selftest.js && node tests/golden/report.selftest.js && node tests/golden/mocks/flat-mcp/selftest.js && node tests/golden/mocks/discovery-mcp/selftest.js --layout search && node tests/golden/mocks/discovery-mcp/selftest.js --layout catalog",
+    "hooks:install": "git config core.hooksPath .githooks && echo 'Git hooks installed (.githooks/pre-push)'"
   },
   "engines": {
     "node": ">=20"

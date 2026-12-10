@@ -61,6 +61,10 @@
 - Dev: `npm start` (http://localhost:3000); Vercel-like: `vercel dev`
 - Build: `npm run build` (discover + `node --check` on all files)
 - Test: `npm test`; live model: `npm run test:e2e`
+- Golden suite: `npm run golden` (3 runs, real model, `.env.golden`); `-- --runs 1` for a quick check; `-- --validate` (schema only, no model); `npm run selftest` (golden checks/report + flat and discovery mocks, both layouts)
+- Git hooks: `npm run hooks:install` once per clone (sets `core.hooksPath` to `.githooks/`); `pre-push` runs `npm test` + `npm run golden -- --validate`. Bypass only in an emergency with `git push --no-verify` (CI runs the same checks).
+- CI: `.github/workflows/ci.yml` on every push and PR: `npm ci`, `npm test`, golden `--validate`, golden checks/report self-tests, flat mock + discovery mock (search, catalog) self-tests; any failure fails the build. No secrets, no model calls.
+- Release: follow `RELEASE.md`.
 - Lint: none configured (`npm run build` is the syntax check)
 - Migrate / seed: `npm run migrate`, `npm run seed`
 - Discover: `npm run discover -- --root <dir> --print`
@@ -108,6 +112,7 @@
 - Do not re-read a file you just edited.
 - After a task: list files changed + one line each. No long explanations.
 - Ask before adding any dependency.
+- Every bug fixed gets a golden case or unit test first. Never edit a golden case to make it pass unless the spec changed. Before every release run: npm run golden (3 runs) — no release if any case is below 3/3 or any CRITICAL.
 - Databases: work locally against a Neon dev branch (`DATABASE_URL` in `.env`); put the production URL in `PRODUCTION_DATABASE_URL` so the server, `npm run migrate` and `npm run seed` refuse it. Override only on purpose with `ALLOW_PROD_MIGRATIONS=true` (Vercel production: leave `PRODUCTION_DATABASE_URL` unset or set the override).
 - `npm run build` / discovery rewrite `.copilot/manifest.json` only when its content changes (time/hash-only changes are not written).
 - Update CLAUDE.md when structure or a key flow changes.

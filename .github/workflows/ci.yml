@@ -1,0 +1,41 @@
+# CI: every push and pull request runs the unit tests, the golden case validation and the golden self-tests
+# (checks, report, flat MCP mock, discovery mock in both layouts). Any failing step fails the build.
+# No secrets needed: unit tests use PGlite and a fake model; nothing here calls an AI provider or a real database.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Unit tests
+        run: npm test
+      - name: Golden cases are valid
+        run: npm run golden -- --validate
+      - name: Golden checks self-test
+        run: node tests/golden/checks.selftest.js
+      - name: Golden report self-test
+        run: node tests/golden/report.selftest.js
+      - name: Flat MCP mock self-test
+        run: node tests/golden/mocks/flat-mcp/selftest.js
+      - name: Discovery MCP mock self-test (search layout)
+        run: node tests/golden/mocks/discovery-mcp/selftest.js --layout search
+      - name: Discovery MCP mock self-test (catalog layout)
+        run: node tests/golden/mocks/discovery-mcp/selftest.js --layout catalog
