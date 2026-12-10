@@ -870,6 +870,7 @@ function mcpCard(c) {
     ${c.serverName ? `<p class="hint">Server: ${esc(c.serverName)}${c.serverVersion ? ` ${esc(c.serverVersion)}` : ""} · MCP ${esc(c.protocolVersion || "?")} · ${esc(mcpSummary(c))}${c.resources ? ` · ${c.resources} resources` : ""}${c.prompts ? ` · ${c.prompts} prompts` : ""}${c.lastSyncedAt ? ` · synced ${esc(when(c.lastSyncedAt))}` : ""}</p>` : ""}
     ${c.lastError ? `<div class="error" role="alert">${esc(c.lastError)}</div>` : ""}
     ${mcpFlagged(c)}${mcpDiff(c)}${mcpResolution(c)}
+    ${c.featuresPending ? `<div class="next" role="status"><strong>Connected, nothing imported yet.</strong> This server has ${esc((c.features || []).reduce((n, f) => n + (f.count || 0), 0))} tools, too many to use all at once. Pick the groups your users need below (we selected a starter set from common records and your company profile), then press <strong>Import tools</strong>. You can add more groups later.</div>` : ""}
     ${mcpFeatures(c)}
     ${t.length ? `<details class="tl-wrap" ${t.some((x) => x.suspicious || x.reviewState === "changed") ? "open" : ""}><summary>${esc(mcpSummary(c))}${t.some((x) => x.reviewState === "new" || x.reviewState === "changed") ? " · waiting for your approval" : ""}</summary>
       <p class="hint">New, changed and flagged tools stay off until you approve them. Unknown risk is treated as destructive. The copilot only uses approved tools, picking the most relevant ones for each message.</p>

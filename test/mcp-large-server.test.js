@@ -99,11 +99,18 @@ test("large server: the sync stops after stage 1 and waits for the admin's choic
   assert.equal((await admin("POST", `/onboarding/mcp/${c.id}/features`, { features: ["Nope › Nothing"] })).status, 422);
 });
 
+test("setup wizard: a server waiting for the feature choice can't be skipped silently", async () => {
+  const r = await admin("POST", "/onboarding/mcp/done", {});
+  assert.equal(r.status, 422);
+  assert.match(r.body.error, /Big suite is connected, but nothing is imported yet.*starter set/);
+});
+
 test("stage 2: only the chosen features are imported, 150 per feature, then 'import the rest'", async () => {
   calls.length = 0;
   const c = (await admin("POST", `/onboarding/mcp/${conn.id}/features`, { features: ["CRM › Contacts", "Books › Invoices"] })).body;
   assert.equal(c.featuresPending, false);
   assert.deepEqual(byFeature(c), { "CRM › Contacts": 42, "Books › Invoices": 150 });
+  assert.equal((await admin("POST", "/onboarding/mcp/done", {})).status, 200, "after the import the step can be finished");
   // Stage 1 lists each feature once (fresh counts); stage 2 reuses those names, and fetches schemas only for tools
   // of the chosen features
   const listed = calls.filter((x) => x.n === "list_tools").map((x) => x.a.feature_id).sort();
