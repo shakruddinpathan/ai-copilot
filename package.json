@@ -6,12 +6,11 @@
   "scripts": {
     "start": "node server.js",
     "discover": "node scripts/discover.js",
-    "build": "node scripts/discover.js && node --check server.js && for f in api/*.js lib/*.js lib/ai/*.js lib/copilot/*.js lib/mcp/*.js lib/saas/*.js scripts/*.js; do node --check $f || exit 1; done",
+    "build": "node --check server.js && for f in api/*.js lib/*.js lib/ai/*.js lib/copilot/*.js lib/mcp/*.js lib/saas/*.js scripts/*.js; do node --check $f || exit 1; done",
     "test": "node --test \"test/**/*.test.js\"",
     "test:e2e": "node scripts/e2e.js",
     "step1": "node step1-chat.mjs",
     "migrate": "node scripts/migrate.js",
-    "seed": "node scripts/seed.js",
     "mcp:crawl": "node scripts/mcp-crawl.js",
     "onboarding:times": "node scripts/onboarding-times.js",
     "golden": "node scripts/golden.js",

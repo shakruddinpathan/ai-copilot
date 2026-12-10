@@ -6,7 +6,7 @@
   "functions": {
     "api/index.js": {
       "maxDuration": 60,
-      "includeFiles": "{openapi.json,.copilot/manifest.json,public/**}"
+      "includeFiles": "public/**"
     }
   },
   "rewrites": [
@@ -15,10 +15,6 @@
     { "source": "/demo", "destination": "/demo.html" },
     { "source": "/admin", "destination": "/admin.html" },
     { "source": "/admin/:__vp*", "destination": "/admin.html" },
-    { "source": "/api/:__vp*", "destination": "/api/index?__path=/api/:__vp*" },
-    { "source": "/openapi.json", "destination": "/api/index?__path=/openapi.json" },
-    { "source": "/panel-data", "destination": "/api/index?__path=/panel-data" },
-    { "source": "/demo-users", "destination": "/api/index?__path=/demo-users" },
     { "source": "/auth/:__vp*", "destination": "/api/index?__path=/auth/:__vp*" },
     { "source": "/cron/:__vp*", "destination": "/api/index?__path=/cron/:__vp*" }
   ],

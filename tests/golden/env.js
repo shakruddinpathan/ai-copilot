@@ -34,7 +34,6 @@ export async function loadGoldenEnv({ provider } = {}) {
     if (!PROVIDERS.includes(provider)) throw new GoldenEnvError(`--provider must be one of: ${PROVIDERS.join(", ")}`);
     process.env.AI_PROVIDER = provider;
   }
-  process.env.SEED_DEMO = "0";
   process.env.ALLOW_LOCAL_MCP = "true";
   // The app's .env (only to compare DATABASE_URL; values from .env.golden already set win)
   await import("../../lib/load-env.js");

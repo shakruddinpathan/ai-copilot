@@ -1,4 +1,4 @@
-// Production database guard: the server, npm run migrate and npm run seed refuse a DATABASE_URL that matches
+// Production database guard: the server and npm run migrate refuse a DATABASE_URL that matches
 // PRODUCTION_DATABASE_URL (unless ALLOW_PROD_MIGRATIONS=true), before connecting. URLs are never printed.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -33,15 +33,15 @@ test("refuses production unless ALLOW_PROD_MIGRATIONS=true; the message never co
   assert.doesNotThrow(() => assertNotProduction(DEV, "run migrations", { PRODUCTION_DATABASE_URL: PROD }));
 });
 
-test("the server refuses to start (migrations + demo seed) on the production database, before connecting", async (t) => {
+test("the server refuses to start (migrations) on the production database, before connecting", async (t) => {
   t.after(() => { delete process.env.PRODUCTION_DATABASE_URL; });
   process.env.PRODUCTION_DATABASE_URL = PROD;
-  await assert.rejects(createApp({ databaseUrl: PROD_DIRECT, dataDir: await mkdtemp(path.join(tmpdir(), "db-guard-")) }), /Refusing to run migrations or seed the demo data/);
+  await assert.rejects(createApp({ databaseUrl: PROD_DIRECT, dataDir: await mkdtemp(path.join(tmpdir(), "db-guard-")) }), /Refusing to run migrations/);
 });
 
-test("npm run migrate / npm run seed exit 1 on the production database without connecting", async () => {
+test("npm run migrate exits 1 on the production database without connecting", async () => {
   const run = promisify(execFile);
-  for (const script of ["scripts/migrate.js", "scripts/seed.js"]) {
+  for (const script of ["scripts/migrate.js"]) {
     const err = await run(process.execPath, [script], { cwd: ROOT, env: { ...process.env, DATABASE_URL: PROD_DIRECT, PRODUCTION_DATABASE_URL: PROD, ALLOW_PROD_MIGRATIONS: "" }, timeout: 15_000 }).then(() => null, (e) => e);
     assert.ok(err, `${script} must fail`);
     assert.equal(err.code, 1, script);

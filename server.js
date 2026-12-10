@@ -1,4 +1,4 @@
-// Demo host app (panel API + page) with the generic AI copilot mounted under /copilot.
+// The AI copilot SaaS: landing and admin pages, the widget API under /copilot, the admin API, cron.
 // Local: node server.js (file store in .copilot/data). Vercel: api/index.js exports the same handler,
 // and DATABASE_URL switches storage to Postgres (lib/saas/pg-store.js).
 
@@ -9,8 +9,6 @@ import os from "node:os";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { logAiConfig } from "./lib/ai/provider.js";
-import { handlePanelApi, panelData, panelUsers } from "./lib/panel-api.js";
-import { seedDemo as seedDemoData } from "./lib/demo-seed.js";
 import { createHttp } from "./lib/copilot/records.js";
 import { getCurrentUser, hostHeaders, allowedCapabilities } from "./lib/copilot/permissions.js";
 import { actionPhrase } from "./lib/copilot/intent.js";
@@ -38,13 +36,12 @@ import { background, onBackgroundDone } from "./lib/saas/background.js";
 import * as training from "./lib/saas/training.js";
 import { applyAiActions } from "./lib/saas/ai-actions.js";
 import { markMilestone } from "./lib/saas/onboarding-timing.js";
-import { verifyUserToken, testTokenCompany, isTestToken, signJwt, CLIENT_MAX_TTL_S, IdentityError } from "./lib/saas/identity-token.js";
+import { verifyUserToken, testTokenCompany, isTestToken, IdentityError } from "./lib/saas/identity-token.js";
 import { createMcpRuntime } from "./lib/copilot/mcp-runtime.js";
 import { createMcpService } from "./lib/mcp/service.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
-export const DEMO_KEY = process.env.DEMO_KEY || "pk_demo_local";
 const MAX_BODY = 1024 * 1024; // 1 MB for every JSON body…
 const MAX_UPLOAD_BODY = 12 * 1024 * 1024; // …except file uploads: knowledge files (8 MB, base64) and API specs / Postman collections
 export const MAX_MESSAGE = 2000; // characters per chat message
@@ -72,14 +69,14 @@ function apiDeniedFor(manifest, allowed, db, user) {
   return out;
 }
 
-export async function createApp({ port = Number(process.env.PORT || 3000), root = process.env.HOST_PROJECT_DIR || HERE, apiBaseUrl = process.env.API_BASE_URL, model = defaultModel, dataDir = process.env.DATA_DIR || (process.env.VERCEL ? path.join(os.tmpdir(), "copilot-data") : path.join(HERE, ".copilot", "data")), seedDemo = process.env.SEED_DEMO !== "0", rateLimits = {}, scheduler = false, mailer = defaultTransport(), publicUrl = process.env.PUBLIC_URL, databaseUrl = process.env.DATABASE_URL, pgClient, multiInstance = !!process.env.VERCEL, intentModel } = {}) {
+export async function createApp({ port = Number(process.env.PORT || 3000), model = defaultModel, dataDir = process.env.DATA_DIR || (process.env.VERCEL ? path.join(os.tmpdir(), "copilot-data") : path.join(HERE, ".copilot", "data")), rateLimits = {}, scheduler = false, mailer = defaultTransport(), publicUrl = process.env.PUBLIC_URL, databaseUrl = process.env.DATABASE_URL, pgClient, multiInstance = !!process.env.VERCEL, intentModel } = {}) {
   // Intent check before tool calling (agent.js): the real model by default; injected fake models opt in explicitly
   if (intentModel === undefined) intentModel = model === defaultModel ? model : null;
   initSecrets({ dataDir }); // production needs COPILOT_ENCRYPTION_KEY; a missing key fails with a clear message
   initMcpSecrets({ dataDir }); // MCP_ENCRYPTION_KEY; when missing in production only MCP actions fail (503)
   // All data lives in Postgres (DATABASE_URL, or an injected client in tests). Migrations run on startup.
-  // Never migrate or seed the production database by accident (PRODUCTION_DATABASE_URL, override ALLOW_PROD_MIGRATIONS=true)
-  if (!pgClient) assertNotProduction(databaseUrl, seedDemo ? "run migrations or seed the demo data" : "run migrations");
+  // Never migrate the production database by accident (PRODUCTION_DATABASE_URL, override ALLOW_PROD_MIGRATIONS=true)
+  if (!pgClient) assertNotProduction(databaseUrl, "run migrations");
   const sql = pgClient || await connectPg(databaseUrl);
   const store = await createPgStore(sql);
   // Several Vercel instances share the database: push events by polling, and no in-process scheduler (Vercel Cron instead)
@@ -90,7 +87,6 @@ export async function createApp({ port = Number(process.env.PORT || 3000), root 
   // Shared across instances (Postgres). checks: [[limitName, bucket], …] → { ok, retryAfter, key }
   const hit = createPgRateLimiter(sql);
   const limit = (checks) => hit(checks.map(([name, bucket]) => ({ key: `${name}:${bucket}`, ...limits[name] })));
-  const demoTenant = seedDemo ? (await seedDemoData(store, { root, outDir: HERE, apiKey: DEMO_KEY, log: console.log })).tenant : null;
   await store.flush();
   const sessions = {
     get: (db, key) => { const { id: _i, tenantId: _t, createdAt: _c, key: _k, state } = db.get("chatSessions", { key }) || {}; return { history: [], pending: null, ...state }; },
@@ -100,8 +96,6 @@ export async function createApp({ port = Number(process.env.PORT || 3000), root 
   const stopScheduler = scheduler && !serverless ? startScheduler(store) : () => {};
   // One long-lived process: push events in memory. Serverless: each stream polls the database instead.
   const hub = serverless ? inbox.createPollingHub(store) : inbox.createHub();
-  // Demo Ad Panel data lives in the demo tenant's tables (seeded by `npm run seed` or on startup)
-  const demoDb = () => { const t = demoTenant || store.findTenantBySlug("demo"); return t ? store.tenant(t.id) : null; };
 
   const send = (res, status, data, type = "application/json", headers = {}) => {
     res.writeHead(status, { "Content-Type": type, ...headers });
@@ -146,7 +140,7 @@ export async function createApp({ port = Number(process.env.PORT || 3000), root 
     const trained = training.trainingFor(db);
     const manifest = training.restrictManifest(getManifest(db), trained);
     const settings = getSettings(db);
-    const baseUrl = settings.apiBaseUrl || setupState(db).connection?.baseUrl || (tenant.demo ? apiBaseUrl || ownBaseUrl : null);
+    const baseUrl = settings.apiBaseUrl || setupState(db).connection?.baseUrl || null;
     const noApi = async () => ({ ok: false, status: 503, data: { error: "Copilot API URL not configured" } });
     // Who is this visitor? 1) a signed identity (HMAC) → verified user, permissions from the role map;
     // 2) unless verification is enforced, the end user's own credentials checked by the host's /me;
@@ -190,12 +184,11 @@ export async function createApp({ port = Number(process.env.PORT || 3000), root 
     const url = new URL(req.url, `http://${req.headers.host}`);
     const proto = String(req.headers["x-forwarded-proto"] || "http").split(",")[0];
     for (const [k, v] of Object.entries(securityHeaders(url.pathname))) res.setHeader(k, v);
-    // The demo tenant calls this same app's panel API: over loopback locally, via the public URL on Vercel
+    // This app's own URL (MCP OAuth redirects, CIMD): over loopback locally, via the public URL on Vercel
     const ownBaseUrl = server.listening ? `http://127.0.0.1:${server.address().port}` : publicUrl || `${proto}://${req.headers["x-forwarded-host"] || req.headers.host}`;
     try {
       if (req.method === "GET" && url.pathname === "/") return send(res, 200, await readFile(path.join(HERE, "public/index.html")), "text/html; charset=utf-8");
-      // Demo Ad Panel (the host SaaS the copilot acts on) and the shared design system assets
-      if (req.method === "GET" && (url.pathname === "/demo" || url.pathname === "/demo.html")) return send(res, 200, await readFile(path.join(HERE, "public/demo.html")), "text/html; charset=utf-8");
+      // The shared design system assets
       if (req.method === "GET" && url.pathname === "/ui.css") return send(res, 200, await readFile(path.join(HERE, "public/ui.css")), "text/css; charset=utf-8");
       if (req.method === "GET" && url.pathname === "/ui.js") return send(res, 200, await readFile(path.join(HERE, "public/ui.js")), "text/javascript; charset=utf-8");
       if (req.method === "GET" && (url.pathname === "/admin" || (url.pathname.startsWith("/admin/") && !url.pathname.startsWith("/admin/api/")))) return send(res, 200, await readFile(path.join(HERE, "public/admin.html")), "text/html; charset=utf-8");
@@ -209,8 +202,6 @@ export async function createApp({ port = Number(process.env.PORT || 3000), root 
         const mcpResynced = await resyncMcp(store, { publicUrl: publicUrl || ownBaseUrl, model }).catch((e) => { console.warn("[cron] mcp re-sync:", e.message); return 0; });
         return send(res, 200, { ok: true, mcpResynced });
       }
-      // The demo Ad Panel API's OpenAPI spec, so setup discovery can read it like a real company's API
-      if (req.method === "GET" && url.pathname === "/openapi.json") return send(res, 200, await readFile(path.join(HERE, "openapi.json")), "application/json; charset=utf-8", { "Cache-Control": "public, max-age=300" });
       if (req.method === "GET" && url.pathname === "/copilot-widget.js") return send(res, 200, await readFile(path.join(HERE, "public/copilot-widget.js")), "text/javascript; charset=utf-8");
 
       // "Sign in with Google" for the admin panel
@@ -238,26 +229,6 @@ export async function createApp({ port = Number(process.env.PORT || 3000), root 
       }
       const admin = await handleAdminApi(store, req, url.pathname, body, { model, limit, ip, hub, sql, mailer, baseUrl: publicUrl || `${proto}://${req.headers["x-forwarded-host"] || req.headers.host}` });
       if (admin) return send(res, admin.status, admin.body, "application/json", admin.headers);
-
-      // ---- Demo host app (stands in for a tenant's own backend) ----
-      const panel = handlePanelApi(demoDb(), req.method, url.pathname, body, req.headers, Object.fromEntries(url.searchParams));
-      if (panel) return send(res, panel.status, panel.body);
-      // The demo panel's "backend" signs the copilot identity for its signed-in user, exactly like a client's server would
-      if (req.method === "GET" && url.pathname === "/demo-identity") {
-        const d = demoDb();
-        if (!d) return send(res, 503, { error: "The demo panel is not set up. Run: npm run seed" });
-        const bearer = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
-        const u = panelUsers(d).find((x) => x.token === bearer);
-        if (!u) return send(res, 401, { error: "Sign in to the demo panel first." });
-        const secret = widgetId.identitySecret(d) || (widgetId.rotateIdentitySecret(d), widgetId.identitySecret(d));
-        const now = Math.floor(Date.now() / 1000);
-        return send(res, 200, { userToken: signJwt({ user_id: String(u.id), name: u.name, email: u.email || `${String(u.name).toLowerCase()}@demo.example`, role: u.role, company_id: d.tenantId, iat: now, exp: now + Math.min(CLIENT_MAX_TTL_S, 8 * 3600) }, secret) });
-      }
-      if (req.method === "GET" && (url.pathname === "/panel-data" || url.pathname === "/demo-users")) {
-        const d = demoDb();
-        if (!d) return send(res, 503, { error: "The demo panel is not set up. Run: npm run seed" });
-        return send(res, 200, url.pathname === "/panel-data" ? panelData(d) : panelUsers(d).map(({ name, role, token }) => ({ name, role, token })));
-      }
 
       // ---- Copilot (called cross-origin by the embedded widget; the site key is public) ----
       if (!url.pathname.startsWith("/copilot/")) return send(res, 404, { error: "Not found" });
@@ -287,8 +258,8 @@ export async function createApp({ port = Number(process.env.PORT || 3000), root 
       }
       if (!key) return send(res, 401, { error: "Missing or invalid copilot API key." });
       const db = store.tenant(key.tenantId);
-      // The public site key only works from the company's allowed domains (the demo tenant also from this server itself)
-      const domains = [...allowedDomains(db), ...(db.info().demo || key.test ? [ownHost] : [])];
+      // The public site key only works from the company's allowed domains (a test-page token also from this server itself)
+      const domains = [...allowedDomains(db), ...(key.test ? [ownHost] : [])];
       if (!origin || !hostAllowed(origin.hostname, domains)) return send(res, 403, { error: "This site key is not allowed on this domain." });
       // Chat: 20 messages a minute per visitor (site key + IP) and 200 a day per site key
       const isChat = req.method === "POST" && url.pathname === "/copilot/chat";
@@ -399,7 +370,7 @@ export async function createApp({ port = Number(process.env.PORT || 3000), root 
   // Open event streams would keep close() waiting forever: end them first
   const close = server.close.bind(server);
   server.close = (cb) => { stopScheduler(); hub.closeAll(); return close(cb); };
-  return { server, handler, store, demoTenant, sessions, hub, listen: (p = port, host) => new Promise((r) => server.listen(p, host, () => r(server.address().port))) };
+  return { server, handler, store, sessions, hub, listen: (p = port, host) => new Promise((r) => server.listen(p, host, () => r(server.address().port))) };
 }
 
 if (!process.env.VERCEL && process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

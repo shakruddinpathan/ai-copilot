@@ -22,7 +22,7 @@ let app, base, sent = [], modelCalls = 0;
 const mailer = { send: async (m) => { sent.push(m); } };
 before(async () => {
   const model = async (messages) => { modelCalls++; const last = messages.at(-1).content; return { content: /moon/i.test(last) ? "I'm not sure about that." : "Sure, happy to help." }; };
-  app = await createApp({ pgClient: new PGlite(), model, mailer, dataDir: await mkdtemp(path.join(tmpdir(), "inbox-")), seedDemo: false, publicUrl: "https://app.test" });
+  app = await createApp({ pgClient: new PGlite(), model, mailer, dataDir: await mkdtemp(path.join(tmpdir(), "inbox-")), publicUrl: "https://app.test" });
   base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
 });
 after(() => app.server.close());

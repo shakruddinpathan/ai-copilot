@@ -72,7 +72,7 @@ before(async () => {
     const sys = messages[0].content;
     return { content: /^\[1\] Pricing/m.test(sys) ? "The Pro plan costs 49 dollars per month [1]." : /^\[1\] /m.test(sys) ? "Here is what I found [1]." : NOT_SURE };
   };
-  app = await createApp({ pgClient: new PGlite(), model, dataDir: await mkdtemp(path.join(tmpdir(), "knowledge-")), seedDemo: false });
+  app = await createApp({ pgClient: new PGlite(), model, dataDir: await mkdtemp(path.join(tmpdir(), "knowledge-")) });
   base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
 });
 after(() => { app.server.close(); site.close(); });

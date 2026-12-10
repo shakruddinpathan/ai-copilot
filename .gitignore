@@ -5,6 +5,8 @@ node_modules/
 .claude/
 # Local data: database file and the local encryption key
 .copilot/data/
+# Written by `npm run discover` (scanning a host project); not part of the product
+.copilot/manifest.json
 .vercel
 .env*
 !.env.example

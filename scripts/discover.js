@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Regenerate the capability manifest: npm run discover [-- --root ../my-saas] [--print]
+// Scan a host project and print its capability manifest: npm run discover -- --root ../my-saas [--print]
+// (debug tool for code-scan discovery; writes .copilot/manifest.json in the current folder)
 import path from "node:path";
 import { ensureManifest } from "../lib/copilot/discovery.js";
 

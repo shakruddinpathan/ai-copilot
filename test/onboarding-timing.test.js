@@ -170,15 +170,15 @@ test("a company live before milestones existed keeps its old times", () => {
   assert.equal(at(t, "playgroundAt"), null);
 });
 
-test("the report leaves out internal and demo companies and takes the median", () => {
+test("the report leaves out internal companies (golden, the retired demo) and takes the median", () => {
   const store = createStore();
-  const add = (name, mins, { demo = false, internal = false } = {}) => {
-    const t = store.createTenant({ name, slug: name, demo });
+  const add = (name, mins, { internal = false } = {}) => {
+    const t = store.createTenant({ name, slug: name });
     if (internal) store.setTenantInternal(t.id, true);
     if (mins !== null) store.tenant(t.id).upsert("onboarding", {}, { milestones: { liveAt: new Date(Date.parse(t.createdAt) + mins * 60000).toISOString() } });
   };
   add("a", 10); add("b", 25); add("c", 90); add("not-live", null);
-  add("demo", 1, { demo: true }); add("golden-flat-mcp-co", 1, { internal: true });
+  add("demo", 1, { internal: true }); add("golden-flat-mcp-co", 1, { internal: true });
   const r = timingReport(store);
   assert.deepEqual(r.companies.map((c) => c.slug).sort(), ["a", "b", "c", "not-live"]);
   assert.equal(r.live, 3);

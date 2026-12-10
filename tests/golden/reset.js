@@ -49,7 +49,7 @@ export async function resetCompany(store, name, { fx, source = {}, publicUrl, mo
   if (!String(name).startsWith(GOLDEN_PREFIX)) throw new ResetError(`Refusing to reset "${name}": only ${GOLDEN_PREFIX}* companies.`);
   const co = fx.companies[name];
   if (!co) throw new ResetError(`No fixture company "${name}"`);
-  const t = store.findTenantBySlug(name) || store.createTenant({ name: co.name, slug: name, demo: false });
+  const t = store.findTenantBySlug(name) || store.createTenant({ name: co.name, slug: name });
   store.setTenantInternal(t.id, true);
   const db = store.tenant(t.id);
   for (const table of TENANT_TABLES) db.remove(table);
