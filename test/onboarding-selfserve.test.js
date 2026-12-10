@@ -133,6 +133,38 @@ test("2. API-only company with the demo spec ends live", async () => {
   assert.ok((await co("GET", "/onboarding")).body.live.at);
 });
 
+test("3. a company with no spec and an endpoint list reaches discover done", async () => {
+  // The company's API has no spec at any of the usual paths: every request is a 404, and recorded
+  const calls = [];
+  const bare = http.createServer((req, res) => { calls.push(`${req.method} ${req.url}`); res.writeHead(404, { "content-type": "application/json" }); res.end('{"error":"not found"}'); });
+  await new Promise((r) => bare.listen(0, "127.0.0.1", r));
+  try {
+    const co = await signup("No Spec Co", "ann@no-spec.test");
+    await co("PATCH", "/onboarding/company", { companyName: "No Spec", productName: "Shop", description: "Orders and customers", websiteUrl: "https://nospec.test" });
+    const bareUrl = `http://127.0.0.1:${bare.address().port}`;
+    // A mistake in the list shows at once, naming the line
+    const typo = await co("PATCH", "/onboarding/connection", { baseUrl: bareUrl, authType: "none", endpointsText: "GET /api/orders\nFETCH /api/customers" });
+    assert.equal(typo.status, 422);
+    assert.match(typo.body.error, /Line 2/);
+    const endpointsText = ["GET /api/orders List orders", "GET /api/orders/{id} One order", "POST /api/orders {customer*, total:number} Create an order", "GET /api/customers List customers"].join("\n");
+    assert.equal((await co("PATCH", "/onboarding/connection", { baseUrl: bareUrl, authType: "none", endpointsText })).status, 200);
+    let s = (await co("GET", "/onboarding")).body;
+    assert.equal(s.steps.connect, true);
+    assert.equal(s.steps.discover, false);
+    assert.equal(s.connection.endpointsText, endpointsText);
+
+    const d = await co("POST", "/onboarding/discover", {});
+    assert.equal(d.status, 200, JSON.stringify(d.body));
+    assert.equal(d.body.discovery.source, "your list of endpoints");
+    assert.ok(d.body.discovery.entities >= 2, JSON.stringify(d.body.discovery));
+    s = (await co("GET", "/onboarding")).body;
+    assert.deepEqual(s.sources, { api: true, mcp: false, any: true });
+    assert.equal(s.steps.discover, true);
+    // Discovery only looked for a spec: GETs, nothing written
+    assert.ok(calls.length > 0 && calls.every((c) => c.startsWith("GET ")), calls.join(", "));
+  } finally { bare.close(); }
+});
+
 test("both sources: tests cover the API and the MCP server; go-live works", async () => {
   const co = await signup("Both Co", "ann@both.test");
   await co("PATCH", "/onboarding/company", { companyName: "Both", productName: "AdPanel", description: "Invoices and contacts for small firms", websiteUrl: "https://both.test" });
