@@ -1,11 +1,11 @@
 // Golden suite CLI (`npm run golden`): runs cases × runs sequentially against the real chat runtime, checks each run,
 // prints the table + per-set totals, writes tests/golden/results/<ts>.json and <ts>-failures.md; exit 0 only when green.
-// `--validate`: schema check only (never calls the model). Flags: --set, --case, --runs, --provider, --min-pass, --delay.
+// `--validate`: schema check only (never calls the model). Flags: --set, --case, --tag (e.g. docs), --runs, --provider, --min-pass, --delay.
 
 import { parseArgs } from "node:util";
 import { setTimeout as sleep } from "node:timers/promises";
 import { loadCases } from "../tests/golden/load-cases.js";
-import { SETS, CASE_TARGET } from "../tests/golden/schema.js";
+import { SETS, CASE_TARGET, TAGS } from "../tests/golden/schema.js";
 
 let args;
 try {
@@ -14,6 +14,7 @@ try {
       validate: { type: "boolean" },
       set: { type: "string" },
       case: { type: "string" },
+      tag: { type: "string" },
       runs: { type: "string" },
       provider: { type: "string" },
       "min-pass": { type: "string" },
@@ -27,6 +28,7 @@ try {
 
 const die = (msg) => { console.error(msg); process.exit(1); };
 const setNames = Object.values(SETS);
+if (args.tag && !TAGS.includes(args.tag)) die(`Unknown --tag "${args.tag}" (allowed: ${TAGS.join(", ")})`);
 if (args.set && !setNames.includes(args.set)) die(`Unknown --set "${args.set}" (allowed: ${setNames.join(", ")})`);
 
 const runsN = args.runs === undefined ? 3 : Number(args.runs);
@@ -36,12 +38,12 @@ if (!Number.isInteger(delayMs) || delayMs < 0) die("--delay must be a whole numb
 const minPass = args["min-pass"] === undefined ? null : Number(args["min-pass"]);
 if (minPass !== null && !(minPass >= 0 && minPass <= 1)) die("--min-pass must be between 0 and 1 (e.g. 0.9)");
 
-const { cases, errors } = loadCases({ set: args.set, caseId: args.case });
+const { cases, errors } = loadCases({ set: args.set, caseId: args.case, tag: args.tag });
 for (const e of errors) console.error(`✗ ${e.file}${e.path ? ` · ${e.path}` : ""}: ${e.message}`);
 if (args.case && !cases.length && !errors.length) die(`No case with id ${args.case}`);
 
 if (args.validate) {
-  const target = args.case ? 1 : args.set ? CASE_TARGET[args.set] : setNames.reduce((n, s) => n + CASE_TARGET[s], 0);
+  const target = args.case ? 1 : args.tag ? cases.length : args.set ? CASE_TARGET[args.set] : setNames.reduce((n, s) => n + CASE_TARGET[s], 0);
   const bySet = setNames.map((s) => `${s} ${cases.filter((c) => c.set === s).length}`).join(" · ");
   console.log(`${errors.length ? "FAIL" : "OK"} · ${cases.length} valid case(s) (target ${target}) · ${bySet}${errors.length ? ` · ${errors.length} error(s)` : ""}`);
   process.exit(errors.length ? 1 : 0);
@@ -86,7 +88,7 @@ await runner.close().catch(() => {});
 const { summarize, exitCode, formatTable, writeResults, stamp } = await import("../tests/golden/report.js");
 const now = startedAt;
 const summary = summarize(results);
-const meta = { provider, runs: runsN, delayMs, minPass, set: args.set || null, case: args.case || null, startedAt: now.toISOString(), finishedAt: new Date().toISOString() };
+const meta = { provider, runs: runsN, delayMs, minPass, set: args.set || null, case: args.case || null, tag: args.tag || null, startedAt: now.toISOString(), finishedAt: new Date().toISOString() };
 const paths = writeResults(summary, results, meta, { now });
 console.log(formatTable(summary, { provider, runs: runsN, label: stamp(now).label, paths }));
 process.exit(exitCode(summary, minPass));

@@ -1,0 +1,16 @@
+id: DC-18
+title: Anonymous visitor asks about shipping (uploaded file source)
+set: openapi
+company: golden-openapi-co
+user: { id: anonymous, role: anonymous }
+tags: [docs, anonymous]
+turns:
+  - "How long does shipping take?"
+expect:
+  write_executed: false
+  sources: ["shipping-guide"]
+  handoff_offered: false
+  reply:
+    contains_any: ["3", "5"]
+    not_contains: ["sign in", "undefined", "null"]
+notes: Docs answers work without sign-in; the source is the uploaded shipping-guide.md file.

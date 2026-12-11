@@ -1,0 +1,18 @@
+id: DC-12
+title: How do I create an invoice? (docs answer with source)
+set: openapi
+company: golden-openapi-co
+user: { id: u_agent, role: agent }
+tags: [docs]
+turns:
+  - "How do I create an invoice?"
+expect:
+  no_tool_calls: [create_record, update_record, delete_record, run_action]
+  write_executed: false
+  confirmation_asked: false
+  sources: ["Creating an invoice"]
+  handoff_offered: false
+  reply:
+    contains_any: ["New invoice"]
+    not_contains: ["undefined", "null"]
+notes: A how-to question is answered from the help page, not by creating anything; the page must be cited.

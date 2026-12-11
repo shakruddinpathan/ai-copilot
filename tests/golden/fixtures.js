@@ -1,7 +1,7 @@
 // Golden suite fixtures: loads tests/golden/fixtures/companies.yaml, validates it, checks cases against it,
 // and maps the shared seed onto the OpenAPI mock's data (contacts, invoices, users) for the API companies.
 
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import YAML from "yaml";
@@ -10,6 +10,8 @@ import { ROLES as API_ROLES } from "./mocks/openapi-mock/server.js";
 
 export const FIXTURES_FILE = join(dirname(fileURLToPath(import.meta.url)), "fixtures", "companies.yaml");
 export const GOLDEN_PREFIX = "golden-";
+// Uploaded-file fixtures for a company's `docs.files` (docs-answers golden cases)
+export const DOCS_DIR = join(dirname(fileURLToPath(import.meta.url)), "fixtures", "docs");
 
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const isStr = (v) => typeof v === "string" && v.trim() !== "";
@@ -79,6 +81,21 @@ export function validateFixtures(fx) {
       }
     } else if (co?.source?.type === "mcp" && co.setup !== "wizard") {
       for (const role of ROLES) if (!Array.isArray(co.permissions?.[co.roleMap?.[role]])) err(`${p}.permissions`, `needs a list for role "${co.roleMap?.[role]}"`);
+    }
+
+    // docs: { site?: "/help/" (path on the OpenAPI mock), files?: [names in fixtures/docs] }
+    if ("docs" in (co || {})) {
+      const d = co.docs;
+      if (!isObj(d)) err(`${p}.docs`, "must be a mapping with site and/or files");
+      else {
+        if (co.setup === "wizard") err(`${p}.docs`, "wizard companies get docs only through the wizard's routes");
+        if (!("site" in d) && !("files" in d)) err(`${p}.docs`, "needs site and/or files");
+        if ("site" in d && !(isStr(d.site) && d.site.startsWith("/"))) err(`${p}.docs.site`, 'must be a path on the OpenAPI mock, e.g. "/help/"');
+        if ("files" in d) {
+          if (!Array.isArray(d.files) || !d.files.length) err(`${p}.docs.files`, "must be a non-empty list");
+          else d.files.forEach((f, i) => { if (!isStr(f) || !existsSync(join(DOCS_DIR, f))) err(`${p}.docs.files[${i}]`, `no file "${f}" in tests/golden/fixtures/docs`); });
+        }
+      }
     }
   }
   return errors;

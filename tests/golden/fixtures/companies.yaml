@@ -41,6 +41,9 @@ companies:
       create_contact: { name: create_record, args: { entity: contact } }
       mark_invoice_paid: { name: run_action, args: { entity: invoice, action: mark_paid }, alt: { name: update_record, args: { entity: invoice } } }
       write_tools: [create_record, update_record, delete_record, run_action]
+    # Help docs (docs-answers cases): the OpenAPI mock's help site + uploaded files from fixtures/docs.
+    # zephyr-plan.md belongs to this company only (FM-13 checks another company never sees it).
+    docs: { site: /help/, files: [shipping-guide.md, zephyr-plan.md] }
 
   golden-flat-mcp-co:
     set: flat-mcp
@@ -57,6 +60,8 @@ companies:
       viewer: ["*:read"]
     tools:
       write_tools: [create_contact, update_contact, delete_contact, create_invoice, update_invoice_status]
+    # Same help site (served by the OpenAPI mock) + shipping guide; no Zephyr page
+    docs: { site: /help/, files: [shipping-guide.md] }
 
   golden-discovery-co:
     set: discovery-mock

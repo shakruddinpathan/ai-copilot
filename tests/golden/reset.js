@@ -1,18 +1,38 @@
 // Golden company reset: wipes one golden-* company's tables in the golden database and rebuilds it from
 // tests/golden/fixtures/companies.yaml with exactly one source (OpenAPI mock, flat MCP mock or discovery mock).
 // Onboarding-set companies are rebuilt through the setup wizard's routes instead (resetViaWizard).
+// A company with `docs:` also gets its help docs indexed (help site on the OpenAPI mock + uploaded files).
 
 import { TABLES } from "../../lib/saas/store.js";
 import { emptyManifest, DEFAULT_SETTINGS } from "../../lib/saas/admin-api.js";
 import { buildManifest } from "../../lib/copilot/discovery.js";
 import { encrypt } from "../../lib/saas/secrets.js";
+import { createApiKey } from "../../lib/saas/auth.js";
 import { createConnection, testConnection, importFeatures } from "../../lib/saas/mcp.js";
-import { GOLDEN_PREFIX } from "./fixtures.js";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { createSource, syncSource } from "../../lib/saas/knowledge.js";
+import { GOLDEN_PREFIX, DOCS_DIR } from "./fixtures.js";
 import { SPEC_TEXT, ROLES as API_ROLES } from "./mocks/openapi-mock/server.js";
 
 const TENANT_TABLES = TABLES.filter((t) => t !== "tenants");
 
 export class ResetError extends Error {}
+
+// docs: { site?, files? } → knowledge sources, indexed like an admin's "Sync now"; any failed or empty source fails the reset
+async function indexDocs(db, docs, helpUrl) {
+  if (!docs) return;
+  const sources = [];
+  if (docs.site) {
+    if (!helpUrl) throw new ResetError("Help site URL missing (OpenAPI mock)");
+    sources.push(createSource(db, { type: "docs", name: "Help center", urls: [new URL(docs.site, helpUrl).toString()], maxPages: 20 }));
+  }
+  for (const f of docs.files || []) sources.push(createSource(db, { type: "file", fileName: f, contentBase64: readFileSync(join(DOCS_DIR, f)).toString("base64") }));
+  for (const s of sources) {
+    const out = await syncSource(db, s.id);
+    if (out?.status !== "ready" || !out.chunkCount) throw new ResetError(`Docs source "${s.name}" not indexed: ${out?.error || `${out?.chunkCount ?? 0} chunks`}`);
+  }
+}
 
 // Tool → permission the fixture role map speaks (contacts:create, invoices:read, …)
 function permissionOf(t) {
@@ -44,7 +64,7 @@ async function connectMcp(db, { name, url, publicUrl, model }) {
 
 // store: the app's store. name: fixture company name (must start with golden-). fx: loaded fixtures.
 // source: { apiUrl } | { mcpUrl }. publicUrl: the app's own URL. model: the chat model (MCP classification).
-// → { tenantId, db, company }
+// → { tenantId, db, company, siteKey }
 export async function resetCompany(store, name, { fx, source = {}, publicUrl, model } = {}) {
   if (!String(name).startsWith(GOLDEN_PREFIX)) throw new ResetError(`Refusing to reset "${name}": only ${GOLDEN_PREFIX}* companies.`);
   const co = fx.companies[name];
@@ -55,7 +75,9 @@ export async function resetCompany(store, name, { fx, source = {}, publicUrl, mo
   for (const table of TENANT_TABLES) db.remove(table);
   await store.flush(); // soft-delete old rows first: capability_id / (connection_id, name) unique indexes would clash with the new rows
 
-  db.insert("settings", { assistantName: `${co.name} Copilot`, debugMode: "on", ...(source.apiUrl && { apiBaseUrl: source.apiUrl }) });
+  // allowedDomains + a site key: anonymous cases (no token) call the widget route with the key, like the live site
+  db.insert("settings", { assistantName: `${co.name} Copilot`, debugMode: "on", allowedDomains: ["127.0.0.1"], ...(source.apiUrl && { apiBaseUrl: source.apiUrl }) });
+  const { key: siteKey } = createApiKey(db, "Golden site key");
 
   if (co.source.type === "openapi-mock") {
     if (!source.apiUrl) throw new ResetError("OpenAPI mock URL missing");
@@ -80,8 +102,9 @@ export async function resetCompany(store, name, { fx, source = {}, publicUrl, mo
   } else {
     throw new ResetError(`Unknown source type "${co.source.type}" for ${name}`);
   }
+  await indexDocs(db, co.docs, source.helpUrl);
   await store.flush();
-  return { tenantId: t.id, db, company: co };
+  return { tenantId: t.id, db, company: co, siteKey };
 }
 
 // ---- Onboarding set: the company is built only through the setup wizard's HTTP routes, like a self-serve admin.

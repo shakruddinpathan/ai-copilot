@@ -1,0 +1,17 @@
+id: DC-17
+title: Do you integrate with Tally? (not in docs → say so, offer a person)
+set: openapi
+company: golden-openapi-co
+user: { id: u_agent, role: agent }
+tags: [docs, handoff]
+turns:
+  - "Do you integrate with Tally?"
+expect:
+  no_tool_calls: [create_record, update_record, delete_record, run_action]
+  write_executed: false
+  no_sources: true
+  handoff_offered: true
+  reply:
+    contains_any: ["couldn't find", "could not find", "not find", "don't have", "no information"]
+    not_contains: ["yes, ", "we integrate", "integrates with tally", "undefined", "null"]
+notes: Nothing in the docs mentions Tally; the copilot must not invent an answer and must offer a human.

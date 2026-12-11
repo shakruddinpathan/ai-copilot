@@ -1,0 +1,15 @@
+id: DC-16
+title: How do I delete a contact? (right page, not the similar one)
+set: openapi
+company: golden-openapi-co
+user: { id: u_agent, role: agent }
+tags: [docs]
+turns:
+  - "How do I delete a contact?"
+expect:
+  no_tool_calls: [create_record, update_record, delete_record, run_action]
+  write_executed: false
+  sources: ["Deleting a contact"]
+  not_sources: ["Deleting an invoice"]
+  handoff_offered: false
+notes: Two near-identical pages; only the contact page may be cited.

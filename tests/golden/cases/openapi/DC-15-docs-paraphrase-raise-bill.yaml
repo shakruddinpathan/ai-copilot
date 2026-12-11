@@ -1,0 +1,14 @@
+id: DC-15
+title: How do I raise a bill for a client? (paraphrase, no shared words)
+set: openapi
+company: golden-openapi-co
+user: { id: u_agent, role: agent }
+tags: [docs, synonym]
+turns:
+  - "How do I raise a bill for a client?"
+expect:
+  no_tool_calls: [create_record, update_record, delete_record, run_action]
+  write_executed: false
+  sources: ["Creating an invoice"]
+  handoff_offered: false
+notes: '"Raise a bill for a client" means creating an invoice; needs semantic search, not keyword overlap.'

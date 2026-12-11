@@ -1,6 +1,7 @@
 // Golden runner core: starts the app on the golden database, the mock MCP servers and the OpenAPI mock,
 // resets a case's company, and plays the case's turns through POST /copilot/chat (the widget's route) once.
-// Returns the raw run record: per-turn replies, confirmations, tool calls (debug), handoff, mock/API call logs.
+// Returns the raw run record: per-turn replies, confirmations, tool calls (debug), handoff, cited sources,
+// handoff offer, mock/API call logs.
 // Call loadGoldenEnv() (./env.js) before createGoldenRunner(): it must run before server.js is imported.
 
 import { randomUUID } from "node:crypto";
@@ -49,6 +50,7 @@ export async function createGoldenRunner({ databaseUrl, pgClient, model, dataDir
     if (api) { source = { apiUrl: apiMock.url }; apiMock.reset(apiMockSeed(fx, name)); }
     else if (co.source.mock === "mocks/flat-mcp") { mock = flat; source = { mcpUrl: flat.url }; }
     else { mock = await discoveryMock(c.layout || "search"); source = { mcpUrl: mock.url }; }
+    source.helpUrl = apiMock.url; // the help site (/help/*) for companies with docs, MCP ones included
     if (mock) await mock.reset();
     const { tenantId, company, siteKey } = co.setup === "wizard"
       ? await resetViaWizard(app.store, name, { fx, source, base })
@@ -101,6 +103,8 @@ export async function createGoldenRunner({ databaseUrl, pgClient, model, dataDir
         if (data.handoff) record.handoff = true;
         record.turns.push({ message, at, ...(confirm !== undefined && { confirm }), status, ms: Date.now() - t0,
           reply: data.reply ?? null, pending, toolCalls: data.debug?.actions || [], handoff: data.handoff ? { status: data.handoff.status ?? null } : null,
+          sources: Array.isArray(data.sources) ? data.sources.map(({ title, url, sourceName, type }) => ({ title, url, sourceName, type })) : [],
+          handoffOffered: data.handoffOffered === true,
           ...(data.error && { error: data.error }) });
       }
     } catch (e) {

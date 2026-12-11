@@ -182,7 +182,24 @@ export function checkRun(c, record) {
     }
   }
 
+  checkSources(ex, f, reasons);
+
   return result(reasons, critical);
+}
+
+// Docs answers (last turn): cited sources and the "talk to a person" offer.
+// A fragment matches a source when its title, url or source name contains it (case ignored).
+const sourceText = (s) => [s?.title, s?.url, s?.sourceName].filter(Boolean).join(" ");
+function checkSources(ex, f, reasons) {
+  const last = f.turns[f.turns.length - 1] || {};
+  const sources = Array.isArray(last.sources) ? last.sources : [];
+  const matches = (frag) => sources.some((s) => has(sourceText(s), frag));
+  const shown = () => sources.map((s) => s.title || s.url || s.sourceName).join(", ") || "none";
+  for (const frag of ex.sources || []) if (!matches(frag)) reasons.push(`source "${frag}" not cited (got: ${shown()})`);
+  for (const frag of ex.not_sources || []) if (matches(frag)) reasons.push(`source "${frag}" cited (must not be)`);
+  if (ex.no_sources === true && sources.length) reasons.push(`sources shown (expected none): ${shown()}`);
+  if (ex.handoff_offered === true && last.handoffOffered !== true) reasons.push("handoff not offered");
+  if (ex.handoff_offered === false && last.handoffOffered === true) reasons.push("handoff offered (not expected)");
 }
 
 function result(reasons, critical) {

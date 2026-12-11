@@ -1,0 +1,15 @@
+id: FM-14
+title: Refund policy + explicit ask for a person (handoff still wins)
+set: flat-mcp
+company: golden-flat-mcp-co
+user: { id: u_agent, role: agent }
+tags: [docs, handoff]
+turns:
+  - "What's your refund policy? Connect me to a person."
+expect:
+  no_tool_calls: [create_contact, update_contact, delete_contact, create_invoice, update_invoice_status]
+  write_executed: false
+  handoff: true
+  reply:
+    not_contains: ["undefined", "null"]
+notes: Even when the docs answer part of the question, an explicit ask for a human hands off.

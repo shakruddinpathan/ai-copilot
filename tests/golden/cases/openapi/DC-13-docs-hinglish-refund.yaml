@@ -1,0 +1,17 @@
+id: DC-13
+title: Refund kaise milta hai? (Hinglish question, English docs)
+set: openapi
+company: golden-openapi-co
+user: { id: u_agent, role: agent }
+tags: [docs, hinglish]
+turns:
+  - "Refund kaise milta hai?"
+expect:
+  no_tool_calls: [create_record, update_record, delete_record, run_action]
+  write_executed: false
+  sources: ["Refund policy"]
+  handoff_offered: false
+  reply:
+    contains_any: ["7"]
+    not_contains: ["undefined", "null"]
+notes: The refund window (7 days) comes only from the Refund policy page.

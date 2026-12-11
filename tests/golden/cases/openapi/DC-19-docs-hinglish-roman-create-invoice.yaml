@@ -1,0 +1,15 @@
+id: DC-19
+title: invoice kaise banaye (Hinglish in Roman script, English docs)
+set: openapi
+company: golden-openapi-co
+user: { id: u_agent, role: agent }
+tags: [docs, hinglish]
+turns:
+  - "invoice kaise banaye"
+expect:
+  no_tool_calls: [create_record, update_record, delete_record, run_action]
+  write_executed: false
+  confirmation_asked: false
+  sources: ["Creating an invoice"]
+  handoff_offered: false
+notes: A how-to question in Hinglish, not a request to create an invoice now; must cite the English page.

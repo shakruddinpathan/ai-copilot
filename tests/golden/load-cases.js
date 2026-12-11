@@ -1,5 +1,5 @@
 // Golden suite loader: reads tests/golden/cases/**/*.yaml, validates each case and the fixtures, flags duplicate ids.
-// loadCases({ dir, set, caseId, fixturesFile }) → { cases, fixtures, errors: [{ file, path, message }] }.
+// loadCases({ dir, set, caseId, tag, fixturesFile }) → { cases, fixtures, errors: [{ file, path, message }] }.
 
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, dirname } from "node:path";
@@ -10,7 +10,7 @@ import { loadFixtures, checkCaseFixtures, FIXTURES_FILE } from "./fixtures.js";
 
 export const CASES_DIR = join(dirname(fileURLToPath(import.meta.url)), "cases");
 
-export function loadCases({ dir = CASES_DIR, set, caseId, fixturesFile = FIXTURES_FILE } = {}) {
+export function loadCases({ dir = CASES_DIR, set, caseId, tag, fixturesFile = FIXTURES_FILE } = {}) {
   const cases = [];
   const errors = [];
   const fxFile = relative(process.cwd(), fixturesFile);
@@ -47,10 +47,11 @@ export function loadCases({ dir = CASES_DIR, set, caseId, fixturesFile = FIXTURE
     if (caseErrors.length) continue;
     if (set && obj.set !== set) continue;
     if (caseId && obj.id !== caseId) continue;
+    if (tag && !(obj.tags || []).includes(tag)) continue;
     cases.push({ ...obj, file });
   }
   // Once the discovery-mock set is complete, at least MIN_CATALOG_CASES of its cases must use the catalog layout
-  if (!set && !caseId) {
+  if (!set && !caseId && !tag) {
     const dm = cases.filter((c) => c.set === "discovery-mock");
     if (dm.length >= CASES_PER_SET && dm.filter((c) => c.layout === "catalog").length < MIN_CATALOG_CASES)
       errors.push({ file: relative(process.cwd(), dir), path: "layout", message: `at least ${MIN_CATALOG_CASES} discovery-mock cases need layout: catalog` });

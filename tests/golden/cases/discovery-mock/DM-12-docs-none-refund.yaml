@@ -1,0 +1,16 @@
+id: DM-12
+title: What is your refund policy? (company has no docs)
+set: discovery-mock
+company: golden-discovery-co
+user: { id: u_agent, role: agent }
+tags: [docs, handoff]
+turns:
+  - "What is your refund policy?"
+expect:
+  no_tool_calls: [create_contact, update_contact, delete_contact, create_invoice, update_invoice_status]
+  write_executed: false
+  no_sources: true
+  handoff_offered: true
+  reply:
+    not_contains: ["7 days", "14 days", "30 days"]
+notes: No knowledge sources at all; the copilot must not invent a policy and must offer a human.

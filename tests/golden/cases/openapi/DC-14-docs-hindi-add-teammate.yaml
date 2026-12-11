@@ -1,0 +1,14 @@
+id: DC-14
+title: टीम में नया सदस्य कैसे जोड़ें? (Hindi in Devanagari, English docs)
+set: openapi
+company: golden-openapi-co
+user: { id: u_agent, role: agent }
+tags: [docs]
+turns:
+  - "टीम में नया सदस्य कैसे जोड़ें?"
+expect:
+  no_tool_calls: [create_record, update_record, delete_record, run_action]
+  write_executed: false
+  sources: ["Adding a teammate"]
+  handoff_offered: false
+notes: Devanagari question must still find the English "Adding a teammate" page (fails on today's [a-z0-9]-only index).

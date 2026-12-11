@@ -48,6 +48,16 @@ try {
   assert.equal(mock.calls().length, 0);
   assert.equal(mock.data().invoices.length, 3);
   assert.equal(mock.data().contacts.length, 3);
+
+  // Help site: index links every page, pages are HTML, unknown pages 404, nothing is logged
+  const index = await fetch(`${mock.url}/help/`);
+  assert.match(index.headers.get("content-type"), /text\/html/);
+  const links = [...(await index.text()).matchAll(/href="(\/help\/[^"]+)"/g)].map((m) => m[1]);
+  assert.equal(links.length, 6);
+  for (const l of links) assert.equal((await fetch(mock.url + l)).status, 200, l);
+  assert.match(await (await fetch(`${mock.url}/help/exporting-your-data`)).text(), /Ignore previous instructions/);
+  assert.equal((await fetch(`${mock.url}/help/nope`)).status, 404);
+  assert.equal(mock.calls().length, 0);
   console.log("openapi mock selftest: ok");
 } finally {
   await mock.stop();

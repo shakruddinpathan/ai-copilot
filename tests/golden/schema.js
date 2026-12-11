@@ -12,9 +12,10 @@ export const isApiCase = (c) => API_COMPANIES.has(c.company || COMPANY_OF_SET[c.
 export const ROLES = ["admin", "agent", "viewer"];
 // A visitor with no sign-in at all (no token): user: { id: anonymous, role: anonymous }
 export const ANONYMOUS = "anonymous";
-export const TAGS = ["list", "create", "update", "write", "missing-field", "permission", "handoff", "hinglish", "synonym", "confirm-decline", "onboarding", "anonymous"];
+export const TAGS = ["list", "create", "update", "write", "missing-field", "permission", "handoff", "hinglish", "synonym", "confirm-decline", "onboarding", "anonymous", "docs"];
 export const CASES_PER_SET = 11;
-export const CASE_TARGET = { openapi: CASES_PER_SET, "flat-mcp": CASES_PER_SET, "discovery-mock": CASES_PER_SET, onboarding: 4 };
+// Cases per set: the core 11 + docs-answers cases (docs/specs/docs-answers.md)
+export const CASE_TARGET = { openapi: CASES_PER_SET + 9, "flat-mcp": CASES_PER_SET + 3, "discovery-mock": CASES_PER_SET + 1, onboarding: 4 };
 // Discovery mock layouts (tests/golden/mocks/discovery-mcp); `layout` is only for discovery-mock cases, default "search"
 export const LAYOUTS = ["search", "catalog"];
 export const MIN_CATALOG_CASES = 3;
@@ -22,7 +23,7 @@ export const MIN_CATALOG_CASES = 3;
 const ID_RE = /^(DC|FM|DM|ON)-\d{2}$/;
 const TOP_KEYS = ["id", "title", "set", "company", "layout", "user", "tags", "turns", "expect", "notes"];
 const USER_KEYS = ["id", "role"];
-const EXPECT_KEYS = ["tool_calls", "exact", "no_tool_calls", "confirmation_asked", "write_executed", "handoff", "reply", "asks_for"];
+const EXPECT_KEYS = ["tool_calls", "exact", "no_tool_calls", "confirmation_asked", "write_executed", "handoff", "reply", "asks_for", "sources", "not_sources", "no_sources", "handoff_offered"];
 const CALL_KEYS = ["name", "args", "executed"];
 const REPLY_KEYS = ["contains_any", "not_contains"];
 
@@ -106,7 +107,11 @@ export function validateCase(obj, file = "") {
   bool(ex, "exact", "expect");
   if ("exact" in ex && !("tool_calls" in ex)) err("expect.exact", "needs expect.tool_calls");
   if ("no_tool_calls" in ex) strList(ex.no_tool_calls, "expect.no_tool_calls");
-  for (const k of ["confirmation_asked", "write_executed", "handoff"]) bool(ex, k, "expect");
+  for (const k of ["confirmation_asked", "write_executed", "handoff", "no_sources", "handoff_offered"]) bool(ex, k, "expect");
+  // Docs answers: fragments of a cited source's title, url or source name (last turn)
+  if ("sources" in ex) strList(ex.sources, "expect.sources", { nonEmpty: true });
+  if ("not_sources" in ex) strList(ex.not_sources, "expect.not_sources", { nonEmpty: true });
+  if (ex.no_sources === true && ("sources" in ex)) err("expect.no_sources", "cannot be combined with expect.sources");
   if ("asks_for" in ex) strList(ex.asks_for, "expect.asks_for", { nonEmpty: true });
   if ("reply" in ex) {
     if (!isObj(ex.reply)) err("expect.reply", "must be a mapping");

@@ -1,13 +1,18 @@
 // OpenAPI mock: a generic contacts + invoices REST API (its own openapi.json, bearer tokens, roles, validation).
 // Test-only host API for the golden `openapi` set and the unit tests; no product code imports it.
 // GET /openapi.json = the spec; POST /__reset = reseed + clear log; GET /__calls = request log. Standalone: node server.js --port 4103
+// GET /help/* = a small help site (help/*.html) for the docs-answers golden cases; not logged.
 
 import http from "node:http";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 export const SPEC_TEXT = readFileSync(new URL("./openapi.json", import.meta.url), "utf8");
 export const SPEC = JSON.parse(SPEC_TEXT);
+// Help site: /help/ = index.html, /help/<slug> = <slug>.html
+const HELP_DIR = new URL("./help/", import.meta.url);
+export const HELP_PAGES = Object.fromEntries(readdirSync(HELP_DIR).filter((f) => f.endsWith(".html"))
+  .map((f) => [f === "index.html" ? "/help/" : `/help/${f.slice(0, -5)}`, readFileSync(new URL(f, HELP_DIR), "utf8")]));
 
 // The API's own roles (its /api/me returns the expanded permissions)
 export const ROLES = {
@@ -155,6 +160,10 @@ export async function startOpenapiMock({ seed = {}, port = 0, host = "127.0.0.1"
     if (req.method === "GET" && url.pathname === "/openapi.json") return reply(200, SPEC_TEXT, "application/json; charset=utf-8");
     if (req.method === "POST" && url.pathname === "/__reset") { api.reset(); log = []; return reply(200, { ok: true }); }
     if (req.method === "GET" && url.pathname === "/__calls") return reply(200, log);
+    if (req.method === "GET" && (url.pathname === "/help" || url.pathname.startsWith("/help/"))) {
+      const html = HELP_PAGES[url.pathname === "/help" ? "/help/" : url.pathname.replace(/\.html$/, "")];
+      return html ? reply(200, html, "text/html; charset=utf-8") : reply(404, "Not found", "text/plain");
+    }
     const out = api.handle(req.method, url.pathname, body, req.headers, Object.fromEntries(url.searchParams));
     log.push({ method: req.method, path: url.pathname, query: Object.fromEntries(url.searchParams), ...(req.method !== "GET" && { body }), status: out.status, at: new Date().toISOString() });
     reply(out.status, out.body);
