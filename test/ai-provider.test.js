@@ -70,3 +70,22 @@ test("AI_PROVIDER is the only switch: a Groq key or NODE_ENV never selects Groq;
   assert.deepEqual(lines, ["AI provider: ollama · model: qwen2.5:7b"]);
   assert.match(errors[0], /AI_PROVIDER="openai" is not one of ollama, groq/);
 });
+
+test("a provider that echoes the API key in its error body never gets the key logged or shown", async () => {
+  const key = "gsk_live_SECRET_abc123";
+  const logged = [];
+  const orig = console.error;
+  console.error = (...a) => logged.push(a.join(" "));
+  try {
+    await withEnv({ AI_PROVIDER: "groq", GROQ_API_KEY: key }, async () => {
+      for (const status of [401, 500]) {
+        let err;
+        await mockFetch([{ status, body: { error: { message: `Invalid key Bearer ${key}`, echo: key } } }], async () => { err = await chat([{ role: "user", content: "x" }]).catch((e) => e); });
+        assert.ok(err?.aiError, `status ${status} → AIError`);
+        assert.ok(!String(err.message).includes(key));
+      }
+    });
+  } finally { console.error = orig; }
+  assert.equal(logged.length, 2);
+  assert.ok(logged.every((l) => !l.includes(key) && l.includes("****")), logged.join("\n"));
+});
