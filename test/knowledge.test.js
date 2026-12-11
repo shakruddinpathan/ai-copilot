@@ -6,7 +6,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { deflateRawSync, deflateSync } from "node:zlib";
-import { PGlite } from "@electric-sql/pglite";
+import { newPg } from "./helpers/pg.js";
 import { createApp } from "../server.js";
 import { chunkText, htmlToText, extractFile, runDueSyncs } from "../lib/saas/knowledge.js";
 import { buildSystemPrompt, citedSources, NOT_SURE } from "../lib/copilot/agent.js";
@@ -72,7 +72,7 @@ before(async () => {
     const sys = messages[0].content;
     return { content: /^\[1\] Pricing/m.test(sys) ? "The Pro plan costs 49 dollars per month [1]." : /^\[1\] /m.test(sys) ? "Here is what I found [1]." : NOT_SURE };
   };
-  app = await createApp({ pgClient: new PGlite(), model, dataDir: await mkdtemp(path.join(tmpdir(), "knowledge-")) });
+  app = await createApp({ pgClient: newPg(), model, dataDir: await mkdtemp(path.join(tmpdir(), "knowledge-")) });
   base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
 });
 after(() => { app.server.close(); site.close(); });

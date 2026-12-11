@@ -4,11 +4,11 @@
 import path from "node:path";
 import os from "node:os";
 import { mkdtemp } from "node:fs/promises";
-import { PGlite } from "@electric-sql/pglite";
+import { newPg } from "../test/helpers/pg.js";
 import { createApp } from "../server.js";
 import { setupApiCompany } from "../test/helpers/api-company.js";
 
-const app = await createApp({ pgClient: new PGlite(), dataDir: await mkdtemp(path.join(os.tmpdir(), "e2e-")), rateLimits: { chatPerClient: { limit: 1000, windowMs: 60_000 } } });
+const app = await createApp({ pgClient: newPg(), dataDir: await mkdtemp(path.join(os.tmpdir(), "e2e-")), rateLimits: { chatPerClient: { limit: 1000, windowMs: 60_000 } } });
 const base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
 const co = await setupApiCompany(app);
 const db = async () => co.mock.data();

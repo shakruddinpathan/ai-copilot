@@ -6,7 +6,7 @@ import http from "node:http";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { PGlite } from "@electric-sql/pglite";
+import { newPg } from "./helpers/pg.js";
 import { createApp } from "../server.js";
 
 const TOKEN = "good-token-123456";
@@ -65,7 +65,7 @@ before(async () => {
   await new Promise((r) => mcp.listen(0, "127.0.0.1", r));
   mcpBase = `http://127.0.0.1:${mcp.address().port}`;
 
-  pg = new PGlite();
+  pg = newPg();
   app = await createApp({ pgClient: pg, model: async () => ({ content: "hi" }), dataDir: await mkdtemp(path.join(tmpdir(), "mcp-")) });
   base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
   let cookie = "";

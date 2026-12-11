@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { PGlite } from "@electric-sql/pglite";
+import { newPg } from "./helpers/pg.js";
 import { createApp } from "../server.js";
 import { readOnlyHttp } from "../lib/saas/onboarding.js";
 import { startOpenapiMock, SPEC_TEXT } from "../tests/golden/mocks/openapi-mock/server.js";
@@ -13,7 +13,7 @@ import { startOpenapiMock, SPEC_TEXT } from "../tests/golden/mocks/openapi-mock/
 let app, base, dataDir, spec, host, api;
 before(async () => {
   dataDir = await mkdtemp(path.join(tmpdir(), "onboarding-"));
-  app = await createApp({ pgClient: new PGlite(), model: async () => ({ content: "Hi from the playground" }), dataDir });
+  app = await createApp({ pgClient: newPg(), model: async () => ({ content: "Hi from the playground" }), dataDir });
   base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
   spec = SPEC_TEXT;
   host = await startOpenapiMock();

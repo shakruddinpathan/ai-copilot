@@ -8,7 +8,7 @@ import http from "node:http";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { PGlite } from "@electric-sql/pglite";
+import { newPg } from "./helpers/pg.js";
 import { createApp } from "../server.js";
 import { setupApiCompany, API_KEY, API_EMAIL, API_PASSWORD } from "./helpers/api-company.js";
 import { AIError } from "../lib/ai/provider.js";
@@ -78,7 +78,7 @@ before(async () => {
     });
   });
   await new Promise((r) => mcpServer.listen(0, "127.0.0.1", r));
-  app = await createApp({ pgClient: new PGlite(), model, dataDir: await mkdtemp(path.join(tmpdir(), "mcp-rt-")), rateLimits: { chatPerClient: { limit: 1000, windowMs: 60_000 } } });
+  app = await createApp({ pgClient: newPg(), model, dataDir: await mkdtemp(path.join(tmpdir(), "mcp-rt-")), rateLimits: { chatPerClient: { limit: 1000, windowMs: 60_000 } } });
   base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
   apiCo = await setupApiCompany(app);
   assert.equal((await admin("POST", "/login", { email: API_EMAIL, password: API_PASSWORD })).status, 200);

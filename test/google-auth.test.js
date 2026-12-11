@@ -1,5 +1,5 @@
 // "Sign in with Google": state check, code exchange, ID token verification, link existing user or create a new tenant.
-import { PGlite } from "@electric-sql/pglite";
+import { newPg } from "./helpers/pg.js";
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync, createSign } from "node:crypto";
@@ -27,7 +27,7 @@ const cookies = (r) => [].concat(r.headers["Set-Cookie"] || []);
 const silent = { error() {} };
 
 let store;
-before(async () => { store = await createPgStore(new PGlite()); });
+before(async () => { store = await createPgStore(newPg()); });
 
 async function signIn(claims, { token } = {}) {
   const start = await handleGoogleAuth(store, req("/auth/google"), new URL("http://localhost:3000/auth/google"));

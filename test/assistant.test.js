@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { PGlite } from "@electric-sql/pglite";
+import { newPg } from "./helpers/pg.js";
 import { createApp } from "../server.js";
 import { startOpenapiMock, SPEC_TEXT } from "../tests/golden/mocks/openapi-mock/server.js";
 import { diagnose, unclearFields } from "../lib/saas/assistant.js";
@@ -33,7 +33,7 @@ test("unclearFields flags enums and vague fields without a description", () => {
 let app, base, spec, host;
 before(async () => {
   const dataDir = await mkdtemp(path.join(tmpdir(), "assistant-"));
-  app = await createApp({ pgClient: new PGlite(), model: async (msgs) => ({ content: `Assistant saw ${msgs[0].content.includes("Setup status") ? "status" : "nothing"}` }), dataDir });
+  app = await createApp({ pgClient: newPg(), model: async (msgs) => ({ content: `Assistant saw ${msgs[0].content.includes("Setup status") ? "status" : "nothing"}` }), dataDir });
   base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
   spec = SPEC_TEXT;
   host = await startOpenapiMock();

@@ -6,7 +6,7 @@ import http from "node:http";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { PGlite } from "@electric-sql/pglite";
+import { newPg } from "./helpers/pg.js";
 import { createApp } from "../server.js";
 import { startFlatMcp } from "../tests/golden/mocks/flat-mcp/server.js";
 import { WRITE_TOOLS } from "../tests/golden/mocks/flat-mcp/tools.js";
@@ -32,7 +32,7 @@ before(async () => {
   process.env.ALLOW_LOCAL_MCP = "true";
   flat = await startFlatMcp({ host: "127.0.0.1" });
   // Many companies sign up from one test IP
-  app = await createApp({ pgClient: new PGlite(), model, dataDir: await mkdtemp(path.join(tmpdir(), "selfserve-")), rateLimits: { authPerIp: { limit: 100, windowMs: 60_000 } } });
+  app = await createApp({ pgClient: newPg(), model, dataDir: await mkdtemp(path.join(tmpdir(), "selfserve-")), rateLimits: { authPerIp: { limit: 100, windowMs: 60_000 } } });
   base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
   spec = SPEC_TEXT;
   // The company's API = the OpenAPI mock behind a recording proxy

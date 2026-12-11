@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { PGlite } from "@electric-sql/pglite";
+import { newPg } from "./helpers/pg.js";
 import { createApp } from "../server.js";
 import { encrypt, decrypt, initSecrets } from "../lib/saas/secrets.js";
 import { normalizeDomains, hostAllowed } from "../lib/saas/domains.js";
@@ -15,7 +15,7 @@ let app, base, dataDir, admin, siteKey, pg;
 
 before(async () => {
   dataDir = await mkdtemp(path.join(tmpdir(), "security-"));
-  app = await createApp({ pgClient: (pg = new PGlite()), model: async () => ({ content: "ok" }), dataDir, rateLimits: {
+  app = await createApp({ pgClient: (pg = newPg()), model: async () => ({ content: "ok" }), dataDir, rateLimits: {
     widgetPerClient: { limit: 5, windowMs: 60_000 }, authPerEmail: { limit: 3, windowMs: 60_000 } } });
   base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
   let cookie = "";

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { PGlite } from "@electric-sql/pglite";
+import { newPg } from "./helpers/pg.js";
 import { createApp } from "../server.js";
 import { endpointsToOpenApi, postmanToOpenApi, normalizePath, SpecImportError } from "../lib/copilot/spec-import.js";
 import { buildManifest } from "../lib/copilot/discovery.js";
@@ -41,7 +41,7 @@ const POSTMAN = {
 };
 
 before(async () => {
-  app = await createApp({ pgClient: new PGlite(), model: async () => ({ content: "ok" }), dataDir: await mkdtemp(path.join(tmpdir(), "spec-import-")) });
+  app = await createApp({ pgClient: newPg(), model: async () => ({ content: "ok" }), dataDir: await mkdtemp(path.join(tmpdir(), "spec-import-")) });
   base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
   await admin("POST", "/signup", { company: "Shop", email: "owner@shop.test", password: "password-1" });
 });

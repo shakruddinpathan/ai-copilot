@@ -1,5 +1,5 @@
 // Multi-tenancy: signup/login, tenant-scoped admin API, widget keys, and isolation between tenants.
-import { PGlite } from "@electric-sql/pglite";
+import { newPg } from "./helpers/pg.js";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp } from "node:fs/promises";
@@ -18,7 +18,7 @@ let app, base, dataDir, pg;
 let apiCo;
 before(async () => {
   dataDir = await mkdtemp(path.join(tmpdir(), "tenancy-"));
-  pg = new PGlite();
+  pg = newPg();
   app = await createApp({ pgClient: pg, model: async () => ({ content: "ok" }), dataDir });
   base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
   apiCo = await setupApiCompany(app);

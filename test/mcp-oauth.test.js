@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { PGlite } from "@electric-sql/pglite";
+import { newPg } from "./helpers/pg.js";
 import { createApp } from "../server.js";
 
 let app, base, vendor, vbase, admin, pg;
@@ -60,7 +60,7 @@ before(async () => {
   });
   await new Promise((r) => vendor.listen(0, "127.0.0.1", r));
   vbase = `http://127.0.0.1:${vendor.address().port}`;
-  pg = new PGlite();
+  pg = newPg();
   app = await createApp({ pgClient: pg, model: async () => ({ content: "hi" }), dataDir: await mkdtemp(path.join(tmpdir(), "mcp-oauth-")) });
   base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
   let cookie = "";

@@ -5,11 +5,11 @@ import assert from "node:assert/strict";
 import { mkdtemp, readdir, copyFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { PGlite } from "@electric-sql/pglite";
+import { newPg } from "./helpers/pg.js";
 import { runMigrations, MIGRATIONS_DIR } from "../lib/saas/migrations.js";
 
 test("008 drops the demo panel tables and takes the old demo company offline", async () => {
-  const pg = new PGlite();
+  const pg = newPg();
   // The database as it was before: migrations 001–007 and a seeded demo company next to a real one
   const before = await mkdtemp(path.join(tmpdir(), "mig-"));
   for (const f of (await readdir(MIGRATIONS_DIR)).filter((f) => f < "008")) await copyFile(path.join(MIGRATIONS_DIR, f), path.join(before, f));

@@ -1,6 +1,6 @@
 // Writes never use a required value the model invented (golden DC-07): it must come from the user's words,
 // a lookup result or a schema default; otherwise the copilot asks instead of showing a confirmation.
-import { PGlite } from "@electric-sql/pglite";
+import { newPg } from "./helpers/pg.js";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp } from "node:fs/promises";
@@ -29,7 +29,7 @@ async function fakeModel(messages) {
 let app, base;
 let apiCo;
 before(async () => {
-  app = await createApp({ pgClient: new PGlite(), model: fakeModel, dataDir: await mkdtemp(path.join(tmpdir(), "copilot-data-")), rateLimits: { chatPerClient: { limit: 1000, windowMs: 60_000 } } });
+  app = await createApp({ pgClient: newPg(), model: fakeModel, dataDir: await mkdtemp(path.join(tmpdir(), "copilot-data-")), rateLimits: { chatPerClient: { limit: 1000, windowMs: 60_000 } } });
   base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
   apiCo = await setupApiCompany(app);
 });

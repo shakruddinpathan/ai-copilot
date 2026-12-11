@@ -5,7 +5,7 @@ import http from "node:http";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { PGlite } from "@electric-sql/pglite";
+import { newPg } from "./helpers/pg.js";
 import { createApp } from "../server.js";
 import { createMemoryStore } from "../lib/saas/store.js";
 const createStore = () => createMemoryStore({}, () => {});
@@ -34,7 +34,7 @@ before(async () => {
   });
   await new Promise((r) => mcp.listen(0, "127.0.0.1", r));
   mcpUrl = `http://127.0.0.1:${mcp.address().port}/mcp`;
-  app = await createApp({ pgClient: new PGlite(), model, dataDir: await mkdtemp(path.join(tmpdir(), "timing-")) });
+  app = await createApp({ pgClient: newPg(), model, dataDir: await mkdtemp(path.join(tmpdir(), "timing-")) });
   base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
   spec = SPEC_TEXT;
   host = await startOpenapiMock();

@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { PGlite } from "@electric-sql/pglite";
+import { newPg } from "./helpers/pg.js";
 import { createApp } from "../server.js";
 import { setupApiCompany, API_KEY, API_EMAIL, API_PASSWORD } from "./helpers/api-company.js";
 import { handoffNote, isOpen, isUpset, restrictManifest, trainingPrompt } from "../lib/saas/training.js";
@@ -35,7 +35,7 @@ const widget = async (method, p, body, { key = API_KEY, origin = base, headers =
 
 let apiCo;
 before(async () => {
-  app = await createApp({ pgClient: (pg = new PGlite()), model, dataDir: await mkdtemp(path.join(tmpdir(), "training-")), rateLimits: { chatPerClient: { limit: 1000, windowMs: 60_000 } } });
+  app = await createApp({ pgClient: (pg = newPg()), model, dataDir: await mkdtemp(path.join(tmpdir(), "training-")), rateLimits: { chatPerClient: { limit: 1000, windowMs: 60_000 } } });
   base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
   apiCo = await setupApiCompany(app);
   assert.equal((await admin("POST", "/login", { email: API_EMAIL, password: API_PASSWORD })).status, 200);

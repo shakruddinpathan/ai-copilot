@@ -5,14 +5,14 @@ import assert from "node:assert/strict";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { PGlite } from "@electric-sql/pglite";
+import { newPg } from "./helpers/pg.js";
 import { createApp } from "../server.js";
 import { createPgStore } from "../lib/saas/pg-store.js";
 
 let pg, A, B, baseA, baseB;
 const model = async (messages) => ({ content: /refund/i.test(messages.at(-1).content) ? "I'm not sure about that." : "Sure, happy to help." });
 before(async () => {
-  pg = new PGlite();
+  pg = newPg();
   const opts = async () => ({ model, pgClient: pg, multiInstance: true, dataDir: await mkdtemp(path.join(tmpdir(), "pg-")) });
   A = await createApp(await opts()); B = await createApp(await opts());
   baseA = `http://127.0.0.1:${await A.listen(0, "127.0.0.1")}`; baseB = `http://127.0.0.1:${await B.listen(0, "127.0.0.1")}`;

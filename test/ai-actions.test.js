@@ -1,7 +1,7 @@
 // AI Actions screen: every capability (API + MCP) grouped by module with enabled / confirmation / roles switches,
 // risk defaults, locked confirmation for destructive and unknown, bulk actions, audit of every change, and the
 // chat runtime following the switches (disabled and role-limited actions vanish, confirmation on/off).
-import { PGlite } from "@electric-sql/pglite";
+import { newPg } from "./helpers/pg.js";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp } from "node:fs/promises";
@@ -29,7 +29,7 @@ async function fakeModel(messages) {
 let app, base, cookie = "";
 let apiCo;
 before(async () => {
-  app = await createApp({ pgClient: new PGlite(), model: fakeModel, dataDir: await mkdtemp(path.join(tmpdir(), "ai-actions-")), rateLimits: { chatPerClient: { limit: 1000, windowMs: 60_000 } } });
+  app = await createApp({ pgClient: newPg(), model: fakeModel, dataDir: await mkdtemp(path.join(tmpdir(), "ai-actions-")), rateLimits: { chatPerClient: { limit: 1000, windowMs: 60_000 } } });
   base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
   apiCo = await setupApiCompany(app);
   assert.equal((await admin("POST", "/login", { email: API_EMAIL, password: API_PASSWORD })).status, 200);

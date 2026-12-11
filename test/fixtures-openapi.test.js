@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFile, mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { PGlite } from "@electric-sql/pglite";
+import { newPg } from "./helpers/pg.js";
 import { buildManifest, parseSpec, SpecError } from "../lib/copilot/discovery.js";
 import { createApp } from "../server.js";
 import { MODULES } from "../test-fixtures/openapi/generate-big.mjs";
@@ -88,7 +88,7 @@ test("broken.yaml and other bad input: clean SpecError with a line number, never
 });
 
 test("broken.yaml through the setup wizard: a 422 with a clear message, nothing saved", async () => {
-  const app = await createApp({ pgClient: new PGlite(), dataDir: await mkdtemp(path.join(tmpdir(), "fx-")), model: async () => ({ content: "" }) });
+  const app = await createApp({ pgClient: newPg(), dataDir: await mkdtemp(path.join(tmpdir(), "fx-")), model: async () => ({ content: "" }) });
   const base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
   let cookie = "";
   const call = async (method, p, body) => {

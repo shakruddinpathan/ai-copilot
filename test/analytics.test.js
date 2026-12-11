@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { PGlite } from "@electric-sql/pglite";
+import { newPg } from "./helpers/pg.js";
 import { createApp } from "../server.js";
 import { parseRange, compute, normalizeQuestion } from "../lib/saas/analytics.js";
 
@@ -22,7 +22,7 @@ test("parses date ranges", () => {
 let app, base;
 before(async () => {
   const model = async (messages) => ({ content: /moon|refund/i.test(messages.at(-1).content) ? "I'm not sure about that." : "Sure, happy to help." });
-  app = await createApp({ pgClient: new PGlite(), model, dataDir: await mkdtemp(path.join(tmpdir(), "analytics-")) });
+  app = await createApp({ pgClient: newPg(), model, dataDir: await mkdtemp(path.join(tmpdir(), "analytics-")) });
   base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
 });
 after(() => app.server.close());

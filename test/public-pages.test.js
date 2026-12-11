@@ -5,12 +5,12 @@ import assert from "node:assert/strict";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { PGlite } from "@electric-sql/pglite";
+import { newPg } from "./helpers/pg.js";
 import { createApp } from "../server.js";
 
 let app, base;
 before(async () => {
-  app = await createApp({ pgClient: new PGlite(), model: async () => ({ content: "ok" }), dataDir: await mkdtemp(path.join(tmpdir(), "pages-")) });
+  app = await createApp({ pgClient: newPg(), model: async () => ({ content: "ok" }), dataDir: await mkdtemp(path.join(tmpdir(), "pages-")) });
   base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
 });
 after(() => app.server.close());
