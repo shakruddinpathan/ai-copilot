@@ -17,7 +17,7 @@
 ## Folder map
 - `server.js` — `createApp()`: all HTTP routing (static incl. `/demo`, `/copilot/*`, `/admin/api/*`, `/auth/*`, `/cron/*`).
 - `api/index.js` — Vercel entry; wraps `createApp()`. `vercel.json` — rewrites, headers, cron.
-- `lib/ai/provider.js` — `chat()` / `embed()` for Ollama and Groq; `AIError`.
+- `lib/ai/provider.js` — `chat()` for Ollama and Groq; `embed(texts, { background })` for `EMBED_PROVIDER` ollama | openai (batches of 32, replies checked → `embed_bad_reply`; background: 429 ×3 up to 20 s + one 5xx retry, chat: none); `embedConfig()`; keys redacted from provider error bodies; `AIError`.
 - `lib/copilot/discovery.js`, `parsers.js` — scan host project/spec → manifest (`npm run discover` caches it in `.copilot/manifest.json`, gitignored); OpenAPI `minimum` → field `min`; `parseSpec()` gives a clean `SpecError` (422) for invalid specs; follows `$ref` chains, merges allOf/oneOf, skips deprecated endpoints.
 - `lib/copilot/spec-import.js` — Postman / endpoint list → OpenAPI.
 - `lib/copilot/agent.js` — chat runtime: system prompt, model loop, tool calls, confirmations.
@@ -39,7 +39,7 @@
 - `lib/saas/ai-actions.js` — AI Actions screen: per-capability enabled / requires confirmation / allowed roles (API rows in `aiActionSettings`, MCP on `mcpTools`), risk defaults, bulk ops (`enable-read`, `disable-destructive`, `enable-safe-writes` with optional `module`: writes on, confirmation on, destructive/unknown/flagged skipped), audit; `applyAiActions()` filters the runtime manifest per user.
 - `lib/saas/mcp-learning.js` — MCP as analyzer source: unified capability list (openapi + mcp, MCP-preferred duplicates), resources → knowledge (type `mcp`), prompts → workflows, unsure-tool questions.
 - `lib/saas/assistant.js` — onboarding helper: diagnose errors, checklist, retries.
-- `lib/saas/knowledge.js` — knowledge sources (website/docs/file/qa), crawl, chunk, embed, search, sync scheduler.
+- `lib/saas/knowledge.js` — knowledge sources (website/docs/file/qa), crawl, chunk, embed, search, sync scheduler. Embedders (`createEmbedder`, id `provider:model:dims`, e.g. `local:hash:512`) are shared with MCP tool ranking; `search` falls back to keyword-only (`contentTerms`: English + Hinglish stopwords dropped, `keywordCovers`) when the query embedding fails at chat time.
 - `lib/saas/inbox.js` — conversations, human handoff, SSE hub.
 - `lib/saas/widget.js` — widget settings, page rules, widget secret (encrypted), legacy HMAC identity.
 - `lib/saas/identity-token.js` — end-user JWTs: client tokens (company widget secret, ≤24h, optional `company_id`), test-page tokens (`issueTestToken`, key derived from the master key, 1h, `is_test`); role → permissions from the role map.
@@ -75,7 +75,7 @@
 
 ## Env variable names
 - Core: `DATABASE_URL` (locally a Neon **dev branch**, never production), `PRODUCTION_DATABASE_URL` + `ALLOW_PROD_MIGRATIONS` (guard, see Rules), `COPILOT_ENCRYPTION_KEY`, `MCP_ENCRYPTION_KEY`, `PUBLIC_URL`, `PORT`, `TRUST_PROXY`, `CRON_SECRET`, `NODE_ENV`
-- AI: `AI_PROVIDER` (the only switch: `ollama` default, or `groq`), `GROQ_API_KEY`, `GROQ_MODEL`, `OLLAMA_URL` (older name `OLLAMA_BASE_URL` still read), `OLLAMA_MODEL` (default `qwen2.5:7b`), `OLLAMA_API_KEY`, `EMBED_MODEL`, `AI_TIMEOUT_MS`. `.env` is loaded by `lib/load-env.js`, the first import of `server.js`; shell variables win and are warned about.
+- AI: `AI_PROVIDER` (the only switch: `ollama` default, or `groq`), `GROQ_API_KEY`, `GROQ_MODEL`, `OLLAMA_URL` (older name `OLLAMA_BASE_URL` still read), `OLLAMA_MODEL` (default `qwen2.5:7b`), `OLLAMA_API_KEY`, `EMBED_PROVIDER` (`local` default | `ollama` | `openai`; `EMBED_MODEL` alone = ollama), `EMBED_MODEL`, `EMBED_URL`, `EMBED_API_KEY`, `EMBED_DIMS`, `AI_TIMEOUT_MS`. `.env` is loaded by `lib/load-env.js`, the first import of `server.js`; shell variables win and are warned about.
 - Auth: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
 - Mail: `SMTP_URL`, `SMTP_FROM`
 - Host: `HOST_PROJECT_DIR` (`npm run discover` only), `DATA_DIR`, `ALLOW_LOCAL_MCP` (dev only: allow http://localhost MCP servers), `MCP_DEBUG` (1/0: masked MCP request log; on by default in dev)

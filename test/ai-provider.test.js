@@ -67,7 +67,8 @@ test("AI_PROVIDER is the only switch: a Groq key or NODE_ENV never selects Groq;
   await withEnv({ ...unset, AI_PROVIDER: "Groq", GROQ_API_KEY: "gsk_test" }, () => assert.equal(aiConfig().provider, "groq"));
   const lines = [], errors = [];
   await withEnv({ ...unset, AI_PROVIDER: "openai" }, () => logAiConfig((l) => lines.push(l), (l) => errors.push(l)));
-  assert.deepEqual(lines, ["AI provider: ollama · model: qwen2.5:7b"]);
+  assert.equal(lines[0], "AI provider: ollama · model: qwen2.5:7b");
+  assert.match(lines[1], /^Embeddings: /); // embedder line (test/embeddings.test.js covers it)
   assert.match(errors[0], /AI_PROVIDER="openai" is not one of ollama, groq/);
 });
 

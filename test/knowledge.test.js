@@ -8,7 +8,8 @@ import path from "node:path";
 import { deflateRawSync, deflateSync } from "node:zlib";
 import { newPg } from "./helpers/pg.js";
 import { createApp } from "../server.js";
-import { chunkText, htmlToText, extractFile, runDueSyncs } from "../lib/saas/knowledge.js";
+import { chunkText, htmlToText, extractFile, runDueSyncs, setEmbedder, currentEmbedder, contentTerms, keywordCovers } from "../lib/saas/knowledge.js";
+import { AIError } from "../lib/ai/provider.js";
 import { buildSystemPrompt, citedSources, NOT_SURE } from "../lib/copilot/agent.js";
 
 // ---- Fixture builders ----
@@ -132,6 +133,42 @@ test("the widget answers from knowledge, cites the source, and says I'm not sure
   assert.equal(a.sources[0].title, "Pricing"); assert.match(a.sources[0].url, /\/pricing$/);
   const b = await chat("What is the weather on Mars?");
   assert.ok(b.reply.startsWith(NOT_SURE)); assert.deepEqual(b.sources, []); assert.equal(b.handoff.status, "waiting", "unsure answers hand off to the team");
+});
+
+test("query embedding fails at chat time (429, down, timeout): keyword-only search, stopwords ignored, chat still answers", async () => {
+  const chat = (message) => fetch(base + "/copilot/chat", { method: "POST", headers: { "content-type": "application/json", origin: base, "x-copilot-key": acmeKey }, body: JSON.stringify({ message, sessionId: Math.random().toString(36) }) });
+  const indexed = currentEmbedder();
+  for (const code of ["rate_limited", "unreachable", "timeout"]) {
+    let calls = 0;
+    setEmbedder({ ...indexed, embed: async () => { calls++; throw new AIError("The AI assistant is busy right now.", { code }); } });
+    try {
+      // Content words (pro, plan, month…) still find the page by keywords
+      const r = await chat("How much is the Pro plan per month?");
+      assert.equal(r.status, 200, code);
+      const a = await r.json();
+      assert.match(a.reply, /49 dollars/, code);
+      assert.equal(a.sources[0].title, "Pricing");
+      assert.ok(calls >= 1, "the query embedding was tried");
+      // Only stopwords (English + Hinglish): nothing counts as covered → not sure + handoff, not an error
+      for (const q of ["How do I do it in the app?", "ye kaise karna hai?"]) {
+        const n = await chat(q);
+        assert.equal(n.status, 200);
+        const b = await n.json();
+        assert.ok(b.reply.startsWith(NOT_SURE), q); assert.deepEqual(b.sources, []); assert.equal(b.handoff.status, "waiting");
+      }
+    } finally { setEmbedder(indexed); }
+  }
+});
+
+test("keyword rules: English and Hinglish stopwords and 1-letter tokens dropped; coverage needs half the words (2+)", () => {
+  assert.deepEqual(contentTerms("How do I do it in the dashboard?"), ["dashboard"]);
+  assert.deepEqual(contentTerms("invoice kaise banaye, ye kya hai?"), ["invoice", "banaye"]);
+  assert.deepEqual(contentTerms("a b c"), []);
+  assert.equal(keywordCovers(1, 1), true);
+  assert.equal(keywordCovers(1, 2), false); // 2 content words: both… at least 2
+  assert.equal(keywordCovers(2, 3), true);
+  assert.equal(keywordCovers(2, 5), false);
+  assert.equal(keywordCovers(0, 0), false);
 });
 
 test("system prompt carries numbered knowledge and the not-sure rule; citations map to sources", () => {
