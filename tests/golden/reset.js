@@ -73,6 +73,7 @@ export async function resetCompany(store, name, { fx, source = {}, publicUrl, mo
   store.setTenantInternal(t.id, true);
   const db = store.tenant(t.id);
   for (const table of TENANT_TABLES) db.remove(table);
+  await db.vectors?.removeAll(); // embeddings live outside the cached tables
   await store.flush(); // soft-delete old rows first: capability_id / (connection_id, name) unique indexes would clash with the new rows
 
   // allowedDomains + a site key: anonymous cases (no token) call the widget route with the key, like the live site
@@ -130,6 +131,7 @@ export async function resetViaWizard(store, name, { fx, source = {}, base, onDb 
   if (t) {
     const db = store.tenant(t.id);
     for (const table of TENANT_TABLES) if (table !== "admins") db.remove(table);
+    await db.vectors?.removeAll();
     db.insert("settings", { ...DEFAULT_SETTINGS, assistantName: `${name} Copilot` });
     db.insert("manifests", { manifest: emptyManifest(name) });
     await store.flush();
