@@ -26,7 +26,7 @@ initSecrets({ dataDir });
 initMcpSecrets({ dataDir });
 const pool = await connectPg();
 try {
-  const store = await createPgStore(pool);
+  const store = await createPgStore(pool, { databaseUrl: process.env.DATABASE_URL });
   const tenantId = store.tenantIds().find((t) => store.tenant(t).get("mcpConnections", { id }));
   if (!tenantId) throw new Error(`No MCP connection with id ${id}.`);
   const db = store.tenant(tenantId), row = db.get("mcpConnections", { id });

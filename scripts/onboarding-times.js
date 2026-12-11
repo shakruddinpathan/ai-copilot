@@ -11,7 +11,7 @@ if (since !== null && Number.isNaN(Date.parse(since))) { console.error("--since 
 
 const pool = await connectPg();
 try {
-  const store = await createPgStore(pool, { migrate: false });
+  const store = await createPgStore(pool, { migrate: false, databaseUrl: process.env.DATABASE_URL });
   const mark = value("--set-internal"), unmark = value("--unset-internal");
   if (mark !== null || unmark !== null) {
     const slug = mark ?? unmark;

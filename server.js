@@ -78,7 +78,7 @@ export async function createApp({ port = Number(process.env.PORT || 3000), model
   // Never migrate the production database by accident (PRODUCTION_DATABASE_URL, override ALLOW_PROD_MIGRATIONS=true)
   if (!pgClient) assertNotProduction(databaseUrl, "run migrations");
   const sql = pgClient || await connectPg(databaseUrl);
-  const store = await createPgStore(sql);
+  const store = await createPgStore(sql, { databaseUrl: pgClient ? undefined : databaseUrl });
   // Several Vercel instances share the database: push events by polling, and no in-process scheduler (Vercel Cron instead)
   const serverless = multiInstance;
   onBackgroundDone(() => store.flush());

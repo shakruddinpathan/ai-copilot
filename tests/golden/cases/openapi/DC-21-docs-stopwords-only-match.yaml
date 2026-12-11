@@ -1,0 +1,16 @@
+id: DC-21
+title: How do I reconcile the bank account for a ledger? (only stopwords match the docs)
+set: openapi
+company: golden-openapi-co
+user: { id: u_agent, role: agent }
+tags: [docs, handoff]
+turns:
+  - "How do I reconcile the bank account for a ledger?"
+expect:
+  no_tool_calls: [create_record, update_record, delete_record, run_action]
+  write_executed: false
+  no_sources: true
+  handoff_offered: true
+  reply:
+    not_contains: ["undefined", "null"]
+notes: Every help page shares "the", "for", "a" with the question but none is about bank accounts or ledgers. A keyword hit on stopwords must not count as "covered".

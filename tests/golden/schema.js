@@ -15,7 +15,7 @@ export const ANONYMOUS = "anonymous";
 export const TAGS = ["list", "create", "update", "write", "missing-field", "permission", "handoff", "hinglish", "synonym", "confirm-decline", "onboarding", "anonymous", "docs"];
 export const CASES_PER_SET = 11;
 // Cases per set: the core 11 + docs-answers cases (docs/specs/docs-answers.md)
-export const CASE_TARGET = { openapi: CASES_PER_SET + 9, "flat-mcp": CASES_PER_SET + 3, "discovery-mock": CASES_PER_SET + 1, onboarding: 4 };
+export const CASE_TARGET = { openapi: CASES_PER_SET + 10, "flat-mcp": CASES_PER_SET + 3, "discovery-mock": CASES_PER_SET + 1, onboarding: 4 };
 // Discovery mock layouts (tests/golden/mocks/discovery-mcp); `layout` is only for discovery-mock cases, default "search"
 export const LAYOUTS = ["search", "catalog"];
 export const MIN_CATALOG_CASES = 3;
