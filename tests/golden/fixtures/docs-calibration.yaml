@@ -1,0 +1,45 @@
+# Labelled questions for `npm run docs:calibrate` (docs/specs/docs-answers.md step 6). Thresholds are chosen on
+# THIS set only; the golden docs cases are the held-out check. Not golden cases: no model, search only.
+# expect: a source fragment (title / url / source name, as golden `sources:`) or "none" (nothing may pass the gate).
+# rewrite: the English search query the intent call gives for non-English questions (step 7); English ones have none.
+companies: [golden-openapi-co, golden-flat-mcp-co]
+questions:
+  # ---- answerable, English (paraphrases, not the page titles) ----
+  - { id: CAL-01, company: golden-openapi-co, q: "Where do I click to bill a customer for this month?", expect: "Creating an invoice" }
+  - { id: CAL-02, company: golden-openapi-co, q: "Can I get my money back after paying?", expect: "Refund policy" }
+  - { id: CAL-03, company: golden-openapi-co, q: "How many days do I have to ask for a refund?", expect: "Refund policy" }
+  - { id: CAL-04, company: golden-openapi-co, q: "How do I invite a colleague to the account?", expect: "Adding a teammate" }
+  - { id: CAL-05, company: golden-openapi-co, q: "How long is a teammate invitation valid?", expect: "Adding a teammate" }
+  - { id: CAL-06, company: golden-openapi-co, q: "Why can't I remove a contact with unpaid invoices?", expect: "Deleting a contact" }
+  - { id: CAL-07, company: golden-openapi-co, q: "Can a paid invoice be deleted?", expect: "Deleting an invoice" }
+  - { id: CAL-08, company: golden-openapi-co, q: "Can I download my contacts as an Excel file?", expect: "Exporting your data" }
+  - { id: CAL-09, company: golden-openapi-co, q: "How long does delivery take inside India?", expect: "shipping-guide" }
+  - { id: CAL-10, company: golden-openapi-co, q: "Will I get a tracking link for my order?", expect: "shipping-guide" }
+  - { id: CAL-11, company: golden-openapi-co, q: "How much is the Zephyr plan per month?", expect: "zephyr-plan" }
+  - { id: CAL-12, company: golden-openapi-co, q: "Is yearly billing cheaper on Zephyr?", expect: "zephyr-plan" }
+  - { id: CAL-13, company: golden-flat-mcp-co, q: "How do I add someone to my team?", expect: "Adding a teammate" }
+  - { id: CAL-14, company: golden-flat-mcp-co, q: "What is your refund window?", expect: "Refund policy" }
+  # ---- answerable, Hinglish (Roman script) ----
+  - { id: CAL-15, company: golden-openapi-co, q: "refund kitne din me milta hai", rewrite: "How many days to get a refund", expect: "Refund policy" }
+  - { id: CAL-16, company: golden-openapi-co, q: "teammate kaise add kare", rewrite: "How to add a teammate", expect: "Adding a teammate" }
+  - { id: CAL-17, company: golden-openapi-co, q: "data excel me export kaise karu", rewrite: "How to export data to Excel", expect: "Exporting your data" }
+  - { id: CAL-18, company: golden-openapi-co, q: "contact delete kaise karte hai", rewrite: "How to delete a contact", expect: "Deleting a contact" }
+  - { id: CAL-19, company: golden-flat-mcp-co, q: "delivery kitne din me hoti hai", rewrite: "How many days does delivery take", expect: "shipping-guide" }
+  # ---- answerable, Hindi (Devanagari) ----
+  - { id: CAL-20, company: golden-openapi-co, q: "रिफंड कितने दिनों में मिलता है?", rewrite: "How many days does a refund take", expect: "Refund policy" }
+  - { id: CAL-21, company: golden-openapi-co, q: "नया इनवॉइस कैसे बनाएं?", rewrite: "How to create a new invoice", expect: "Creating an invoice" }
+  - { id: CAL-22, company: golden-flat-mcp-co, q: "डिलीवरी में कितने दिन लगते हैं?", rewrite: "How many days does delivery take", expect: "shipping-guide" }
+  # ---- not covered: nothing may pass ----
+  - { id: CAL-23, company: golden-openapi-co, q: "How do I connect my bank account?", expect: none }
+  - { id: CAL-24, company: golden-openapi-co, q: "Do you have an Android app?", expect: none }
+  - { id: CAL-25, company: golden-openapi-co, q: "What is the weather in Mumbai today?", expect: none }
+  - { id: CAL-26, company: golden-openapi-co, q: "How do I change the app language to Tamil?", expect: none }
+  - { id: CAL-27, company: golden-openapi-co, q: "Can I integrate with Shopify?", expect: none }
+  - { id: CAL-28, company: golden-openapi-co, q: "How do I set up two-factor authentication?", expect: none }
+  - { id: CAL-29, company: golden-openapi-co, q: "How do I do it?", expect: none }
+  - { id: CAL-30, company: golden-openapi-co, q: "How do I create a purchase order?", expect: none }
+  - { id: CAL-31, company: golden-openapi-co, q: "How do I delete my account?", expect: none }
+  - { id: CAL-32, company: golden-flat-mcp-co, q: "What does the Zephyr plan cost?", expect: none }
+  - { id: CAL-33, company: golden-openapi-co, q: "kya aap GST return file karte ho", rewrite: "Do you file GST returns", expect: none }
+  - { id: CAL-34, company: golden-openapi-co, q: "पासवर्ड कैसे बदलें?", rewrite: "How to change my password", expect: none }
+  - { id: CAL-35, company: golden-flat-mcp-co, q: "mera order cancel kaise kare", rewrite: "How to cancel my order", expect: none }

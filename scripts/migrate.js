@@ -7,7 +7,8 @@ import { assertNotProduction } from "../lib/saas/db-guard.js";
 try { assertNotProduction(process.env.DATABASE_URL, "run migrations"); } catch (e) { console.error(e.message); process.exit(1); }
 const pool = await connectPg();
 try {
-  const applied = await runMigrations(pool, { log: console.log });
+  // --no-manual: leave "-- migrate: manual" files for later (release order, docs/specs/docs-answers.md step 12)
+  const applied = await runMigrations(pool, { log: console.log, includeManual: !process.argv.includes("--no-manual") });
   console.log(applied.length ? `Done: ${applied.length} migration(s) applied.` : "Database is up to date.");
 } catch (e) {
   console.error("Migration failed:", e.message);

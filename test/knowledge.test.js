@@ -12,6 +12,8 @@ import { chunkText, htmlToText, extractFile, runDueSyncs, setEmbedder, currentEm
 import { AIError } from "../lib/ai/provider.js";
 import { buildSystemPrompt, citedSources, NOT_SURE } from "../lib/copilot/agent.js";
 process.env.ALLOW_LOCAL_MCP = "true"; // the test sites run on 127.0.0.1 (the crawl's SSRF guard allows it only with this, never in production)
+import { setSearchThresholds as pinThresholds } from "../lib/saas/knowledge.js";
+pinThresholds({ minScore: 0.344, rankFloor: 0.02 }); // fixed here: a recalibration must not change these tests
 
 // ---- Fixture builders ----
 function zip(files) {

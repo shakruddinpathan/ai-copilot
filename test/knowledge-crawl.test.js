@@ -13,6 +13,8 @@ import { fetchPage, parseRobots, parseSitemap, htmlSections, markdownSections } 
 import { knowledgeLimits } from "../lib/saas/plans.js";
 const fileBody = (name) => ({ type: "file", fileName: name, contentBase64: Buffer.from(`# ${name}\nThis uploaded file has enough readable text to be indexed.`).toString("base64") });
 process.env.ALLOW_LOCAL_MCP = "true"; // the test sites run on 127.0.0.1 (never allowed in production)
+import { setSearchThresholds as pinThresholds } from "../lib/saas/knowledge.js";
+pinThresholds({ minScore: 0.344, rankFloor: 0.02 }); // fixed here: a recalibration must not change these tests
 
 // ---- a configurable site: path → { status, body, headers } | html string; requests counted per path ----
 let routes = {}, hits = {}, delayMs = 0, site, base, other, otherHits = 0;

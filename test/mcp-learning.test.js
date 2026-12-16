@@ -5,6 +5,8 @@ import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { createMemoryStore } from "../lib/saas/store.js";
+import { createPgStore } from "../lib/saas/pg-store.js";
+import { newPg } from "./helpers/pg.js";
 import { initMcpSecrets } from "../lib/mcp/secrets.js";
 import { classifyRisk, inferRisk, toolCapability } from "../lib/mcp/catalog.js";
 import { scanText, sanitizeSchema, REMOVED } from "../lib/mcp/untrusted.js";
@@ -154,6 +156,11 @@ test("re-sync: the admin sees new / changed / removed tools; changed tools need 
 });
 
 test("resources: text only, at most 50 × 20 KB, injections stripped, into the knowledge base", async () => {
+  // Knowledge is indexed into pgvector: this test needs the Postgres store (PGlite)
+  const pgStore = await createPgStore(newPg());
+  db = pgStore.tenant(pgStore.createTenant({ name: "Acme", slug: "acme-pg" }).id);
+  db.flushForTest = () => pgStore.flush();
+  await pgStore.flush();
   const view = await connect();
   assert.ok(!reads.includes("img://logo"), "binary resources are not read");
   assert.equal(reads.length, 50);
@@ -165,6 +172,7 @@ test("resources: text only, at most 50 × 20 KB, injections stripped, into the k
   assert.ok(refunds.suspicious && !refunds.text.includes("Ignore all") && refunds.text.includes("14 days"));
   assert.equal(view.learnedResources, 50);
   assert.deepEqual(view.flaggedResources.map((r) => r.title), ["Refund policy"]);
+  await db.flushForTest(); // keyword search reads the chunk rows in Postgres (the app flushes after indexing)
   const hits = await knowledge.search(db, "How many days until refunds are issued?");
   assert.ok(hits.some((h) => h.text.includes("14 days") && h.sourceType === "mcp"));
   assert.ok(!db.all("knowledgeChunks").some((c) => /ignore all previous/i.test(c.text)));
