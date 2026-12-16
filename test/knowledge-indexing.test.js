@@ -8,13 +8,15 @@ import { newPg } from "./helpers/pg.js";
 import { createPgStore } from "../lib/saas/pg-store.js";
 import * as knowledge from "../lib/saas/knowledge.js";
 
-const { createSource, syncSource, indexSource, resumeDue, markReindex, deleteSource, setEmbedder, setKnowledgeFlush, localEmbedder, RETRY_GAPS_MS } = knowledge;
+const { createSource, syncSource, indexSource, resumeDue, markReindex, deleteSource, setEmbedder, setKnowledgeFlush, localEmbedder, RETRY_GAPS_MS, LEASE_MS, HARD_MS, MAX_DEFERRALS } = knowledge;
 
 // ---- fake embedder: counts every text it embeds ----
-let embedded = [], failing = false, delayMs = 0;
+let embedded = [], failing = false, delayMs = 0, hook = null, seenOpts = null;
 const fakeEmbedder = (model, dims) => ({
   provider: "fake", model, dims, id: `fake:${model}:${dims}`, minScore: 0,
-  async embed(texts) {
+  async embed(texts, opts = {}) {
+    seenOpts = opts;
+    if (hook) return hook(texts, opts);
     if (failing) { embedded.push(...texts.map(() => "(failed)")); throw Object.assign(new Error("The AI assistant is unavailable right now."), { code: "unreachable" }); }
     if (delayMs) await new Promise((r) => setTimeout(r, delayMs));
     embedded.push(...texts);
@@ -50,7 +52,7 @@ before(async () => {
   await store.flush();
 });
 after(() => { site.close(); setEmbedder(localEmbedder); setKnowledgeFlush(null); });
-afterEach(() => { failing = false; delayMs = 0; delete process.env.INDEX_BUDGET_MS; });
+afterEach(() => { failing = false; delayMs = 0; hook = null; delete process.env.INDEX_BUDGET_MS; });
 
 const vectorRows = async (db, sourceId) => (await pg.query("SELECT chunk_id, embedder_id FROM knowledge_embeddings WHERE tenant_id = $1 AND source_id = $2 ORDER BY chunk_id", [db.tenantId, sourceId])).rows;
 const chunkIdsOf = (db, sourceId) => db.all("knowledgeChunks", { sourceId }).map((c) => c.id).sort();
@@ -222,4 +224,56 @@ test("tenants: the same page indexes separately, with its own chunk ids and vect
   const [ra, rb] = [await vectorRows(A, a.id), await vectorRows(B, b.id)];
   assert.equal(ra.length, 1); assert.equal(rb.length, 1);
   assert.notEqual(ra[0].chunk_id, rb[0].chunk_id);
+});
+
+test("time limits: a run ends within HARD_MS and the lease outlasts it; each batch gets the hard deadline + keepAlive", async () => {
+  assert.ok(LEASE_MS > HARD_MS && HARD_MS <= 55_000, "a run never outlives its lease or Vercel's 60 s");
+  setEmbedder(fakeEmbedder("m1", 3)); embedded = [];
+  const s = createSource(A, { type: "qa", question: "Limits?", answer: "Yes." });
+  const t = Date.now();
+  await syncSource(A, s.id);
+  assert.ok(seenOpts.deadline >= t + HARD_MS && seenOpts.deadline <= Date.now() + HARD_MS);
+  assert.equal(typeof seenOpts.keepAlive, "function");
+});
+
+test("a provider wait that doesn't fit: no failure, resumed after the wait, no calls on polls before; 3 in a row = failed", async () => {
+  setEmbedder(fakeEmbedder("m1", 3));
+  let calls = 0;
+  hook = async () => { calls++; throw Object.assign(new Error("out of time"), { code: "out_of_time", deferred: true, retryInMs: 20_000 }); };
+  const s = createSource(A, { type: "qa", question: "Slow?", answer: "Rate-limited." });
+  let out = await syncSource(A, s.id);
+  assert.equal(out.status, "indexing"); assert.equal(out.failures || 0, 0); assert.equal(out.deferrals, 1);
+  let t = Date.now();
+  assert.ok(Math.abs(Date.parse(out.resumeAt) - (t + 20_000)) < 2000);
+  for (let i = 0; i < 5; i++) await Promise.all(resumeDue(A, { now: t + 10_000 }));
+  assert.equal(calls, 1, "polls before resumeAt make no calls");
+  for (let k = 2; k <= MAX_DEFERRALS; k++) { t += 21_000; await Promise.all(resumeDue(A, { now: t })); assert.equal(calls, k); }
+  const src = A.get("knowledgeSources", { id: s.id });
+  assert.equal(src.status, "failed"); assert.equal(src.failures, 1); assert.ok(src.retryAt, "then the normal retry policy");
+  // A batch that succeeds clears the deferral count
+  hook = null;
+  out = await syncSource(A, s.id, { manual: true });
+  assert.equal(out.status, "ready"); assert.equal(out.deferrals, 0); assert.equal(out.resumeAt, null);
+});
+
+test("lease lost mid-batch (another worker took over): nothing written, no failure recorded", async () => {
+  setEmbedder(fakeEmbedder("m1", 3));
+  const s = createSource(A, { type: "qa", question: "Taken?", answer: "By another worker." });
+  hook = async (texts, opts) => {
+    await pg.query("UPDATE knowledge_index_leases SET lease_until = now() - interval '1 second' WHERE source_id = $1", [s.id]);
+    assert.equal(await A.leases.acquire(s.id, "other-worker"), true);
+    await opts.keepAlive(); // throws: the lease is gone
+    return texts.map(() => [1, 2, 3]);
+  };
+  const out = await syncSource(A, s.id);
+  assert.equal(out.status, "indexing"); assert.equal(out.failures || 0, 0); assert.equal(out.deferrals || 0, 0);
+  assert.equal((await vectorRows(A, s.id)).length, 0);
+  // The returned vectors are never written even if the embedder ignores keepAlive: the lease is checked again after it
+  hook = async (texts) => {
+    await pg.query("UPDATE knowledge_index_leases SET holder = 'other', lease_until = now() + interval '1 minute' WHERE source_id = $1", [s.id]);
+    return texts.map(() => [1, 2, 3]);
+  };
+  await A.leases.release(s.id, "other-worker");
+  await indexSource(A, s.id);
+  assert.equal((await vectorRows(A, s.id)).length, 0);
 });

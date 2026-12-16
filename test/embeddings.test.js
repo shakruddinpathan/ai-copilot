@@ -3,7 +3,7 @@
 import { test, before, after, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
-import { embed, embedConfig, logAiConfig, EMBED_BATCH } from "../lib/ai/provider.js";
+import { embed, embedConfig, logAiConfig, EMBED_BATCH, MIN_REQUEST_MS } from "../lib/ai/provider.js";
 import { createEmbedder, remoteEmbedder, localEmbedder } from "../lib/saas/knowledge.js";
 
 const KEY = "sk-test-SECRET-123";
@@ -108,6 +108,29 @@ test("5xx: background retries once, chat never", async () => {
   reset([{ status: 500 }, {}]);
   await assert.rejects(embed(["x"]), (e) => e.code === "upstream");
   assert.equal(calls.length, 1);
+});
+
+test("deadline: a retry wait that doesn't fit is skipped (out_of_time, deferred); keepAlive runs before each request and wait", async () => {
+  openai();
+  // Retry-After 20 s with 8 s left: one request, no wait, deferred with the provider's wait
+  reset([{ status: 429, headers: { "retry-after": "20" } }]);
+  let t = Date.now();
+  let err = await embed(["a"], { background: true, deadline: Date.now() + 8000 }).catch((e) => e);
+  assert.equal(err.code, "out_of_time"); assert.equal(err.deferred, true); assert.equal(err.retryInMs, 20000);
+  assert.equal(calls.length, 1); assert.ok(Date.now() - t < 1500, "did not wait");
+  // Less than MIN_REQUEST_MS left: nothing is sent
+  reset();
+  err = await embed(["a"], { background: true, deadline: Date.now() + MIN_REQUEST_MS - 100 }).catch((e) => e);
+  assert.equal(err.code, "out_of_time"); assert.equal(calls.length, 0);
+  // A short wait that fits: keepAlive before the request, before the wait and before the retry
+  reset([{ status: 429, headers: { "retry-after": "1" } }]);
+  let kept = 0;
+  const r = await embed(["a"], { background: true, deadline: Date.now() + 30_000, keepAlive: async () => { kept++; } });
+  assert.equal(r.vectors.length, 1); assert.equal(calls.length, 2); assert.equal(kept, 3);
+  // keepAlive throwing (lease lost) stops before anything is sent
+  reset();
+  err = await embed(["a"], { background: true, deadline: Date.now() + 30_000, keepAlive: async () => { throw Object.assign(new Error("lease_lost"), { deferred: true }); } }).catch((e) => e);
+  assert.equal(err.message, "lease_lost"); assert.equal(calls.length, 0);
 });
 
 test("the API key never appears in errors or logs, even when the provider echoes it", async () => {
