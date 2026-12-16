@@ -362,8 +362,15 @@ export async function createApp({ port = Number(process.env.PORT || 3000), model
   };
 
   // Apply other instances' changes first; write this request's changes before the response ends
+  // A database error here (timeout, lost connection) answers this request with 503; it must never reach the
+  // process as an unhandled rejection (that would take every other request down with it)
   const handler = async (req, res) => {
-    await store.pull();
+    try { await store.pull(); }
+    catch (e) {
+      console.error("[store] pull failed at request start:", e.kind || e.code || "", e.message);
+      if (!res.headersSent) send(res, 503, { error: "Sorry, something went wrong on our side. Please try again in a moment." });
+      return;
+    }
     const end = res.end.bind(res);
     res.end = (...args) => { store.flush().catch((e) => console.error("[store] flush failed", e)).finally(() => end(...args)); return res; };
     return handle(req, res);
