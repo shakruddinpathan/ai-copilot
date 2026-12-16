@@ -24,6 +24,7 @@ The rules behind it are in `CLAUDE.md` ("Rules for working here") and `docs/PROD
 - [ ] No golden case was changed without a spec change (`git diff <last release tag> -- tests/golden/cases docs/specs`).
 - [ ] New migrations (if any) were run on the dev Neon branch first; production migrates on startup.
 - [ ] New env variables (if any) are set in Vercel → Settings → Environment Variables and listed in `.env.example` and `CLAUDE.md`.
+- [ ] Vercel **Preview** environment uses a **non-production** `DATABASE_URL` (a Neon dev/preview branch) and sets `PRODUCTION_DATABASE_URL` to the production URL, so the startup guard refuses production if Preview is ever pointed at it. (A preview runs migrations and writes data on its first request.)
 - [ ] `test-fixtures/MANUAL_TEST_CHECKLIST.md` items touched by this release are checked by hand.
 
 ## Release
