@@ -62,7 +62,7 @@ test("intent call fails or answers badly → word-based fallback (deniedAction) 
 
 test("parseIntent / apiCandidates", () => {
   assert.throws(() => parseIntent("{}", CANDS), IntentError);
-  assert.deepEqual(parseIntent('Sure: {"is_action_request": true, "best_capability_id": "none", "confidence": 2}', CANDS), { isAction: true, capabilityId: null, capability: null, confidence: 1 });
+  assert.deepEqual(parseIntent('Sure: {"is_action_request": true, "best_capability_id": "none", "confidence": 2}', CANDS), { isAction: true, kind: "action", rewrite: null, capabilityId: null, capability: null, confidence: 1 });
   const manifest = { entities: { invoice: { label: "invoice", actions: { list: { kind: "list" }, mark_paid: { kind: "custom", description: "Mark an invoice paid" } } } } };
   const c = apiCandidates(manifest, [{ entity: "invoice", action: "mark_paid", phrase: "mark paid (invoice)" }]);
   assert.deepEqual(c.map((x) => [x.id, x.allowed]), [["api:invoice.list", true], ["api:invoice.mark_paid", false]]);

@@ -76,6 +76,15 @@ test("Hinglish helper verbs are stopwords: keyword-only search still answers whe
   assert.deepEqual(await search(D, "office kab khulega, sakte hain milne?"), [], "a content word with no match (khulega, milne) still blocks coverage");
 });
 
+test("Hinglish (Roman) question finds the English page through the intent's English rewrite (spec unit test 4)", async () => {
+  setEmbedder(down);
+  const H = store.tenant(store.createTenant({ name: "Rewrite", slug: "rewrite" }).id); await store.flush();
+  await add(H, "invoices.md", "# Creating an invoice\nOpen Invoices and click New invoice. Creating one takes a minute.");
+  assert.deepEqual(await search(H, "invoice kaise banaye"), [], "'banaye' is a content word the English page never uses");
+  const hits = await search(H, "invoice kaise banaye", { rewrite: "how to create an invoice" });
+  assert.equal(hits[0]?.title, "invoices.md");
+});
+
 test("isolation: one company's search never returns another company's chunks", async () => {
   const a = await search(A, "username profile settings");
   assert.ok(a.length && a.every((h) => A.get("knowledgeChunks", { id: h.chunkId })));

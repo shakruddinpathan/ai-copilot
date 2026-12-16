@@ -180,7 +180,9 @@ export async function createApp({ port = Number(process.env.PORT || 3000), model
     if (!user.authenticated && baseUrl && Object.keys(allowed.entities || {}).length) httpClient = createHttp(baseUrl, await authHeaders(db));
     // The generic API tools are sent only when the company has an API source (a manifest with entities)
     const apiSource = Object.keys(manifest.entities || {}).length > 0;
-    return { tenant, db, manifest: mcp ? mcp.hideDuplicates(allowed) : allowed, mcp, apiSource, user, baseUrl, http: httpClient, audit: createTenantAuditLog(db, auditMeta), model, intentModel, apiDenied: user.authenticated ? apiDeniedFor(manifest, allowed, db, user) : [], cache: new Map(), knowledge: knowledgeFor(db), settings, training: trained };
+    return { tenant, db, manifest: mcp ? mcp.hideDuplicates(allowed) : allowed, mcp, apiSource, user, baseUrl, http: httpClient, audit: createTenantAuditLog(db, auditMeta), model, intentModel, apiDenied: user.authenticated ? apiDeniedFor(manifest, allowed, db, user) : [], cache: new Map(), knowledge: knowledgeFor(db), settings, training: trained,
+      // Anonymous intent calls: the visitor's limit first, then the company's daily cap (only calls made count there)
+      anonIntentAllowed: user.authenticated ? null : async () => (await limit([["anonIntentPerVisitor", `${tenant.id}:${auditMeta.ip || "unknown"}`]])).ok && (await limit([["anonIntentPerCompanyDay", tenant.id]])).ok };
   }
 
   const handle = async (req, res) => {
