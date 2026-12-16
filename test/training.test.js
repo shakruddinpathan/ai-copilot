@@ -9,6 +9,7 @@ import { newPg } from "./helpers/pg.js";
 import { createApp } from "../server.js";
 import { setupApiCompany, API_KEY, API_EMAIL, API_PASSWORD } from "./helpers/api-company.js";
 import { handoffNote, isOpen, isUpset, restrictManifest, trainingPrompt } from "../lib/saas/training.js";
+process.env.ALLOW_LOCAL_MCP = "true"; // the test sites run on 127.0.0.1 (the crawl's SSRF guard allows it only with this, never in production)
 
 let app, base, pg, cookie = "", lastSystem = "", analyzerCalls = 0;
 const model = async (messages) => {

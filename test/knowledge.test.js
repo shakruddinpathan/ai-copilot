@@ -11,6 +11,7 @@ import { createApp } from "../server.js";
 import { chunkText, htmlToText, extractFile, runDueSyncs, setEmbedder, currentEmbedder, contentTerms, keywordCovers } from "../lib/saas/knowledge.js";
 import { AIError } from "../lib/ai/provider.js";
 import { buildSystemPrompt, citedSources, NOT_SURE } from "../lib/copilot/agent.js";
+process.env.ALLOW_LOCAL_MCP = "true"; // the test sites run on 127.0.0.1 (the crawl's SSRF guard allows it only with this, never in production)
 
 // ---- Fixture builders ----
 function zip(files) {

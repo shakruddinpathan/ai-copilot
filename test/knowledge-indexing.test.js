@@ -7,6 +7,7 @@ import http from "node:http";
 import { newPg } from "./helpers/pg.js";
 import { createPgStore } from "../lib/saas/pg-store.js";
 import * as knowledge from "../lib/saas/knowledge.js";
+process.env.ALLOW_LOCAL_MCP = "true"; // the test sites run on 127.0.0.1 (the crawl's SSRF guard allows it only with this, never in production)
 
 const { createSource, syncSource, indexSource, resumeDue, markReindex, deleteSource, setEmbedder, setKnowledgeFlush, localEmbedder, RETRY_GAPS_MS, LEASE_MS, HARD_MS, MAX_DEFERRALS } = knowledge;
 

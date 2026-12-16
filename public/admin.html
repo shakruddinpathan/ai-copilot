@@ -1420,10 +1420,21 @@ const KN_STATUS = { indexing: "indexing", needs_reindex: "re-indexing", failed: 
 const KN_BUSY = ["syncing", "indexing", "needs_reindex"];
 // Progress while indexing, the re-index reason, and when a failed source is retried (or that only Retry will)
 function knStatusHint(s) {
+  if (s.status === "syncing" && s.crawl) return `<div class="hint">${s.crawl.pages} pages read, ${s.crawl.queued} queued</div>`;
   if (s.status === "indexing" && s.progress) return `<div class="hint">${s.progress.done}/${s.progress.total} passages</div>`;
+  if (s.status === "failed" && s.failedPhase === "limit") return `<div class="hint">Over the plan's limit: not retried automatically.</div>`;
   if (s.status === "needs_reindex") return `<div class="hint">Re-indexing for the new embedding model</div>`;
   if (s.status === "failed") return `<div class="hint">${s.retryAt ? `Next automatic retry: ${esc(when(s.retryAt))}` : "Not retried automatically any more. Click Retry."}</div>`;
   return "";
+}
+
+// Pages skipped by the crawl, and pages whose text looked like instructions to the AI (the admin can mark one OK)
+function knCrawlNotes(s) {
+  const sk = s.skipped || {}, skipped = [[sk.login, "login pages"], [sk.robots, "blocked by robots.txt"], [sk.redirect, "redirects off the site"]].filter(([n]) => n).map(([n, l]) => `${n} ${l}`);
+  const flagged = (s.flaggedPages || []).map((p) => `<li>${p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.title || p.url)}</a>` : esc(p.title)}: ${esc(p.flags.join(", "))}
+    ${p.approved ? `<span class="pill ready">marked OK</span> <button class="btn ghost sm" data-flag="${esc(p.key)}" data-ok="0">Undo</button>` : `<button class="btn ghost sm" data-flag="${esc(p.key)}" data-ok="1" title="A false positive: keep this page's text as it is from the next sync on">Mark as OK</button>`}</li>`).join("");
+  return (skipped.length ? `<div class="hint">Skipped: ${skipped.join(", ")}</div>` : "")
+    + (flagged ? `<details class="hint"><summary>${s.flaggedCount} page${s.flaggedCount === 1 ? "" : "s"} with text that looked like instructions to the AI (removed)</summary><ul>${flagged}</ul></details>` : "");
 }
 
 async function loadKnowledge() {
@@ -1434,7 +1445,7 @@ async function loadKnowledge() {
   const t = K.totals;
   $("#knStats").innerHTML = [["Sources", t.sources], ["Ready", t.ready], ["Passages indexed", t.chunks], ["Failed", t.failed]].map(([l, v]) => `<div><b>${v}</b><span>${l}</span></div>`).join("");
   $("#knList").innerHTML = K.sources.length ? `<table><thead><tr><th>Source</th><th>Type</th><th>Status</th><th>Passages</th><th>Last synced</th><th>Auto re-sync</th><th></th></tr></thead><tbody>${K.sources.map((s) => `<tr data-src="${s.id}">
-      <td><strong>${esc(s.name)}</strong>${s.urls ? `<div class="hint">${s.urls.map(esc).join("<br>")}</div>` : ""}${s.type === "qa" ? `<div class="hint">${esc(s.answer.slice(0, 140))}</div>` : ""}${s.type === "mcp" ? `<div class="hint">${s.documentCount || 0} resources, updated each time the MCP server syncs</div>` : ""}${s.error ? `<div class="err-line">${esc(s.error)}</div>` : ""}</td>
+      <td><strong>${esc(s.name)}</strong>${s.urls ? `<div class="hint">${s.urls.map(esc).join("<br>")}</div>` : ""}${s.type === "qa" ? `<div class="hint">${esc(s.answer.slice(0, 140))}</div>` : ""}${s.type === "mcp" ? `<div class="hint">${s.documentCount || 0} resources, updated each time the MCP server syncs</div>` : ""}${s.error ? `<div class="err-line">${esc(s.error)}</div>` : ""}${knCrawlNotes(s)}</td>
       <td>${TYPE_LABEL[s.type]}</td>
       <td><span class="pill ${s.status}">${esc(KN_STATUS[s.status] || s.status)}</span>${knStatusHint(s)}${s.pageCount && (s.type === "website" || s.type === "docs") ? `<div class="hint">${s.pageCount} pages</div>` : ""}</td>
       <td>${s.chunkCount || 0}</td>
@@ -1445,6 +1456,10 @@ async function loadKnowledge() {
   for (const row of document.querySelectorAll("[data-src]")) {
     const id = row.dataset.src;
     row.querySelector('[data-role="sync"]').onclick = async () => { await api("POST", `/knowledge/sources/${id}/sync`, {}).catch((e) => UI.toast(e.message, "error")); loadKnowledge(); };
+    for (const b of row.querySelectorAll("[data-flag]")) b.onclick = async () => {
+      await api("POST", `/knowledge/sources/${id}/flagged`, { key: b.dataset.flag, ok: b.dataset.ok === "1" }).then(() => UI.toast(b.dataset.ok === "1" ? "Marked OK: the text is kept from the next sync" : "Undone")).catch((e) => UI.toast(e.message, "error"));
+      loadKnowledge();
+    };
     row.querySelector('[data-role="del"]').onclick = async () => { if (!await UI.uiConfirm("This deletes the source and everything indexed from it.", { title: "Delete source?", confirmLabel: "Delete" })) return; await api("DELETE", `/knowledge/sources/${id}`).catch((e) => UI.toast(e.message, "error")); loadKnowledge(); };
     const sel = row.querySelector('[data-role="schedule"]');
     if (sel) sel.onchange = () => api("PATCH", `/knowledge/sources/${id}`, { schedule: sel.value }).catch((e) => UI.toast(e.message, "error"));
