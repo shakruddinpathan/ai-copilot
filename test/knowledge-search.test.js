@@ -63,6 +63,19 @@ test("Devanagari question finds a Devanagari chunk by keyword; stopword-only ove
   assert.deepEqual(await search(B, "यह कैसे करें?"), []);
 });
 
+test("Hinglish helper verbs are stopwords: keyword-only search still answers when the rewrite and embedding are missing", async () => {
+  assert.deepEqual(queryTerms("Refund kaise milta hai?"), [{ word: "refund", prefix: true }]);
+  assert.deepEqual(queryTerms("kya main invoice delete kar sakta hoon"), [{ word: "invoic", prefix: true }, { word: "delet", prefix: true }]);
+  assert.deepEqual(queryTerms("password reset karna chahiye ya nahi, milega kab?"), [{ word: "password", prefix: true }, { word: "reset", prefix: true }]);
+  const D = store.tenant(store.createTenant({ name: "Hinglish", slug: "hinglish" }).id); await store.flush();
+  setEmbedder(down);
+  await add(D, "refunds.md", "# Refunds\nCustomers get a refund within seven days of payment.");
+  await add(D, "misc.md", "# Misc\nOur office is closed on public holidays.");
+  const hits = await search(D, "Refund kaise milta hai?");
+  assert.equal(hits[0]?.title, "refunds.md"); assert.equal(hits[0].mode, "keyword");
+  assert.deepEqual(await search(D, "office kab khulega, sakte hain milne?"), [], "a content word with no match (khulega, milne) still blocks coverage");
+});
+
 test("isolation: one company's search never returns another company's chunks", async () => {
   const a = await search(A, "username profile settings");
   assert.ok(a.length && a.every((h) => A.get("knowledgeChunks", { id: h.chunkId })));
