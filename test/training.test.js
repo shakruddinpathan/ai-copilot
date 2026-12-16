@@ -191,3 +191,16 @@ test("handoff hours, upset detection, action restriction (units)", () => {
   assert.equal(restrictManifest(m, null), m, "untrained: unchanged");
   assert.equal(trainingPrompt(null), "");
 });
+
+test("analyzer re-syncs a company website source that failed (status \"failed\", not \"error\")", async () => {
+  const tid = app.store.tenantIds().find((id) => app.store.tenant(id).all("knowledgeSources").some((s) => s.type === "website"));
+  const db = app.store.tenant(tid);
+  const site = db.all("knowledgeSources").find((s) => s.type === "website");
+  db.update("knowledgeSources", { id: site.id }, { status: "failed", error: "HTTP 503", failures: 4, retryAt: null, failedPhase: "fetch" });
+  const r = await admin("POST", "/training/analyze", {});
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const after = db.get("knowledgeSources", { id: site.id });
+  assert.equal(after.status, "ready", "a failed website is fetched again by the analyzer");
+  assert.equal(after.failures, 0);
+  assert.ok(r.body.scan.website.chunks > 0);
+});

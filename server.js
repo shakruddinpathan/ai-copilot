@@ -29,7 +29,7 @@ import * as widgetId from "./lib/saas/widget.js";
 import { createPgRateLimiter, DEFAULT_LIMITS, clientIp } from "./lib/saas/rate-limit.js";
 import { securityHeaders } from "./lib/saas/security-headers.js";
 import { hostAllowed, requestOrigin } from "./lib/saas/domains.js";
-import { startScheduler, knowledgeFor, runDueSyncs } from "./lib/saas/knowledge.js";
+import { startScheduler, knowledgeFor, runDueSyncs, setKnowledgeFlush, markReindex } from "./lib/saas/knowledge.js";
 import { createPgStore, connectPg } from "./lib/saas/pg-store.js";
 import { assertNotProduction } from "./lib/saas/db-guard.js";
 import { background, onBackgroundDone } from "./lib/saas/background.js";
@@ -82,6 +82,9 @@ export async function createApp({ port = Number(process.env.PORT || 3000), model
   // Several Vercel instances share the database: push events by polling, and no in-process scheduler (Vercel Cron instead)
   const serverless = multiInstance;
   onBackgroundDone(() => store.flush());
+  // Indexing flushes chunk rows before another instance may continue it; sources indexed by another embedder → re-index
+  setKnowledgeFlush(() => store.flush());
+  for (const id of store.tenantIds()) markReindex(store.tenant(id));
   for (const id of store.tenantIds()) encryptStoredSecrets(store.tenant(id));
   const limits = { ...DEFAULT_LIMITS, ...rateLimits };
   // Shared across instances (Postgres). checks: [[limitName, bucket], …] → { ok, retryAfter, key }

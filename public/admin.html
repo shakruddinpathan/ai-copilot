@@ -102,7 +102,7 @@
 
   /* Status pills → badge colors */
   .pill.passed, .pill.done, .pill.resolved, .pill.ready, .pill.connected { background: var(--success-bg); color: var(--success); border-color: var(--success-border); }
-  .pill.missing, .pill.waiting, .pill.syncing, .pill.pending { background: var(--warning-bg); color: var(--warning); border-color: var(--warning-border); }
+  .pill.missing, .pill.waiting, .pill.syncing, .pill.pending, .pill.indexing, .pill.needs_reindex { background: var(--warning-bg); color: var(--warning); border-color: var(--warning-border); }
   .pill.failed, .pill.failing, .pill.error { background: var(--danger-bg); color: var(--danger); border-color: var(--danger-border); }
   .pill.open, .pill.human { background: var(--info-bg); color: var(--info); border-color: var(--info-border); }
 
@@ -1416,6 +1416,16 @@ async function addSource(btn) {
   finally { if (btn.isConnected) { btn.disabled = false; btn.textContent = label; } }
 }
 
+const KN_STATUS = { indexing: "indexing", needs_reindex: "re-indexing", failed: "failed" };
+const KN_BUSY = ["syncing", "indexing", "needs_reindex"];
+// Progress while indexing, the re-index reason, and when a failed source is retried (or that only Retry will)
+function knStatusHint(s) {
+  if (s.status === "indexing" && s.progress) return `<div class="hint">${s.progress.done}/${s.progress.total} passages</div>`;
+  if (s.status === "needs_reindex") return `<div class="hint">Re-indexing for the new embedding model</div>`;
+  if (s.status === "failed") return `<div class="hint">${s.retryAt ? `Next automatic retry: ${esc(when(s.retryAt))}` : "Not retried automatically any more. Click Retry."}</div>`;
+  return "";
+}
+
 async function loadKnowledge() {
   clearTimeout(kn.timer);
   if (!$("#knList")) return;
@@ -1426,11 +1436,11 @@ async function loadKnowledge() {
   $("#knList").innerHTML = K.sources.length ? `<table><thead><tr><th>Source</th><th>Type</th><th>Status</th><th>Passages</th><th>Last synced</th><th>Auto re-sync</th><th></th></tr></thead><tbody>${K.sources.map((s) => `<tr data-src="${s.id}">
       <td><strong>${esc(s.name)}</strong>${s.urls ? `<div class="hint">${s.urls.map(esc).join("<br>")}</div>` : ""}${s.type === "qa" ? `<div class="hint">${esc(s.answer.slice(0, 140))}</div>` : ""}${s.type === "mcp" ? `<div class="hint">${s.documentCount || 0} resources, updated each time the MCP server syncs</div>` : ""}${s.error ? `<div class="err-line">${esc(s.error)}</div>` : ""}</td>
       <td>${TYPE_LABEL[s.type]}</td>
-      <td><span class="pill ${s.status}">${esc(s.status)}</span>${s.pageCount && (s.type === "website" || s.type === "docs") ? `<div class="hint">${s.pageCount} pages</div>` : ""}</td>
+      <td><span class="pill ${s.status}">${esc(KN_STATUS[s.status] || s.status)}</span>${knStatusHint(s)}${s.pageCount && (s.type === "website" || s.type === "docs") ? `<div class="hint">${s.pageCount} pages</div>` : ""}</td>
       <td>${s.chunkCount || 0}</td>
       <td>${s.lastSyncedAt ? esc(when(s.lastSyncedAt)) : "—"}</td>
       <td>${s.type === "website" || s.type === "docs" ? `<select data-role="schedule" aria-label="Auto re-sync">${["off", "daily", "weekly"].map((o) => `<option ${s.schedule === o ? "selected" : ""}>${o}</option>`).join("")}</select>` : "—"}</td>
-      <td style="white-space:nowrap"><button class="btn ghost sm" data-role="sync" ${s.status === "syncing" ? "disabled" : ""}>Re-sync</button> <button class="btn ghost sm" data-role="del">Delete</button></td></tr>`).join("")}</tbody></table>`
+      <td style="white-space:nowrap"><button class="btn ghost sm" data-role="sync" ${KN_BUSY.includes(s.status) ? "disabled" : ""}>${s.status === "failed" ? "Retry" : "Re-sync"}</button> <button class="btn ghost sm" data-role="del">Delete</button></td></tr>`).join("")}</tbody></table>`
     : `<p class="hint">No sources yet. Add your website, help center, files or Q&A snippets above.</p>`;
   for (const row of document.querySelectorAll("[data-src]")) {
     const id = row.dataset.src;
@@ -1439,7 +1449,7 @@ async function loadKnowledge() {
     const sel = row.querySelector('[data-role="schedule"]');
     if (sel) sel.onchange = () => api("PATCH", `/knowledge/sources/${id}`, { schedule: sel.value }).catch((e) => UI.toast(e.message, "error"));
   }
-  if (K.sources.some((s) => s.status === "syncing" || s.status === "pending")) kn.timer = setTimeout(loadKnowledge, 3000);
+  if (K.sources.some((s) => KN_BUSY.includes(s.status) || s.status === "pending")) kn.timer = setTimeout(loadKnowledge, 3000);
 }
 
 // ---- Company Training: scan → profile → interview (one question at a time) → readiness ----

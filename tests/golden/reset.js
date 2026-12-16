@@ -29,7 +29,7 @@ async function indexDocs(db, docs, helpUrl) {
   }
   for (const f of docs.files || []) sources.push(createSource(db, { type: "file", fileName: f, contentBase64: readFileSync(join(DOCS_DIR, f)).toString("base64") }));
   for (const s of sources) {
-    const out = await syncSource(db, s.id);
+    const out = await syncSource(db, s.id, { untilDone: true });
     if (out?.status !== "ready" || !out.chunkCount) throw new ResetError(`Docs source "${s.name}" not indexed: ${out?.error || `${out?.chunkCount ?? 0} chunks`}`);
   }
 }
