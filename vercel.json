@@ -29,5 +29,6 @@
       { "key": "X-Frame-Options", "value": "DENY" }
     ] }
   ],
-  "crons": [{ "path": "/cron/knowledge", "schedule": "0 3 * * *" }]
+  "crons": [{ "path": "/cron/knowledge", "schedule": "0 3 * * *" }],
+  "git": { "deploymentEnabled": { "feature/docs-answers": false } }
 }

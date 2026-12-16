@@ -279,6 +279,7 @@ Replies in Hindi/Hinglish (the English-reply rule stays), OCR for scanned PDFs, 
 
     **Release checklist before merging `feature/docs-answers` to `main`** (production runs `main`):
     - [ ] Every golden case (all sets, not just `docs`) passes 3/3, with no CRITICAL, on Groq and the chosen embedder.
+    - [ ] **Before merging:** remove `"git": { "deploymentEnabled": { "feature/docs-answers": false } }` from `vercel.json` (added 2026-12-16 so pushing the branch as a backup never builds a Vercel preview, whose startup would migrate and change whatever `DATABASE_URL` Preview uses). It must not reach `main`.
     - [ ] **Release order** (011 breaks the old code's search, so it goes last):
         1. Before merging: apply **009** and **010** to production on purpose with `ALLOW_PROD_MIGRATIONS=true DATABASE_URL=<production> npm run migrate -- --no-manual` (leaves 011 out), and check `schema_migrations` and `pg_extension`.
         2. Merge `feature/docs-answers` to `main` and deploy. App startup applies any non-manual migration; 011 is manual and is skipped.
