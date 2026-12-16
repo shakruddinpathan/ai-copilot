@@ -365,7 +365,10 @@ test("auth oauth: start → authorization URL (PKCE state saved) → callback ex
   const state = authUrl.searchParams.get("state");
 
   // Wrong or replayed state is refused
-  assert.equal((await finishOAuth(store, new URLSearchParams({ code: "c", state: state.replace(/.$/, "x") }), { deps, guard })).ok, false);
+  // Always a different last character: a fixed "x" equalled the real state 1 time in 64 and used it up (flaky test)
+  const wrong = state.slice(0, -1) + (state.endsWith("x") ? "y" : "x");
+  assert.notEqual(wrong, state);
+  assert.equal((await finishOAuth(store, new URLSearchParams({ code: "c", state: wrong }), { deps, guard })).ok, false);
   script.finishAuth = async (t, params) => { assert.equal(params.get("code"), "the-code"); assert.equal(t.opts.authProvider.codeVerifier(), "verifier-123"); await t.opts.authProvider.saveTokens({ access_token: "oauth-access", refresh_token: "refresh-xyz", token_type: "Bearer" }); };
   const done = await finishOAuth(store, new URLSearchParams({ code: "the-code", state }), { deps, guard, publicUrl: "https://copilot.example.com" });
   assert.equal(done.ok, true, done.message);
