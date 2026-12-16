@@ -56,13 +56,13 @@ test("intent call fails or answers badly → word-based fallback (deniedAction) 
     assert.equal(out.reply, words.reply);
   }
   // With a working intent check the word list is not consulted
-  const out = await handleMessage({ session: { history: [] }, message: "Delete the contact Ravi", ctx: ctxOf({ mcp: fakeMcp({ deniedWords: words }), intent: { is_action_request: false, best_capability_id: null, confidence: 0.9 } }) });
+  const out = await handleMessage({ session: { history: [] }, message: "Delete the contact Ravi", ctx: ctxOf({ mcp: fakeMcp({ deniedWords: words }), intent: { kind: "lookup", is_action_request: false, best_capability_id: null, confidence: 0.9 } }) });
   assert.equal(out.reply, "model ran");
 });
 
 test("parseIntent / apiCandidates", () => {
   assert.throws(() => parseIntent("{}", CANDS), IntentError);
-  assert.deepEqual(parseIntent('Sure: {"is_action_request": true, "best_capability_id": "none", "confidence": 2}', CANDS), { isAction: true, kind: "action", rewrite: null, capabilityId: null, capability: null, confidence: 1 });
+  assert.deepEqual(parseIntent('Sure: {"is_action_request": true, "best_capability_id": "none", "confidence": 2}', CANDS), { isAction: true, kind: "action", rewrite: null, language: null, capabilityId: null, capability: null, confidence: 1 });
   const manifest = { entities: { invoice: { label: "invoice", actions: { list: { kind: "list" }, mark_paid: { kind: "custom", description: "Mark an invoice paid" } } } } };
   const c = apiCandidates(manifest, [{ entity: "invoice", action: "mark_paid", phrase: "mark paid (invoice)" }]);
   assert.deepEqual(c.map((x) => [x.id, x.allowed]), [["api:invoice.list", true], ["api:invoice.mark_paid", false]]);

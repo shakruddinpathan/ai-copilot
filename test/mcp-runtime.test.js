@@ -192,9 +192,9 @@ test("friendly errors; after two failures the user is offered a person", async (
   const s = "flaky";
   const one = await chat("admin-token", "what's my balance?", { session: s });
   assert.match(one.reply, /too many requests right now\. Please try again in about 7 seconds/);
-  assert.ok(!one.handoffOffer);
+  assert.ok(!one.handoffOffered);
   const two = await chat("admin-token", "balance again please", { session: s });
-  assert.equal(two.handoffOffer, true);
+  assert.equal(two.handoffOffered, true);
   assert.match(two.reply, /connect you with someone from our team/);
   assert.deepEqual(toolCalls("flaky_balance").slice(-2).map((r) => [r.status, r.errorType]), [["error", "RATE_LIMITED"], ["error", "RATE_LIMITED"]]);
   // A failed write is never reported as done

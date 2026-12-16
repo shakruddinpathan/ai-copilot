@@ -159,14 +159,15 @@ test("4. runtime: the system prompt is built from the profile, allowed actions a
   assert.match(lastSystem, /do not guess or make anything up: reply exactly "I'm not sure about that\."/);
 });
 
-test("4. runtime: no confident answer → says so and hands off as configured", async () => {
-  const r = await widget("POST", "/chat", { message: "What is your refund policy?", sessionId: "s2" });
+test("4. runtime: nothing can do the request → says so and hands off as configured (contact details in the note)", async () => {
+  // A request to act the AI isn't sure about (a question would only offer a person: docs-answers step 8)
+  const r = await widget("POST", "/chat", { message: "Refund my last order", sessionId: "s2" });
   assert.equal(r.status, 200);
-  assert.match(r.body.reply, /^I'm not sure about that\./);
+  assert.match(r.body.reply, /^Sorry, I can't do that here/);
   assert.match(r.body.reply, /phone at \+44 20 7946 0000, WhatsApp at \+44 7700 900000 or email at support@books\.test/);
   assert.equal(r.body.handoff.status, "waiting");
   const co = app.store.tenant(apiCo.tenantId);
-  assert.ok(co.all("conversations").some((c) => c.handoffReason === "ai_unsure"));
+  assert.ok(co.all("conversations").some((c) => c.handoffReason === "ai_cannot_do"));
 });
 
 test("4. runtime: an upset user goes straight to a human", async () => {

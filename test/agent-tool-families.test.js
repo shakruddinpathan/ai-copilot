@@ -50,14 +50,14 @@ test("cannot_do: the model's call becomes an honest reply plus a summary for the
   assert.deepEqual(out.cannotDo, { summary: "Export all data to Excel and email it" });
 });
 
-test("'not sure' to a request to act (no tool tried) is a can't-do; to a question it stays 'not sure'", async () => {
+test("'not sure' to a request to act (no tool tried) is a can't-do; to a question it becomes the not-found reply with a handoff offer (step 8)", async () => {
   const model = async () => ({ content: "I'm not sure about that." });
   const act = await handleMessage({ session: { history: [] }, message: "Run payroll for November", ctx: ctxOf({ apiSource: false, mcp: fakeMcp(), model }) });
   assert.match(act.reply, /^Sorry, I can't do that here/);
   assert.deepEqual(act.cannotDo, { summary: "Run payroll for November" });
   const ask = await handleMessage({ session: { history: [] }, message: "What is your refund policy?", ctx: ctxOf({ apiSource: false, mcp: fakeMcp(), model }) });
-  assert.equal(ask.reply, "I'm not sure about that.");
-  assert.equal(ask.cannotDo, undefined);
+  assert.equal(ask.reply, "I couldn't find that in Acme's help docs. Want me to connect you with the team?");
+  assert.equal(ask.cannotDo, undefined); assert.equal(ask.handoffOffered, true);
 });
 
 test("action requests vs questions", () => {

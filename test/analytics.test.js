@@ -48,7 +48,7 @@ test("reports conversations, rates, actions and questions for the tenant only", 
   await chat("thanks!", "s1");                              // AI resolved
   await chat("what are your opening hours", "s2");          // same question, different wording
   await chat("Can I talk to a human?", "s3");               // handoff, user asked
-  await chat("How do I get a refund?", "s4");               // AI unsure -> unanswered + handoff
+  await chat("How do I get a refund?", "s4");               // AI unsure about a question -> unanswered, a person offered (not handed off)
   await chat("hello", "s5");                                // small talk, not a question
 
   const me = (await owner("GET", "/me")).body;
@@ -62,7 +62,7 @@ test("reports conversations, rates, actions and questions for the tenant only", 
   const s = r.body.summary;
   assert.equal(s.conversations, 5);
   assert.equal(s.aiResolved, 1); assert.equal(s.aiResolutionRate, 20);
-  assert.equal(s.handoffs, 2); assert.equal(s.handoffRate, 40);
+  assert.equal(s.handoffs, 1); assert.equal(s.handoffRate, 20);
   assert.equal(s.actions, 1, "only successful real-user actions count");
   assert.equal(r.body.daily.length, 30);
   assert.equal(r.body.daily.at(-1).conversations, 5);
@@ -70,7 +70,7 @@ test("reports conversations, rates, actions and questions for the tenant only", 
   assert.match(r.body.topQuestions[0].question, /opening hours/i);
   assert.ok(!r.body.topQuestions.some((q) => /hello|human|thanks/i.test(q.question)), "small talk is not a question");
   assert.deepEqual(r.body.unansweredQuestions.map((q) => q.question), ["How do I get a refund?"]);
-  assert.deepEqual(r.body.handoffReasons.map((x) => x.reason).sort(), ["ai_unsure", "user_asked"]);
+  assert.deepEqual(r.body.handoffReasons.map((x) => x.reason).sort(), ["user_asked"]);
   assert.deepEqual(r.body.topActions, [{ action: "create invoices", count: 1 }]);
 
   const past = await owner("GET", "/analytics?from=2025-01-01&to=2025-01-31");

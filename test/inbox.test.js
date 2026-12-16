@@ -144,7 +144,8 @@ test("teammate assigns, replies in real time; widget sees the human join; notes 
 test("AI unsure hands off with that reason and emails the configured addresses", async () => {
   sent = [];
   await owner("PATCH", "/settings", { handoffEmails: "help@acme.test", handoffMessage: "A teammate will be with you shortly." });
-  const r = await chat("What is on the moon?", "visitor-2");
+  // A "not sure" to a request to act (a "not sure" to a question only offers a person since docs-answers step 8)
+  const r = await chat("Send a rocket to the moon", "visitor-2");
   assert.match(r.reply, /^I'm not sure about that\.\n\nA teammate will be with you shortly\.$/);
   assert.equal(r.handoff.status, "waiting");
   await new Promise((x) => setTimeout(x, 20));

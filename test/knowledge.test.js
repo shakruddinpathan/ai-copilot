@@ -13,7 +13,8 @@ import { AIError } from "../lib/ai/provider.js";
 import { buildSystemPrompt, citedSources, NOT_SURE } from "../lib/copilot/agent.js";
 process.env.ALLOW_LOCAL_MCP = "true"; // the test sites run on 127.0.0.1 (the crawl's SSRF guard allows it only with this, never in production)
 import { setSearchThresholds as pinThresholds } from "../lib/saas/knowledge.js";
-pinThresholds({ minScore: 0.344, rankFloor: 0.02 }); // fixed here: a recalibration must not change these tests
+pinThresholds({ minScore: 0.344, rankFloor: 0.02 });
+const NOT_FOUND = "I couldn't find that in Acme's help docs. Want me to connect you with the team?"; // fixed here: a recalibration must not change these tests
 
 // ---- Fixture builders ----
 function zip(files) {
@@ -135,7 +136,8 @@ test("the widget answers from knowledge, cites the source, and says I'm not sure
   assert.match(a.reply, /49 dollars/);
   assert.equal(a.sources[0].title, "Pricing"); assert.match(a.sources[0].url, /\/pricing$/);
   const b = await chat("What is the weather on Mars?");
-  assert.ok(b.reply.startsWith(NOT_SURE)); assert.deepEqual(b.sources, []); assert.equal(b.handoff.status, "waiting", "unsure answers hand off to the team");
+  // Step 8: a "not sure" answer to a question → the fixed not-found reply; a person is offered, never handed off automatically
+  assert.equal(b.reply, NOT_FOUND); assert.deepEqual(b.sources, []); assert.equal(b.handoffOffered, true); assert.equal(b.handoff, undefined);
 });
 
 test("query embedding fails at chat time (429, down, timeout): keyword-only search, stopwords ignored, chat still answers", async () => {
@@ -152,12 +154,12 @@ test("query embedding fails at chat time (429, down, timeout): keyword-only sear
       assert.match(a.reply, /49 dollars/, code);
       assert.equal(a.sources[0].title, "Pricing");
       assert.ok(calls >= 1, "the query embedding was tried");
-      // Only stopwords (English + Hinglish): nothing counts as covered → not sure + handoff, not an error
-      for (const q of ["How do I do it in the app?", "ye kaise karna hai?"]) {
+      // Only stopwords (English + Hinglish): nothing counts as covered → not-found reply + handoff offer, not an error
+      for (const [q, text] of [["How do I do it in the app?", NOT_FOUND], ["ye kaise karna hai?", "Mujhe yeh Acme ke help docs mein nahi mila. Kya main aapko team se connect kar doon?"]]) {
         const n = await chat(q);
         assert.equal(n.status, 200);
         const b = await n.json();
-        assert.ok(b.reply.startsWith(NOT_SURE), q); assert.deepEqual(b.sources, []); assert.equal(b.handoff.status, "waiting");
+        assert.equal(b.reply, text, q); assert.deepEqual(b.sources, []); assert.equal(b.handoffOffered, true);
       }
     } finally { setEmbedder(indexed); }
   }

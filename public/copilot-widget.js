@@ -597,7 +597,7 @@
         if (data.queued) { if (data.handoff && this.handoff) this.setHandoff({ ...this.handoff, ...data.handoff }); return; }
         this.push({ role: "ai", text: data.reply || "(Empty response)", sources: (data.sources || []).slice(0, 4).map(({ title, url, sourceName }) => ({ title, url, sourceName })) });
         if (data.pending) this.confirmChips(data.pending);
-        if (data.handoffOffer && !data.handoff) this.handoffChip();
+        if (data.handoffOffered && !data.handoff) this.handoffChip();
         if (data.handoff?.token) { this.setHandoff({ conversationId: data.handoff.conversationId, token: data.handoff.token, status: data.handoff.status, since: new Date().toISOString(), seen: [] }); this.follow(); }
         this.opts.onReply?.(data);
       } catch (e) {

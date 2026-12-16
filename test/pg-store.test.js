@@ -85,7 +85,7 @@ test("admin login, chat sessions and handoff work across instances", async () =>
   const ctl = new AbortController();
   const stream = await fetch(baseB + "/admin/api/inbox/stream", { headers: { cookie: admin.cookie() }, signal: ctl.signal });
   const reader = stream.body.getReader();
-  const h = await chat(baseA, "How do I get a refund?");
+  const h = await chat(baseA, "Refund my last order");
   assert.equal(h.handoff.status, "waiting");
   let text = "";
   const deadline = Date.now() + 8000;

@@ -335,9 +335,10 @@ export async function createApp({ port = Number(process.env.PORT || 3000), model
         const result = asked ? { reply: "", actions: [], sources: [] } : await handleMessage({ session, message, confirm: body.confirm, ctx });
         const who = { sessionId, userId: String(ctx.user.id), userName: ctx.user.name, ...(ctx.user.isTest && { isTest: true }) };
         db.insert("chatLogs", { ...who, role: "user", text: message || (body.confirm ? "(confirmed)" : "") });
-        db.insert("chatLogs", { ...who, role: "assistant", text: result.reply ?? "", conversationId: conv.id, unanswered: !asked && inbox.aiUnsure(result), actions: (result.actions || []).map((a) => ({ tool: a.tool, ok: a.ok })) });
+        db.insert("chatLogs", { ...who, role: "assistant", text: result.reply ?? "", conversationId: conv.id, unanswered: !asked && (!!result.notFound || inbox.aiUnsure(result)), ...(result.notFound && { reason: result.notFound.reason }), actions: (result.actions || []).map((a) => ({ tool: a.tool, ok: a.ok })) });
         if (result.reply) inbox.addMessage(db, hub, conv, { role: "ai", text: result.reply, authorName: st.assistantName, sources: result.sources });
-        const reason = asked ? (upset && !inbox.wantsHuman(message) ? "user_upset" : "user_asked") : handoffOn && result.cannotDo ? "ai_cannot_do" : handoffOn && inbox.aiCannotHelp(result) ? ((result.actions || []).length >= 2 && !/not sure|can.?t help|unable/i.test(result.reply || "") ? "ai_failed" : "ai_unsure") : null;
+        // A not-found docs reply only OFFERS a handoff (result.handoffOffered → the widget's button); the user chooses
+        const reason = asked ? (upset && !inbox.wantsHuman(message) ? "user_upset" : "user_asked") : result.notFound ? null : handoffOn && result.cannotDo ? "ai_cannot_do" : handoffOn && inbox.aiCannotHelp(result) ? ((result.actions || []).length >= 2 && !/not sure|can.?t help|unable/i.test(result.reply || "") ? "ai_failed" : "ai_unsure") : null;
         // Setup timing: the first real visitor who got an answer from the company's content or a successful action
         if (!ctx.user.isTest && !reason && ((result.actions || []).some((a) => a.ok) || result.sources?.length)) markMilestone(db, "workingAt");
         if (reason) {
@@ -349,7 +350,7 @@ export async function createApp({ port = Number(process.env.PORT || 3000), model
           return out(200, { ...result, cannotDo: undefined, pending: undefined, reply: result.reply ? `${result.reply}\n\n${note}` : note, handoff: { ...inbox.visitorState(h.conversation), token: h.token } });
         }
         if (inbox.saysSolved(message) && !(result.actions || []).length) db.update("conversations", { id: conv.id }, { status: "resolved", resolvedAt: new Date().toISOString() });
-        return out(200, { ...result, cannotDo: undefined });
+        return out(200, { ...result, cannotDo: undefined, notFound: undefined });
       }
       if (req.method === "POST" && url.pathname === "/copilot/reset") { sessions.delete(db, sessionKey); inbox.endSession(db, { sessionId, userId: ctx.user.id }); return send(res, 200, { ok: true }); }
       send(res, 404, { error: "Not found" });
