@@ -1,8 +1,10 @@
 // Golden suite CLI (`npm run golden`): runs cases × runs sequentially against the real chat runtime, checks each run,
 // prints the table + per-set totals, writes tests/golden/results/<ts>.json and <ts>-failures.md; exit 0 only when green.
+// Each finished run is also appended to <ts>.partial.jsonl at once; a crash writes the runs so far (marked incomplete).
 // `--validate`: schema check only (never calls the model). Flags: --set, --case, --tag (e.g. docs), --runs, --provider, --min-pass, --delay.
 
 import { parseArgs } from "node:util";
+import { rmSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { loadCases } from "../tests/golden/load-cases.js";
 import { SETS, CASE_TARGET, TAGS } from "../tests/golden/schema.js";
@@ -56,6 +58,24 @@ let runner;
 const startedAt = new Date();
 const results = [];
 let provider;
+const report = await import("../tests/golden/report.js");
+const partial = report.partialPath(startedAt);
+const metaOf = (extra = {}) => ({ provider, runs: runsN, delayMs, minPass, set: args.set || null, case: args.case || null, tag: args.tag || null, startedAt: startedAt.toISOString(), finishedAt: new Date().toISOString(), ...extra });
+// A crash the runner can catch (e.g. an unhandled rejection in the in-process app) still writes the runs so far
+let finishing = false;
+const crashed = (e) => {
+  if (finishing) return;
+  finishing = true;
+  console.error(`Golden run crashed: ${e?.stack || e}`);
+  if (results.length) {
+    const summary = report.summarize(results);
+    const paths = report.writeResults(summary, results, metaOf({ incomplete: `crashed: ${String(e?.message || e).slice(0, 200)}` }), { now: startedAt });
+    console.log(report.formatTable(summary, { provider, runs: runsN, label: `${report.stamp(startedAt).label} (INCOMPLETE)`, paths }));
+  }
+  process.exit(1);
+};
+process.on("uncaughtException", crashed);
+process.on("unhandledRejection", crashed);
 try {
   const { loadGoldenEnv } = await import("../tests/golden/env.js");
   ({ provider } = await loadGoldenEnv({ provider: args.provider }));
@@ -76,19 +96,22 @@ try {
       }
       const check = checkRun(c, record);
       results.push({ case: c, run, record, check });
+      report.appendRun(partial, results.at(-1));
       console.error(`[${results.length}/${total}] ${c.id} run ${run}/${runsN} ${check.pass ? "PASS" : "FAIL"}${check.critical ? " CRITICAL" : ""}${check.reason ? ` · ${check.reason}` : ""}`);
     }
   }
 } catch (e) {
   await runner?.close().catch(() => {});
+  if (results.length) crashed(e);
   die(`Golden run refused/failed: ${e.message}`);
 }
 await runner.close().catch(() => {});
 
-const { summarize, exitCode, formatTable, writeResults, stamp } = await import("../tests/golden/report.js");
+finishing = true;
+const { summarize, exitCode, formatTable, writeResults, stamp } = report;
 const now = startedAt;
 const summary = summarize(results);
-const meta = { provider, runs: runsN, delayMs, minPass, set: args.set || null, case: args.case || null, tag: args.tag || null, startedAt: now.toISOString(), finishedAt: new Date().toISOString() };
-const paths = writeResults(summary, results, meta, { now });
+const paths = writeResults(summary, results, metaOf(), { now });
+rmSync(partial, { force: true }); // the full results are written: the progress file is no longer needed
 console.log(formatTable(summary, { provider, runs: runsN, label: stamp(now).label, paths }));
 process.exit(exitCode(summary, minPass));

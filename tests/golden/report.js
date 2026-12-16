@@ -1,7 +1,7 @@
 // Golden suite report: per-case and per-set summary of checked runs, the console table,
 // and the results files (tests/golden/results/<ts>.json + <ts>-failures.md). Pure except writeResults.
 
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, dirname, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { SETS } from "./schema.js";
@@ -79,7 +79,15 @@ export function writeResults(summary, runs, meta, { dir = RESULTS_DIR, now = new
   const body = { meta, summary, runs: runs.map((r, i) => ({ id: r.case.id, run: r.run ?? i + 1, pass: r.check.pass, critical: r.check.critical, reasons: r.check.reasons, record: r.record })) };
   writeFileSync(json, `${JSON.stringify(body, null, 2)}\n`);
   const failing = summary.cases.filter((c) => c.passed < c.runs);
-  const head = `# Golden failures · provider ${meta.provider} · ${meta.runs} run${meta.runs === 1 ? "" : "s"} · ${st.label}\n\n`;
+  const head = `# Golden failures · provider ${meta.provider} · ${meta.runs} run${meta.runs === 1 ? "" : "s"} · ${st.label}\n\n${meta.incomplete ? `**INCOMPLETE (${meta.incomplete}): ${runs.length} runs finished.**\n\n` : ""}`;
   writeFileSync(md, head + (failing.length ? failing.map(failureLine).join("\n") : "No failing cases.") + "\n");
   return { json: relative(ROOT, json), md: relative(ROOT, md) };
 }
+
+// Crash-safe progress: one JSON line per finished run, appended synchronously as it finishes (survives a hard kill).
+// The runner deletes the file after writing the full results; a leftover file is the record of an interrupted run.
+export const partialPath = (now = new Date(), dir = RESULTS_DIR) => { mkdirSync(dir, { recursive: true }); return join(dir, `${stamp(now).file}.partial.jsonl`); };
+export function appendRun(file, r) {
+  appendFileSync(file, `${JSON.stringify({ id: r.case.id, run: r.run, pass: r.check.pass, critical: r.check.critical, reasons: r.check.reasons, at: new Date().toISOString(), record: r.record })}\n`);
+}
+export const readPartial = (file) => readFileSync(file, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));

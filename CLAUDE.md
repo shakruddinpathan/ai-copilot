@@ -63,7 +63,7 @@
 - Dev: `npm start` (http://localhost:3000); Vercel-like: `vercel dev`
 - Build: `npm run build` (`node --check` on all files)
 - Test: `npm test` (`node --test "test/**/*.test.js"`, Node from `.nvmrc`); live model: `npm run test:e2e`
-- Golden suite: `npm run golden` (3 runs, real model, `.env.golden`; sets openapi (DC cases, `golden-openapi-co` on the OpenAPI mock), flat-mcp, discovery-mock, onboarding = ON cases on companies built only through the wizard's HTTP routes, `resetViaWizard`); `-- --runs 1` for a quick check; `-- --validate` (schema only, no model); `npm run selftest` (golden checks/report + flat and discovery mocks, both layouts, OpenAPI mock)
+- Golden suite: `npm run golden` (3 runs, real model, `.env.golden`; sets openapi (DC cases, `golden-openapi-co` on the OpenAPI mock), flat-mcp, discovery-mock, onboarding = ON cases on companies built only through the wizard's HTTP routes, `resetViaWizard`); `-- --runs 1` for a quick check; each finished run is appended at once to `tests/golden/results/<ts>.partial.jsonl` and a crash still writes the runs so far (marked incomplete); `-- --validate` (schema only, no model); `npm run selftest` (golden checks/report + flat and discovery mocks, both layouts, OpenAPI mock)
 - Git hooks: `npm run hooks:install` once per clone (sets `core.hooksPath` to `.githooks/`); `pre-push` runs `npm test` + `npm run golden -- --validate`. Bypass only in an emergency with `git push --no-verify` (CI runs the same checks).
 - CI: `.github/workflows/ci.yml` on every push and PR: `npm ci`, `npm test`, golden `--validate`, golden checks/report self-tests, flat mock + discovery mock (search, catalog) self-tests; any failure fails the build. No secrets, no model calls.
 - Release: follow `RELEASE.md`.

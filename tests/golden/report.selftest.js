@@ -2,10 +2,10 @@
 // Run: node tests/golden/report.selftest.js
 
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { summarize, exitCode, formatTable, failureLine, writeResults } from "./report.js";
+import { summarize, exitCode, formatTable, failureLine, writeResults, partialPath, appendRun, readPartial } from "./report.js";
 
 const c = (id, set, title) => ({ id, set, title });
 const ok = { pass: true, critical: false, reason: null, reasons: [] };
@@ -62,6 +62,23 @@ try {
   assert.equal(json.summary.total.passed, 6);
 } finally {
   rmSync(dir, { recursive: true, force: true });
+}
+
+// Each finished run is appended at once (a crash keeps the runs so far); an incomplete report says so
+const pdir = mkdtempSync(join(tmpdir(), "golden-partial-"));
+try {
+  const file = partialPath(new Date(2026, 11, 9, 21, 40, 7), pdir);
+  assert.ok(file.endsWith("2026-12-09T21-40.partial.jsonl"));
+  for (const r of runs.slice(0, 4)) appendRun(file, r);
+  const back = readPartial(file);
+  assert.deepEqual(back.map((r) => [r.id, r.run, r.pass]), [["DC-01", 1, true], ["DC-01", 2, true], ["DC-01", 3, true], ["DC-07", 1, false]]);
+  assert.deepEqual(back[3].reasons, ["wrote before asking amount"]);
+  const p = writeResults(summarize(runs.slice(0, 4)), runs.slice(0, 4), { provider: "groq", runs: 3, incomplete: "crashed: boom" }, { dir: pdir, now: new Date(2026, 11, 9, 21, 40, 7) });
+  assert.equal(JSON.parse(readFileSync(join(pdir, "2026-12-09T21-40.json"), "utf8")).meta.incomplete, "crashed: boom");
+  assert.match(readFileSync(join(pdir, "2026-12-09T21-40-failures.md"), "utf8"), /INCOMPLETE \(crashed: boom\): 4 runs finished/);
+  assert.ok(p.json && existsSync(file));
+} finally {
+  rmSync(pdir, { recursive: true, force: true });
 }
 
 console.log("report selftest OK");
