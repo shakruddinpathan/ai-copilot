@@ -2,7 +2,7 @@
 // an action nothing can do → can't-do + handoff summary; an unusable intent reply → the word-based checks are used.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { handleMessage, CANNOT_DO } from "../lib/copilot/agent.js";
+import { handleMessage, CANNOT_DO, confirmDecision } from "../lib/copilot/agent.js";
 import { parseIntent, apiCandidates, IntentError } from "../lib/copilot/intent.js";
 
 const CANDS = [
@@ -140,4 +140,23 @@ test("a pending confirmation: yes/no words (English + Hinglish) at any length ar
   // No pending confirmation: "Cancel my subscription now" is a request (can't-do with its own summary), not a reply
   const fresh = await handleMessage({ session: { history: [] }, message: "Cancel my subscription now", ctx: ctxOf({ mcp: fakeMcp(), intent: { is_action_request: true, best_capability_id: null, confidence: 0.9 }, model: async () => ({ content: "I'm not sure about that." }) }) });
   assert.deepEqual(fresh.cannotDo, { summary: "Cancel my subscription now" });
+});
+
+test("confirmation words: trailing 'na' after a yes is 'please', 'ji' is politeness, yes + no together is unclear", () => {
+  const cases = {
+    yes: ["kar do na", "haan kar do na please", "ji", "ji haan", "haan ji", "ok confirm kar do", "yes go ahead please", "theek hai kar do na"],
+    no: ["ji nahi", "nahi ji", "na", "na na", "mat karo yaar", "nahi rehne do", "Cancel my subscription now", "no, leave it for now please"],
+    unclear: ["haan nahi pata", "yes, no wait", "ok mat karo", "haan, cancel it"],
+  };
+  for (const [want, list] of Object.entries(cases)) for (const m of list) assert.equal(confirmDecision(m), want, m);
+  for (const m of ["Show me the unpaid invoices, ok?", "what is this?", ""]) assert.equal(confirmDecision(m), null, m);
+});
+
+test("an unclear reply to a pending confirmation asks once more and keeps the action (neither run nor dropped)", async () => {
+  const session = { history: [], pending: { kind: "mcp", toolName: "mark_invoice_paid", summary: "Mark INV-1001 as paid?", entity: null, actionName: "mark_invoice_paid", recordId: null, args: {} } };
+  let modelRan = false;
+  const out = await handleMessage({ session, message: "haan nahi pata", ctx: ctxOf({ mcp: { ...fakeMcp(), logCancel: () => assert.fail("not cancelled") }, intent: {}, model: async () => { modelRan = true; return { content: "x" }; } }) });
+  assert.equal(out.reply, "Confirm? yes/no"); assert.ok(session.pending, "still pending"); assert.equal(out.pending, session.pending); assert.equal(modelRan, false);
+  const yes = await handleMessage({ session, message: "kar do na", ctx: ctxOf({ mcp: fakeMcp(), intent: {} }) });
+  assert.equal(yes.reply, "Please press Confirm to go ahead, or Cancel.", "then a clear yes counts");
 });
