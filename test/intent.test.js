@@ -93,7 +93,7 @@ test("real MCP runtime: a role-limited tool is a deny candidate; the reply uses 
   assert.equal(rows.toolCalls.at(-1).status, "denied");
 });
 
-test("a new request that starts with cancel / stop / no / ok is still checked (intent, can't-do); only a short yes/no reply skips it", async () => {
+test("a message that starts with cancel / stop / no / ok is a new request when nothing is pending (intent, can't-do)", async () => {
   const notSure = async () => ({ content: "I'm not sure about that." });
   // Intent check runs: an action nothing can do → can't-do with THIS request as the summary
   let intentCalls = 0;
@@ -106,12 +106,38 @@ test("a new request that starts with cancel / stop / no / ok is still checked (i
   // Intent call fails: the word fallback judges THIS message, not the previous request
   const out = await handleMessage({ session: { history: [], lastRequest: "show unpaid invoices" }, message: "Stop the payroll run for November", ctx: ctx("not json") });
   assert.deepEqual(out.cannotDo, { summary: "Stop the payroll run for November" });
-  // Short replies are not new requests: no intent call, lastRequest kept
+  // Nothing pending: a short "no" / "ok thanks" is an ordinary message too (intent check, becomes lastRequest)
   intentCalls = 0;
-  for (const message of ["no", "ok thanks", "yes please do"]) {
+  for (const message of ["no", "ok thanks"]) {
     const session = { history: [], lastRequest: "show unpaid invoices" };
     await handleMessage({ session, message, ctx: ctx({ is_action_request: false, best_capability_id: null, confidence: 0.9 }) });
-    assert.equal(session.lastRequest, "show unpaid invoices", message);
+    assert.equal(session.lastRequest, message, message);
   }
-  assert.equal(intentCalls, 0);
+  assert.equal(intentCalls, 2);
+});
+
+test("a pending confirmation: yes/no words (English + Hinglish) at any length are the reply; anything else is a new request", async () => {
+  const pending = () => ({ kind: "mcp", toolName: "mark_invoice_paid", summary: "Mark INV-1001 as paid?", entity: null, actionName: "mark_invoice_paid", recordId: null, args: {} });
+  const run = async (message) => {
+    const session = { history: [], pending: pending(), lastRequest: "mark INV-1001 paid" };
+    const mcp = { ...fakeMcp(), logCancel: () => {} };
+    let intentRan = false;
+    const out = await handleMessage({ session, message, ctx: { ...ctxOf({ mcp, intent: { is_action_request: true, best_capability_id: null, confidence: 0.9 } }), intentModel: async () => { intentRan = true; return { content: JSON.stringify({ is_action_request: true, best_capability_id: null, confidence: 0.9 }) }; } } });
+    return { out, session, intentRan };
+  };
+  for (const message of ["yes", "yes go ahead please", "haan bhai kar do", "ok confirm kar do", "Haan ji, theek hai", "theek hai kar do"]) {
+    const { out, session } = await run(message);
+    assert.equal(out.reply, "Please press Confirm to go ahead, or Cancel.", `${message} → yes (an MCP write still needs the button)`);
+    assert.ok(session.pending, message);
+  }
+  for (const message of ["no", "nahi rehne do", "mat karo yaar", "Cancel my subscription now", "no, leave it for now please"]) {
+    const { out, session } = await run(message);
+    assert.equal(out.reply, "Cancelled. Nothing was changed.", `${message} → no`); assert.equal(session.pending, null);
+  }
+  // Not a yes/no: the pending action is dropped (never run) and the message is handled as a new request
+  const { out, session, intentRan } = await run("Show me the unpaid invoices");
+  assert.equal(session.pending, null); assert.equal(intentRan, true); assert.notEqual(out.reply, "Please press Confirm to go ahead, or Cancel.");
+  // No pending confirmation: "Cancel my subscription now" is a request (can't-do with its own summary), not a reply
+  const fresh = await handleMessage({ session: { history: [] }, message: "Cancel my subscription now", ctx: ctxOf({ mcp: fakeMcp(), intent: { is_action_request: true, best_capability_id: null, confidence: 0.9 }, model: async () => ({ content: "I'm not sure about that." }) }) });
+  assert.deepEqual(fresh.cannotDo, { summary: "Cancel my subscription now" });
 });
