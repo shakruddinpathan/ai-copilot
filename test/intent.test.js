@@ -92,3 +92,26 @@ test("real MCP runtime: a role-limited tool is a deny candidate; the reply uses 
   assert.equal(rt.denyCapability(denied).reply, "You don't have permission to update invoice status. Ask an admin on your team if you need this.");
   assert.equal(rows.toolCalls.at(-1).status, "denied");
 });
+
+test("a new request that starts with cancel / stop / no / ok is still checked (intent, can't-do); only a short yes/no reply skips it", async () => {
+  const notSure = async () => ({ content: "I'm not sure about that." });
+  // Intent check runs: an action nothing can do → can't-do with THIS request as the summary
+  let intentCalls = 0;
+  const ctx = (intent) => { const c = ctxOf({ mcp: fakeMcp(), intent, model: notSure }); const im = c.intentModel; c.intentModel = async (...a) => { intentCalls++; return im(...a); }; return c; };
+  for (const message of ["Cancel my subscription now", "Stop the payroll run for November", "No, export them all to Excel instead"]) {
+    const out = await handleMessage({ session: { history: [], lastRequest: "show unpaid invoices" }, message, ctx: ctx({ is_action_request: true, best_capability_id: null, confidence: 0.9 }) });
+    assert.deepEqual(out.cannotDo, { summary: message }, message);
+  }
+  assert.equal(intentCalls, 3);
+  // Intent call fails: the word fallback judges THIS message, not the previous request
+  const out = await handleMessage({ session: { history: [], lastRequest: "show unpaid invoices" }, message: "Stop the payroll run for November", ctx: ctx("not json") });
+  assert.deepEqual(out.cannotDo, { summary: "Stop the payroll run for November" });
+  // Short replies are not new requests: no intent call, lastRequest kept
+  intentCalls = 0;
+  for (const message of ["no", "ok thanks", "yes please do"]) {
+    const session = { history: [], lastRequest: "show unpaid invoices" };
+    await handleMessage({ session, message, ctx: ctx({ is_action_request: false, best_capability_id: null, confidence: 0.9 }) });
+    assert.equal(session.lastRequest, "show unpaid invoices", message);
+  }
+  assert.equal(intentCalls, 0);
+});
