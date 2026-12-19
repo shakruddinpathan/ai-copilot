@@ -135,3 +135,72 @@ test("anonymous intent calls: per-visitor limit and daily company cap; past them
   // visitor 1: 2 calls (3rd over its limit, not counted for the company); visitor 2: 1 call, then the company cap (3)
   assert.equal(intentCalls, 3);
 });
+
+// ---- How-to override (DC-14): a how-to question the intent call tagged "action" is answered from the docs, with an offer ----
+test("how-to override: intent 'action' on a how-to question → docs answer (read tools) + offer; a yes runs the normal action path", async () => {
+  const session = { history: [] }, sent = [], intentQueries = [];
+  let intentReply = { kind: "action", is_action_request: true, best_capability_id: "api:contacts.create", confidence: 0.9 };
+  const ctx = ctxOf({ model: async (_m, tools) => { sent.push(tools.map((t) => t.function.name)); return { content: "Open Contacts and click New [1]." }; } });
+  ctx.intentModel = async (messages) => { intentQueries.push(messages[1].content.split("Latest message: ")[1]); return { content: intentJson(intentReply) }; };
+  const a = await handleMessage({ session, message: "टीम में नया सदस्य कैसे जोड़ें?", ctx });
+  assert.equal(a.reply, "Open Contacts and click New [1].\n\nक्या मैं यह आपके लिए कर दूँ?", "offer in the user's language (Devanagari → hi)");
+  assert.ok(!sent[0].includes("create_record"), "answered as a question: read tools only");
+  assert.equal(session.offer.request, "टीम में नया सदस्य कैसे जोड़ें?");
+  // "haan kar do": the original request goes through intent (forced to an action) with every tool
+  const b = await handleMessage({ session, message: "haan kar do", ctx });
+  assert.match(intentQueries[1], /टीम में नया सदस्य कैसे जोड़ें\?/);
+  assert.ok(sent[1].includes("create_record"), "a yes gets the action tools (create pauses for confirmation as usual)");
+  assert.equal(b.reply, "Open Contacts and click New [1].", "no second offer"); assert.equal(session.offer, null);
+  // Offer accepted, but the role may not do it: the normal role check refuses before the model runs
+  sent.length = 0;
+  await handleMessage({ session, message: "How do I create a contact?", ctx });
+  intentReply = { kind: "action", is_action_request: true, best_capability_id: "api:contacts.delete", confidence: 0.9 };
+  const c = await handleMessage({ session, message: "yes please", ctx });
+  assert.equal(c.denied, true); assert.match(c.reply, /^You don't have permission to delete contact/); assert.equal(sent.length, 1, "model not run for the refused action");
+  // A no drops the offer
+  intentReply = { kind: "action", is_action_request: true, best_capability_id: "api:contacts.create", confidence: 0.9 };
+  await handleMessage({ session, message: "How do I create a contact?", ctx });
+  const d = await handleMessage({ session, message: "nahi rehne do", ctx });
+  assert.equal(d.reply, "Okay."); assert.equal(session.offer, null);
+});
+
+test("how-to override: no offer when the role may not do it (role note instead), and never for a real request", async () => {
+  const session = { history: [] };
+  const ctx = ctxOf({ intent: { kind: "action", is_action_request: true, best_capability_id: "api:contacts.delete", confidence: 0.9 } });
+  const a = await handleMessage({ session, message: "How do I delete a contact?", ctx });
+  assert.match(a.reply, /Note: your role \(agent\) can't delete contact/); assert.doesNotMatch(a.reply, /Want me to do this/); assert.equal(session.offer, undefined);
+  const r = await handleMessage({ session: { history: [] }, message: "Delete contact Ravi", ctx });
+  assert.equal(r.denied, true, "a request (not how-to) is still refused");
+});
+
+test("intent language follows the script: Devanagari → hi; 'hi' for Roman text → hinglish", async () => {
+  const ask = (language, message) => checkIntent({ model: async () => ({ content: intentJson({ kind: "question", language }) }), message, candidates: CANDS });
+  assert.equal((await ask("hi", "Refund kaise milta hai?")).language, "hinglish");
+  assert.equal((await ask("en", "टीम में नया सदस्य कैसे जोड़ें?")).language, "hi");
+  assert.equal((await ask("en", "How do I export?")).language, "en");
+});
+
+test("the offer is in the user's language (fixed text) and expires after the next message or 5 minutes", async () => {
+  const intentQueries = [];
+  const mk = (language) => { const c = ctxOf({}); c.intentModel = async (messages) => { intentQueries.push(messages[1].content.split("Latest message: ")[1]); return { content: intentJson({ kind: "action", is_action_request: true, best_capability_id: "api:contacts.create", confidence: 0.9, language }) }; }; return c; };
+  for (const [language, message, line] of [["en", "How do I create a contact?", "Want me to do this for you?"], ["hi", "संपर्क कैसे बनाएं?", "क्या मैं यह आपके लिए कर दूँ?"], ["hinglish", "contact kaise banaye?", "Kya main yeh aapke liye kar doon?"]]) {
+    const out = await handleMessage({ session: { history: [] }, message, ctx: mk(language) });
+    assert.ok(out.reply.endsWith(`\n\n${line}`), `${language}: ${out.reply}`);
+  }
+  // 5 minutes later "haan" is a new message: the old request is not run
+  const session = { history: [] };
+  await handleMessage({ session, message: "How do I create a contact?", ctx: mk("en") });
+  assert.ok(session.offer.expiresAt > Date.now());
+  session.offer.expiresAt = Date.now() - 1;
+  intentQueries.length = 0;
+  await handleMessage({ session, message: "haan", ctx: mk("hinglish") });
+  assert.deepEqual(intentQueries, ["haan"]); assert.equal(session.offer, null);
+  // Another message in between: the offer is gone, a later "haan" does not run the old request
+  const s2 = { history: [] };
+  await handleMessage({ session: s2, message: "How do I create a contact?", ctx: mk("en") });
+  intentQueries.length = 0;
+  await handleMessage({ session: s2, message: "show my contacts", ctx: mk("en") });
+  assert.equal(s2.offer, null, "the next message ends the offer");
+  await handleMessage({ session: s2, message: "haan", ctx: mk("hinglish") });
+  assert.ok(!intentQueries.some((q) => /create a contact/.test(q)), JSON.stringify(intentQueries));
+});
