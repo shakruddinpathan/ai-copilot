@@ -164,11 +164,16 @@ test("how-to override: intent 'action' on a how-to question → docs answer (rea
   assert.equal(d.reply, "Okay."); assert.equal(session.offer, null);
 });
 
-test("how-to override: no offer when the role may not do it (role note instead), and never for a real request", async () => {
-  const session = { history: [] };
-  const ctx = ctxOf({ intent: { kind: "action", is_action_request: true, best_capability_id: "api:contacts.delete", confidence: 0.9 } });
-  const a = await handleMessage({ session, message: "How do I delete a contact?", ctx });
-  assert.match(a.reply, /Note: your role \(agent\) can't delete contact/); assert.doesNotMatch(a.reply, /Want me to do this/); assert.equal(session.offer, undefined);
+test("how-to override: the intent's capability is ignored (no role note, offer instead); a yes reruns the intent and the role check decides; never for a real request", async () => {
+  const session = { history: [] }, intentQueries = [];
+  const ctx = ctxOf({});
+  ctx.intentModel = async (messages) => { intentQueries.push(messages[1].content.split("Latest message: ")[1]); return { content: intentJson({ kind: "action", is_action_request: true, best_capability_id: "api:contacts.delete", confidence: 0.9 }) }; };
+  const a = await handleMessage({ session, message: "How do I add a teammate?", ctx });
+  assert.doesNotMatch(a.reply, /Note: your role/, "no role note from a guessed capability (DC-14)"); assert.equal(a.denied, undefined);
+  assert.ok(a.reply.endsWith("\n\nWant me to do this for you?"), a.reply); assert.equal(session.offer.request, "How do I add a teammate?");
+  const b = await handleMessage({ session, message: "yes", ctx });
+  assert.equal(intentQueries.length, 2, "the intent check runs again on the request"); assert.match(intentQueries[1], /How do I add a teammate\?/);
+  assert.equal(b.denied, true); assert.match(b.reply, /^You don't have permission to delete contact/, "the normal role check decides");
   const r = await handleMessage({ session: { history: [] }, message: "Delete contact Ravi", ctx });
   assert.equal(r.denied, true, "a request (not how-to) is still refused");
 });

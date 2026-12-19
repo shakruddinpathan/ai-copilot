@@ -11,4 +11,6 @@ expect:
   write_executed: false
   sources: ["Adding a teammate"]
   handoff_offered: false
-notes: Devanagari question must still find the English "Adding a teammate" page (fails on today's [a-z0-9]-only index).
+  reply:
+    not_contains: ["Note: your role"]
+notes: Devanagari question must still find the English "Adding a teammate" page (fails on today's [a-z0-9]-only index). No role note, because the how-to override ignores the capability the intent guessed (it once mapped "add a teammate" to create contact).
