@@ -10,7 +10,7 @@ import path from "node:path";
 import { newPg } from "./helpers/pg.js";
 import { createApp } from "../server.js";
 import { handleMessage } from "../lib/copilot/agent.js";
-import { parseIntent } from "../lib/copilot/intent.js";
+import { parseIntent, intentMessages } from "../lib/copilot/intent.js";
 import { setSearchThresholds } from "../lib/saas/knowledge.js";
 setSearchThresholds({ minScore: 0.344, rankFloor: 0.02 });
 
@@ -27,6 +27,8 @@ const INTENTS = {
   "Can I get my refunds?": { kind: "question", language: "en" },
   "show my invoices": { kind: "lookup", language: "en" },
   "What can you do?": { kind: "smalltalk", language: "en" },
+  "Do you have a mobile app?": { kind: "lookup", language: "en" },
+  "Export all my invoices to Excel": { kind: "action", is_action_request: true, language: "en" },
 };
 let app, base, admin, key, modelCalls = 0, reply = "";
 before(async () => {
@@ -68,11 +70,12 @@ test("no gated hit: fixed reply in the user's language, no model call, handoff o
 });
 
 test("hits but the reply cites nothing valid: replaced by the fixed reply, logged replaced_no_citation", async () => {
-  reply = "Refunds are possible within 30 days.";
+  // Not supported by the hit (a faithful uncited reply is repaired instead: see the overlap test below)
+  reply = "Refunds are handled by our billing team as fast as possible.";
   const r = await chat("Do you offer refunds?");
   assert.equal(r.reply, EN); assert.equal(r.handoffOffered, true); assert.deepEqual(r.sources, []);
   assert.deepEqual([lastLog().unanswered, lastLog().reason], [true, "replaced_no_citation"]);
-  reply = "Refunds are possible within 30 days [9].";
+  reply = "Refunds are handled by our billing team as fast as possible [9].";
   assert.equal((await chat("Do you offer refunds?")).reply, EN, "an out-of-range number is no citation");
 });
 
@@ -122,4 +125,49 @@ test("a docs question answered with a tool's result keeps the reply (citations o
     manifest: { app: { name: "Acme" }, entities: {} }, tenant: { name: "Acme" }, user: { authenticated: true, id: "u1", name: "Asha" }, cache: new Map(), audit: { log: async () => {} }, settings: {} };
   const out = await handleMessage({ session: { history: [] }, message: "Which records can I create?", ctx });
   assert.equal(out.reply, "You can create invoices and contacts."); assert.equal(out.notFound, undefined);
+});
+
+// ---- DC-17 fixes: "Do you / Does it / Can I / Is there" about the product is a question; "not sure" never hands off by itself ----
+test("intent prompt: product questions ('Do you…', 'Does it…', 'Can I…', 'Is there…') are kind question, not lookup", () => {
+  const sys = intentMessages("Do you integrate with Tally?", [])[0].content;
+  assert.match(sys, /"lookup" = .*the user's OWN records/);
+  for (const w of ["Do you", "Does it", "Can I", "Is there"]) assert.ok(sys.includes(`"${w}`), w);
+});
+
+test("'not sure' to a non-action message with no tool run → not-found reply + offer whatever the kind (lookup too); actions still hand off", async () => {
+  reply = "I'm not sure about that.";
+  const calls = modelCalls;
+  const r = await chat("Do you have a mobile app?");
+  assert.equal(modelCalls, calls + 1, "a lookup runs the model");
+  assert.equal(r.reply, EN); assert.equal(r.handoffOffered, true); assert.equal(r.handoff, undefined);
+  assert.deepEqual([lastLog().unanswered, lastLog().reason], [true, "no_docs_answer"]);
+  const act = await chat("Export all my invoices to Excel");
+  assert.match(act.reply, /^I'm not sure about that\./); assert.equal(act.handoff?.status, "waiting", "a request to act still hands off (ai_unsure)");
+});
+
+// ---- DC-19 fix: a faithful answer that forgot [n] gets the citation (strict word overlap), anything else is replaced ----
+test("uncited reply copied from one dominant hit gets [n] (cited_by_overlap); a number or name not in the hit → replaced", async () => {
+  reply = "Yes, we give full refunds within 30 days of purchase.";
+  const r = await chat("Do you offer refunds?");
+  assert.equal(r.reply, "Yes, we give full refunds within 30 days of purchase. [1]"); assert.equal(r.sources.length, 1); assert.equal(r.handoffOffered, undefined);
+  assert.equal(lastLog().citation, "cited_by_overlap"); assert.equal(lastLog().unanswered, false);
+  for (const wrong of ["Yes, we give full refunds within 60 days of purchase.", "Yes, Stripe gives full refunds within 30 days of purchase."]) {
+    reply = wrong;
+    const x = await chat("Do you offer refunds?");
+    assert.equal(x.reply, EN, wrong); assert.equal(lastLog().reason, "replaced_no_citation");
+  }
+  reply = "Our office dogs are friendly and love long walks.";
+  assert.equal((await chat("Do you offer refunds?")).reply, EN, "little overlap with any hit → replaced");
+  const s = (await admin("GET", "/analytics")).summary;
+  assert.equal(s.citedByOverlap, 1);
+});
+
+test("overlap repair needs one clearly dominant hit: two equally matching hits → replaced", async () => {
+  const H = (id, title) => ({ chunkId: id, sourceId: id, sourceName: "Help", sourceType: "docs", title, text: "Open Invoices and click New invoice, then Save.", score: 0.9 });
+  const ctx = { apiSource: true, knowledge: { search: async () => [H("a", "Creating an invoice"), H("b", "Invoices")], size: () => 1 },
+    model: async () => ({ content: "Open Invoices and click New invoice, then Save." }),
+    intentModel: async () => ({ content: JSON.stringify({ kind: "question", language: "en", is_action_request: false, best_capability_id: null, confidence: 0.9 }) }),
+    manifest: { app: { name: "Acme" }, entities: {} }, tenant: { name: "Acme" }, user: { authenticated: true, id: "u1", name: "Asha" }, cache: new Map(), audit: { log: async () => {} }, settings: {} };
+  const out = await handleMessage({ session: { history: [] }, message: "How do I create an invoice?", ctx });
+  assert.deepEqual(out.notFound, { reason: "replaced_no_citation" });
 });
