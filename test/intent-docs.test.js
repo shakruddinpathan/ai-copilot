@@ -118,7 +118,7 @@ test("anonymous intent calls: per-visitor limit and daily company cap; past them
   process.env.TRUST_PROXY = "1"; // read the visitor IP from X-Forwarded-For (this test process only)
   let intentCalls = 0;
   const intentModel = async () => { intentCalls++; return { content: intentJson({ kind: "question", search_query_en: "refund policy" }) }; };
-  const model = async (messages) => ({ content: /^\[1\] /m.test(messages[0].content) ? "Full refunds within 30 days [1]." : "I'm not sure about that." });
+  const model = async (messages) => ({ content: /^\[1\] /m.test(messages[1].content) ? "Full refunds within 30 days [1]." : "I'm not sure about that." });
   app = await createApp({ pgClient: newPg(), model, intentModel, dataDir: await mkdtemp(path.join(tmpdir(), "intent-docs-")),
     rateLimits: { chatPerClient: { limit: 1000, windowMs: 60_000 }, anonIntentPerVisitor: { limit: 2, windowMs: 3_600_000 }, anonIntentPerCompanyDay: { limit: 3, windowMs: 86_400_000 } } });
   const base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;

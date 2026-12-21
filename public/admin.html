@@ -1788,7 +1788,7 @@ async function previewSend() {
 // ---- Inbox ----
 const IB_FILTERS = [["open", "Open"], ["waiting", "Waiting for human"], ["resolved", "AI resolved"], ["closed", "Closed"], ["all", "All"]];
 const IB_STATUS = { open: "AI handling", waiting: "Waiting for human", human: "With a human", resolved: "AI resolved", closed: "Closed" };
-const REASONS = { user_asked: "User asked for a human", user_upset: "User seemed upset", ai_unsure: "AI wasn't sure", ai_failed: "AI couldn't complete it", ai_cannot_do: "No action can do it" };
+const REASONS = { user_asked: "User asked for a human", user_upset: "User seemed upset", ai_unsure: "AI wasn't sure", ai_failed: "AI couldn't complete it", ai_cannot_do: "No action can do it", no_docs_answer: "Docs didn't answer it" };
 const ib = { filter: "waiting", mine: false, q: "", id: null, team: [], me: null, data: null, mode: "reply", es: null, t: null };
 
 async function renderInbox(convId) {

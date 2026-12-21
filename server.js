@@ -12,7 +12,7 @@ import { logAiConfig } from "./lib/ai/provider.js";
 import { createHttp } from "./lib/copilot/records.js";
 import { getCurrentUser, hostHeaders, allowedCapabilities } from "./lib/copilot/permissions.js";
 import { actionPhrase } from "./lib/copilot/intent.js";
-import { handleMessage, defaultModel } from "./lib/copilot/agent.js";
+import { handleMessage, defaultModel, handoffSummary } from "./lib/copilot/agent.js";
 import { capabilitiesFor } from "./lib/copilot/tools.js";
 import { createTenantAuditLog } from "./lib/copilot/audit.js";
 import { resolveApiKey, resolveSession, readCookie, SESSION_COOKIE } from "./lib/saas/auth.js";
@@ -351,6 +351,29 @@ export async function createApp({ port = Number(process.env.PORT || 3000), model
         }
         if (inbox.saysSolved(message) && !(result.actions || []).length) db.update("conversations", { id: conv.id }, { status: "resolved", resolvedAt: new Date().toISOString() });
         return out(200, { ...result, cannotDo: undefined, notFound: undefined, citedByOverlap: undefined });
+      }
+      // Talk to a person (the widget's button under an offer): the reason and summary come from the offer the server
+      // stored on the session (≤ 30 min old), never from the client; no offer → a normal user_asked handoff.
+      // Anonymous visitors: capped per visitor and per company, since every handoff emails the team
+      if (req.method === "POST" && url.pathname === "/copilot/handoff") {
+        const st = ctx.settings;
+        if (st.handoffEnabled === false) return send(res, 409, { error: "Talking to a person isn't available here." });
+        const conv = inbox.ensureConversation(db, { sessionId, user: ctx.user, isTest: !!ctx.user.isTest });
+        const agentOf = (c) => (c.assigneeId ? db.get("admins", { id: c.assigneeId }) : null);
+        if (conv.status === "waiting" || conv.status === "human") return send(res, 200, { reply: null, handoff: inbox.visitorState(conv, agentOf(conv)) });
+        if (!ctx.user.authenticated) {
+          const ok = (await limit([["anonHandoffPerVisitor", `${db.tenantId}:${ip}`]])).ok && (await limit([["anonHandoffPerCompanyDay", db.tenantId]])).ok;
+          if (!ok) return send(res, 429, { error: "Our team has been notified recently. Please try again later." });
+        }
+        const offer = session.handoffOffer && Date.now() - session.handoffOffer.at < 30 * 60_000 ? session.handoffOffer : null;
+        session.handoffOffer = null; session.pending = null;
+        sessions.save(db, sessionKey, session);
+        inbox.addMessage(db, hub, conv, { role: "user", text: "I'd like to talk to a person" });
+        const h = await inbox.handoff(db, hub, conv, { reason: offer?.reason || "user_asked", mailer, adminUrl: publicUrl || `${proto}://${req.headers.host}`, settings: st, summary: offer ? handoffSummary(offer) : null });
+        if (h.email) background(h.email);
+        const note = training.handoffNote(ctx.training, st);
+        inbox.addMessage(db, hub, h.conversation, { role: "ai", text: note, authorName: st.assistantName });
+        return send(res, 200, { reply: note, handoff: { ...inbox.visitorState(h.conversation), ...(h.token && { token: h.token }) } });
       }
       if (req.method === "POST" && url.pathname === "/copilot/reset") { sessions.delete(db, sessionKey); inbox.endSession(db, { sessionId, userId: ctx.user.id }); return send(res, 200, { ok: true }); }
       send(res, 404, { error: "Not found" });

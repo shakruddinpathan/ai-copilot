@@ -500,9 +500,11 @@
         list.className = "srcs";
         list.append("Source" + (m.sources.length > 1 ? "s" : "") + ": ");
         m.sources.forEach((s, i) => {
-          const a = document.createElement(s.url && /^https?:/i.test(s.url) ? "a" : "span");
-          if (a.tagName === "A") { a.href = s.url; a.target = "_blank"; a.rel = "noopener noreferrer"; }
-          a.textContent = s.title || s.sourceName;
+          // Pages link (new tab); files show their name and section, Q&A its name, both without a link
+          const link = s.url && /^https?:/i.test(s.url) && s.sourceType !== "file" && s.sourceType !== "qa";
+          const a = document.createElement(link ? "a" : "span");
+          if (link) { a.href = s.url; a.target = "_blank"; a.rel = "noopener noreferrer"; }
+          a.textContent = s.fileName ? s.fileName + (s.section ? " › " + s.section : "") : s.title || s.sourceName;
           list.append(...(i ? [", ", a] : [a]));
         });
         el.insertBefore(list, el.lastChild);
@@ -554,9 +556,24 @@
       d.className = "chips inline confirm";
       d.innerHTML = `<button type="button" class="chip primary"><span>Talk to a person</span></button><button type="button" class="chip"><span>No thanks</span></button>`;
       const [yes, no] = d.querySelectorAll("button");
-      yes.onclick = () => this.send("I'd like to talk to a person");
+      yes.onclick = () => { d.remove(); this.talkToPerson(); };
       no.onclick = () => d.remove();
       this.$body.appendChild(d); this.scrollDown();
+    }
+
+    // Talk to a person: the server decides the reason from the offer it made (no_docs_answer, ai_failed…);
+    // if that call fails, ask for a person in the chat instead
+    async talkToPerson() {
+      if (this.busy) return;
+      this.busy = true;
+      let data = null, status = 0;
+      try { const r = await fetch(this.opts.endpoint + "/handoff", { method: "POST", headers: this.headers(), body: JSON.stringify({ sessionId: this.sessionId }) }); status = r.status; data = await r.json(); } catch {}
+      this.busy = false;
+      if (!data?.handoff && status !== 429 && status !== 409) return this.send("I'd like to talk to a person");
+      this.push({ role: "user", text: "I'd like to talk to a person" });
+      if (!data?.handoff) return this.push({ role: "ai", text: data?.error || "Sorry, that isn't available right now.", error: true });
+      if (data.reply) this.push({ role: "ai", text: data.reply });
+      if (data.handoff.token) { this.setHandoff({ conversationId: data.handoff.conversationId, token: data.handoff.token, status: data.handoff.status, since: new Date().toISOString(), seen: [] }); this.follow(); }
     }
 
     async send(text, confirm) {
@@ -595,7 +612,7 @@
         // Raw tool calls only in debug mode (enabled by the company's admin)
         for (const a of data.debug?.actions || []) this.push({ type: "action", ok: a.ok, text: `${a.tool}(${JSON.stringify(a.args)})${a.ok ? "" : " → " + (a.error || "not allowed")}` });
         if (data.queued) { if (data.handoff && this.handoff) this.setHandoff({ ...this.handoff, ...data.handoff }); return; }
-        this.push({ role: "ai", text: data.reply || "(Empty response)", sources: (data.sources || []).slice(0, 4).map(({ title, url, sourceName }) => ({ title, url, sourceName })) });
+        this.push({ role: "ai", text: data.reply || "(Empty response)", sources: (data.sources || []).slice(0, 4).map(({ title, url, sourceName, section, fileName, sourceType }) => ({ title, url, sourceName, section, fileName, sourceType })) });
         if (data.pending) this.confirmChips(data.pending);
         if (data.handoffOffered && !data.handoff) this.handoffChip();
         if (data.handoff?.token) { this.setHandoff({ conversationId: data.handoff.conversationId, token: data.handoff.token, status: data.handoff.status, since: new Date().toISOString(), seen: [] }); this.follow(); }
