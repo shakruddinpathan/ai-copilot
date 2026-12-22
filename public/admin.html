@@ -1351,7 +1351,7 @@ const KN_TYPES = {
   qa: { label: "Q&A snippet", hint: "A short question and the exact answer the copilot should give." },
 };
 const TYPE_LABEL = { website: "Website", docs: "Docs", file: "File", qa: "Q&A", mcp: "MCP" };
-const kn = { type: "website", timer: null };
+const kn = { type: "website", timer: null, owner: false }; // owner: may add, edit and delete sources (the server checks too)
 const fileB64 = (file) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] || ""); r.onerror = () => no(new Error("Couldn't read that file")); r.readAsDataURL(file); });
 
 async function renderKnowledge() {
@@ -1359,7 +1359,8 @@ async function renderKnowledge() {
   $("#page").innerHTML = `<h2>Knowledge</h2><p class="lead">Content the copilot answers from. It cites the source it used, and says it couldn't find an answer when nothing here covers a question.</p>
   <div class="kn-stats" id="knStats"></div>
   <div class="kn-grid"><div>
-    <section class="panel"><h3>Add a source</h3><p class="sub">Content is split into small passages, indexed for your company only, and can be re-synced any time.</p>
+    <p class="hint" id="knAgentNote" hidden>Only the account owner can add, edit or delete sources. You can view and re-sync them.</p>
+    <section class="panel" id="knAddPanel" hidden><h3>Add a source</h3><p class="sub">Content is split into small passages, indexed for your company only, and can be re-synced any time.</p>
       <div class="radios" role="radiogroup" aria-label="Source type">${Object.entries(KN_TYPES).map(([k, t]) => `<label><input type="radio" name="knType" value="${k}" ${k === kn.type ? "checked" : ""}/>${t.label}</label>`).join("")}</div>
       <form id="knForm" style="margin-top:12px"></form>
       <div class="error" id="knError" hidden></div><div class="ok-msg" id="knOk" hidden></div>
@@ -1380,10 +1381,11 @@ async function renderKnowledge() {
     } catch (err) { if ($("#knHits")) $("#knHits").innerHTML = `<div class="error">${esc(err.message)}</div>`; }
     finally { if ($("#knAsk")) $("#knAsk").disabled = false; }
   };
-  api("GET", "/me").then((m) => {
-    if (m.admin?.role === "owner" || !$("#knSearch")) return;
-    $("#knSearch").hidden = true; $("#knHits").innerHTML = `<p class="hint">Only the account owner can run test questions.</p>`;
-  }).catch(() => {});
+  const me = await api("GET", "/me").catch(() => null);
+  if (!$("#knAddPanel")) return;
+  kn.owner = me?.admin?.role === "owner";
+  $("#knAddPanel").hidden = !kn.owner; $("#knAgentNote").hidden = kn.owner;
+  if (!kn.owner) { $("#knSearch").hidden = true; $("#knHits").innerHTML = `<p class="hint">Only the account owner can run test questions.</p>`; }
   await loadKnowledge();
 }
 
@@ -1456,7 +1458,7 @@ function knStatusHint(s) {
 function knCrawlNotes(s) {
   const sk = s.skipped || {}, skipped = [[sk.login, "login pages"], [sk.robots, "blocked by robots.txt"], [sk.redirect, "redirects off the site"]].filter(([n]) => n).map(([n, l]) => `${n} ${l}`);
   const flagged = (s.flaggedPages || []).map((p) => `<li>${p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.title || p.url)}</a>` : esc(p.title)}: ${esc(p.flags.join(", "))}
-    ${p.approved ? `<span class="pill ready">marked OK</span>${p.decidedBy?.email ? ` <span class="hint">by ${esc(p.decidedBy.email)}, ${esc(when(p.decidedAt))}</span>` : ""} <button class="btn ghost sm" data-flag="${esc(p.key)}" data-ok="0">Undo</button>` : `<button class="btn ghost sm" data-flag="${esc(p.key)}" data-ok="1" title="A false positive: keep this page's text as it is from the next sync on">Mark as OK</button>`}</li>`).join("");
+    ${p.approved ? `<span class="pill ready">marked OK</span>${p.decidedBy?.email ? ` <span class="hint">by ${esc(p.decidedBy.email)}, ${esc(when(p.decidedAt))}</span>` : ""}${kn.owner ? ` <button class="btn ghost sm" data-flag="${esc(p.key)}" data-ok="0">Undo</button>` : ""}` : kn.owner ? `<button class="btn ghost sm" data-flag="${esc(p.key)}" data-ok="1" title="A false positive: keep this page's text as it is from the next sync on">Mark as OK</button>` : ""}</li>`).join("");
   return (skipped.length ? `<div class="hint">Skipped: ${skipped.join(", ")}</div>` : "")
     + (flagged ? `<details class="hint"><summary>${s.flaggedCount} page${s.flaggedCount === 1 ? "" : "s"} with text that looked like instructions to the AI (removed)</summary><ul>${flagged}</ul></details>` : "");
 }
@@ -1474,9 +1476,9 @@ async function loadKnowledge() {
       <td><span class="pill ${s.status}">${esc(KN_STATUS[s.status] || s.status)}</span>${knStatusHint(s)}${s.pageCount && (s.type === "website" || s.type === "docs") ? `<div class="hint">${s.pageCount} pages</div>` : ""}${s.embedderId ? `<div class="hint">Model ${esc(s.embedderId)}${s.embedderCurrent ? "" : " (not the current one)"}</div>` : ""}</td>
       <td>${s.chunkCount || 0}</td>
       <td>${s.lastSyncedAt ? esc(when(s.lastSyncedAt)) : "—"}</td>
-      <td>${s.type === "website" || s.type === "docs" ? `<select data-role="schedule" aria-label="Auto re-sync">${["off", "daily", "weekly"].map((o) => `<option ${s.schedule === o ? "selected" : ""}>${o}</option>`).join("")}</select>` : "—"}</td>
-      <td style="white-space:nowrap"><button class="btn ghost sm" data-role="sync" ${KN_BUSY.includes(s.status) ? "disabled" : ""}>${s.status === "failed" ? "Retry" : "Re-sync"}</button> <button class="btn ghost sm" data-role="del">Delete</button></td></tr>`).join("")}</tbody></table>`
-    : `<p class="hint">No sources yet. Add your website, help center, files or Q&A snippets above.</p>`;
+      <td>${kn.owner && (s.type === "website" || s.type === "docs") ? `<select data-role="schedule" aria-label="Auto re-sync">${["off", "daily", "weekly"].map((o) => `<option ${s.schedule === o ? "selected" : ""}>${o}</option>`).join("")}</select>` : s.type === "website" || s.type === "docs" ? esc(s.schedule || "off") : "—"}</td>
+      <td style="white-space:nowrap"><button class="btn ghost sm" data-role="sync" ${KN_BUSY.includes(s.status) ? "disabled" : ""}>${s.status === "failed" ? "Retry" : "Re-sync"}</button>${kn.owner ? ` <button class="btn ghost sm" data-role="del">Delete</button>` : ""}</td></tr>`).join("")}</tbody></table>`
+    : `<p class="hint">No sources yet. ${kn.owner ? "Add your website, help center, files or Q&A snippets above." : "The account owner can add them."}</p>`;
   for (const row of document.querySelectorAll("[data-src]")) {
     const id = row.dataset.src;
     row.querySelector('[data-role="sync"]').onclick = async () => { await api("POST", `/knowledge/sources/${id}/sync`, {}).catch((e) => UI.toast(e.message, "error")); loadKnowledge(); };
@@ -1484,7 +1486,8 @@ async function loadKnowledge() {
       await api("POST", `/knowledge/sources/${id}/flagged`, { key: b.dataset.flag, ok: b.dataset.ok === "1" }).then(() => UI.toast(b.dataset.ok === "1" ? "Marked OK: the text is kept from the next sync" : "Undone")).catch((e) => UI.toast(e.message, "error"));
       loadKnowledge();
     };
-    row.querySelector('[data-role="del"]').onclick = async () => { if (!await UI.uiConfirm("This deletes the source and everything indexed from it.", { title: "Delete source?", confirmLabel: "Delete" })) return; await api("DELETE", `/knowledge/sources/${id}`).catch((e) => UI.toast(e.message, "error")); loadKnowledge(); };
+    const del = row.querySelector('[data-role="del"]');
+    if (del) del.onclick = async () => { if (!await UI.uiConfirm("This deletes the source and everything indexed from it.", { title: "Delete source?", confirmLabel: "Delete" })) return; await api("DELETE", `/knowledge/sources/${id}`).catch((e) => UI.toast(e.message, "error")); loadKnowledge(); };
     const sel = row.querySelector('[data-role="schedule"]');
     if (sel) sel.onchange = () => api("PATCH", `/knowledge/sources/${id}`, { schedule: sel.value }).catch((e) => UI.toast(e.message, "error"));
   }
