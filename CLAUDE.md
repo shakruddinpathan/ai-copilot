@@ -72,6 +72,7 @@
 - Lint: none configured (`npm run build` is the syntax check)
 - Migrate: `npm run migrate` (applies manual migrations too; `-- --no-manual` leaves them out)
 - Docs thresholds: `npm run docs:calibrate [-- --write] [--json]` (58 labelled questions in `tests/golden/fixtures/docs-calibration.yaml` → `minScore`/`rankFloor` for the configured embedder; golden docs cases reported as held-out; `tests/golden/calibrate.js` = the choice logic)
+- Embedder comparison: `npm run docs:heldout [-- --json]` (30 FROZEN questions, `tests/golden/fixtures/docs-heldout.yaml` + `docs-heldout/`, rewrite on/off; never tune on it)
 - Knowledge limits: `npm run tenant:limits -- <slug> [--sources N] [--chunks N] [--clear]` (per-company override of the plan, e.g. a free pilot; `plan` as a value resets one)
 - Setup times: `npm run onboarding:times -- [--since <date>] [--json]`; `--set-internal <slug>` / `--unset-internal <slug>` (leave a company out of the report)
 - Discover: `npm run discover -- --root <dir> --print`

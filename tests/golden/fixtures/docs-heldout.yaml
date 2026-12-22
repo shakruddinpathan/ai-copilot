@@ -1,0 +1,39 @@
+# FROZEN held-out questions for the embedder comparison (docs/specs/docs-answers.md step 11): search only, no chat model.
+# Never tune anything on this set: thresholds and the keyword rule come from docs-calibration.yaml only. Don't edit a
+# question, a label, a rewrite or a page once results exist; a new comparison needs a new set.
+# Corpus: the help site + files of golden-openapi-co, plus docs-heldout/*.md (similar-looking pages).
+# expect: a source fragment (title / url / source name) or "none" (nothing may pass the gate).
+# rewrite: search_query_en from one real run of the intent check on the production model (see `rewrites`).
+company: golden-openapi-co
+rewrites: { provider: groq, model: openai/gpt-oss-120b, date: 2026-12-22 }
+questions:
+  - { id: HO-01, group: paraphrase, q: "Where do I charge someone for work I did last month?", rewrite: "how to charge someone for work I did last month", expect: "Creating an invoice" }
+  - { id: HO-02, group: paraphrase, q: "What state is a freshly made bill in?", rewrite: "what state is a freshly made bill in", expect: "Creating an invoice" }
+  - { id: HO-03, group: paraphrase, q: "I changed my mind about a payment, how long before it's too late?", rewrite: "how long before a payment cancellation is too late", expect: "Refund policy" }
+  - { id: HO-04, group: paraphrase, q: "Who looks at my money-back request and when will I hear from them?", rewrite: "who reviews my money back request and when will I hear back", expect: "Refund policy" }
+  - { id: HO-05, group: paraphrase, q: "How do I give my accountant a login?", rewrite: "how to give accountant login", expect: "Adding a teammate" }
+  - { id: HO-06, group: paraphrase, q: "The email to join expired, how long did it last?", rewrite: "how long does email invitation to join last", expect: "Adding a teammate" }
+  - { id: HO-07, group: paraphrase, q: "I billed the wrong amount and they already paid, can I erase it?", rewrite: "erase wrong invoice after payment", expect: "Deleting an invoice" }
+  - { id: HO-08, group: paraphrase, q: "How can I get a spreadsheet of everyone I sell to?", rewrite: "how to export customer list to spreadsheet", expect: "Exporting your data" }
+  - { id: HO-09, group: paraphrase, q: "When will a parcel reach a far-off village?", rewrite: "when will a parcel reach a far off village", expect: "shipping-guide" }
+  - { id: HO-10, group: paraphrase, q: "What does the Zephyr subscription set me back if I pay annually?", rewrite: "Zephyr subscription annual price", expect: "zephyr-plan" }
+  - { id: HO-11, group: hinglish, q: "paise wapas kitne din tak maang sakte hain", rewrite: "how many days can I request a refund", expect: "Refund policy" }
+  - { id: HO-12, group: hinglish, q: "naye bande ko team me kaise jodu", rewrite: "how to add a new member to team", expect: "Adding a teammate" }
+  - { id: HO-13, group: hinglish, q: "client ka bill kaise katu", rewrite: "how to generate client bill", expect: "Creating an invoice" }
+  - { id: HO-14, group: hinglish, q: "galat bana hua bill hatana hai", rewrite: "remove incorrect bill", expect: "Deleting an invoice" }
+  - { id: HO-15, group: hinglish, q: "party ko list se kaise hataye", rewrite: "how to remove party from list", expect: "Deleting a contact" }
+  - { id: HO-16, group: hinglish, q: "sara data kaise nikale", rewrite: "how to extract all data", expect: "Exporting your data" }
+  - { id: HO-17, group: hinglish, q: "saman kab tak pahuchega", rewrite: "when will the shipment arrive", expect: "shipping-guide" }
+  - { id: HO-18, group: devanagari, q: "भुगतान के बाद पैसे वापस कैसे लें?", rewrite: "how to get a refund after payment", expect: "Refund policy" }
+  - { id: HO-19, group: devanagari, q: "मेरी टीम में किसी को कैसे बुलाऊँ?", rewrite: "how to call someone in my team", expect: "Adding a teammate" }
+  - { id: HO-20, group: devanagari, q: "क्या भुगतान किया हुआ बिल हटा सकते हैं?", rewrite: "can delete paid invoice", expect: "Deleting an invoice" }
+  - { id: HO-21, group: devanagari, q: "ग्राहक का रिकॉर्ड कैसे मिटाएँ?", rewrite: "how to delete a customer record", expect: "Deleting a contact" }
+  - { id: HO-22, group: devanagari, q: "सारा डेटा एक्सेल में कैसे निकालें?", rewrite: "how to export all data to excel", expect: "Exporting your data" }
+  - { id: HO-23, group: devanagari, q: "पार्सल को ट्रैक कैसे करें?", rewrite: "how to track parcel", expect: "shipping-guide" }
+  - { id: HO-24, group: not_covered, q: "Can I pay an invoice in instalments?", rewrite: "pay invoice in installments", expect: none }
+  - { id: HO-25, group: not_covered, q: "Can I change the phone number of many contacts at once?", rewrite: "change phone number of many contacts at once", expect: none }
+  - { id: HO-26, group: not_covered, q: "How do I change an invoice to dollars?", rewrite: "how to change invoice currency to dollars", expect: none }
+  - { id: HO-27, group: not_covered, q: "Can I collect my order from the warehouse myself?", rewrite: "Can I collect my order from the warehouse myself", expect: none }
+  - { id: HO-28, group: not_covered, q: "invoice whatsapp pe kaise bheje", rewrite: "how to send invoice on whatsapp", expect: none }
+  - { id: HO-29, group: not_covered, q: "teammate ko salary kaise de", rewrite: "how to give salary to teammate", expect: none }
+  - { id: HO-30, group: not_covered, q: "क्या मैं इनवॉइस का रंग बदल सकता हूँ?", rewrite: "change invoice color", expect: none }
