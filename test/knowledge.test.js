@@ -104,7 +104,7 @@ test("companies add Q&A, file, website and docs sources; each is chunked, embedd
   assert.equal(file.body.status, "ready"); assert.equal(file.body.text, undefined, "raw text is not sent back");
 
   const web = await acme("POST", "/knowledge/sources", { type: "website", urls: [siteUrl + "/"], schedule: "daily", wait: true });
-  assert.equal(web.body.status, "ready", web.body.error); assert.equal(web.body.pageCount, 4, "same-host pages only");
+  assert.equal(web.body.status, "ready", web.body.failedReason); assert.equal(web.body.pageCount, 4, "same-host pages only");
   assert.ok(web.body.nextSyncAt);
 
   const docs = await acme("POST", "/knowledge/sources", { type: "docs", urls: [siteUrl + "/help/"], wait: true });

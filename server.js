@@ -234,7 +234,7 @@ export async function createApp({ port = Number(process.env.PORT || 3000), model
         if (!s) return send(res, 401, { error: "Not logged in" });
         return hub.subscribe(inbox.tenantTopic(store.tenant(s.tenantId)), res);
       }
-      const admin = await handleAdminApi(store, req, url.pathname, body, { model, limit, ip, hub, sql, mailer, baseUrl: publicUrl || `${proto}://${req.headers["x-forwarded-host"] || req.headers.host}` });
+      const admin = await handleAdminApi(store, req, url.pathname, body, { model, intentModel, limit, ip, hub, sql, mailer, baseUrl: publicUrl || `${proto}://${req.headers["x-forwarded-host"] || req.headers.host}` });
       if (admin) return send(res, admin.status, admin.body, "application/json", admin.headers);
 
       // ---- Copilot (called cross-origin by the embedded widget; the site key is public) ----

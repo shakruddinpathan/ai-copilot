@@ -327,6 +327,7 @@
   .kn-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: var(--space-5); align-items: start; }
   .kn-grid > aside { position: sticky; top: 84px; }
   .kn-hit { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px 14px; margin-top: var(--space-2); font-size: var(--text-sm); }
+  #knHits h4 { margin: 14px 0 0; }
   .kn-hit p { margin: 6px 0 0; color: var(--muted); white-space: pre-wrap; }
   td .err-line { color: var(--danger); font-size: var(--text-xs); margin-top: 2px; }
 
@@ -491,7 +492,7 @@ const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 const api = async (method, path, body) => {
   const r = await fetch("/admin/api" + path, { method, headers: body ? { "Content-Type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined, credentials: "same-origin" });
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(data.error || "Request failed"), { status: r.status });
+  if (!r.ok) throw Object.assign(new Error(data.error || "Request failed"), { status: r.status, data });
   return data;
 };
 
@@ -1355,7 +1356,7 @@ const fileB64 = (file) => new Promise((ok, no) => { const r = new FileReader(); 
 
 async function renderKnowledge() {
   $("#page").classList.add("wide");
-  $("#page").innerHTML = `<h2>Knowledge</h2><p class="lead">Content the copilot answers from. It cites the source it used and says “I'm not sure” when nothing here covers a question.</p>
+  $("#page").innerHTML = `<h2>Knowledge</h2><p class="lead">Content the copilot answers from. It cites the source it used, and says it couldn't find an answer when nothing here covers a question.</p>
   <div class="kn-stats" id="knStats"></div>
   <div class="kn-grid"><div>
     <section class="panel"><h3>Add a source</h3><p class="sub">Content is split into small passages, indexed for your company only, and can be re-synced any time.</p>
@@ -1363,24 +1364,47 @@ async function renderKnowledge() {
       <form id="knForm" style="margin-top:12px"></form>
       <div class="error" id="knError" hidden></div><div class="ok-msg" id="knOk" hidden></div>
     </section>
-    <section class="panel" style="margin-top:20px"><h3>Sources</h3><div id="knList">${SKEL}</div></section>
+    <section class="panel" style="margin-top:20px"><h3>Sources</h3><div id="knList" style="overflow-x:auto">${SKEL}</div></section>
   </div>
-  <aside class="panel"><h3>Test a question</h3><p class="sub">See which passages the copilot would answer from.</p>
-    <form id="knSearch" class="chat-form"><input id="knQuery" placeholder="e.g. How do I reset my password?" aria-label="Question"/><button class="btn sm">Search</button></form>
-    <div id="knHits"></div></aside></div>`;
+  <aside class="panel"><h3>Ask a test question</h3><p class="sub">See the answer a visitor who isn't signed in would get, and the passages behind it. Test questions don't count in chat logs or analytics.</p>
+    <form id="knSearch" class="chat-form"><input id="knQuery" placeholder="e.g. How do I reset my password?" aria-label="Question"/><button class="btn sm" id="knAsk">Ask</button></form>
+    <div id="knHits" aria-live="polite"></div></aside></div>`;
   for (const r of document.querySelectorAll('[name="knType"]')) r.onchange = () => { kn.type = r.value; drawKnForm(); };
   drawKnForm();
   $("#knSearch").onsubmit = async (e) => {
     e.preventDefault();
     const q = $("#knQuery").value.trim(); if (!q) return;
-    $("#knHits").innerHTML = `<p class="hint">Searching…</p>`;
+    $("#knHits").innerHTML = `<p class="hint">Asking…</p>`; $("#knAsk").disabled = true;
     try {
-      const { hits } = await api("POST", "/knowledge/search", { query: q });
-      $("#knHits").innerHTML = hits.length ? hits.map((h, i) => `<div class="kn-hit"><strong>[${i + 1}] ${esc(h.title || h.sourceName)}</strong> <span class="pill">${esc(TYPE_LABEL[h.sourceType])}</span> <span class="hint">score ${h.score}</span>${h.url ? `<br><a href="${esc(h.url)}" target="_blank" rel="noopener noreferrer">${esc(h.url)}</a>` : ""}<p>${esc(h.text)}</p></div>`).join("")
-        : `<p class="hint">Nothing relevant found. The copilot would reply “I'm not sure” to this. Add a source or a Q&A snippet that covers it.</p>`;
-    } catch (err) { $("#knHits").innerHTML = `<div class="error">${esc(err.message)}</div>`; }
+      $("#knHits").innerHTML = knTestView(await api("POST", "/knowledge/test", { question: q }));
+    } catch (err) { if ($("#knHits")) $("#knHits").innerHTML = `<div class="error">${esc(err.message)}</div>`; }
+    finally { if ($("#knAsk")) $("#knAsk").disabled = false; }
   };
+  api("GET", "/me").then((m) => {
+    if (m.admin?.role === "owner" || !$("#knSearch")) return;
+    $("#knSearch").hidden = true; $("#knHits").innerHTML = `<p class="hint">Only the account owner can run test questions.</p>`;
+  }).catch(() => {});
   await loadKnowledge();
+}
+
+// The test question's result: the answer first, then the passages used and the closest ones left out (all text escaped)
+const KN_NOT_FOUND = { no_docs_answer: "Nothing in your content covers this question.", replaced_no_citation: "The AI's reply didn't cite a passage, so the “couldn't find that” reply was sent instead." };
+function knMiss(h, th) {
+  return { similarity: `not similar enough (needs ${th.minScore})`, coverage: `not similar enough (needs ${th.minScore}), and it shares too few of the question's words`, rank: `not similar enough (needs ${th.minScore}), and the word match is too weak (needs ${th.rankFloor})`,
+    page_limit: "relevant, but two passages of this page are already used", limit: "relevant, but better passages filled the space" }[h.missReason] || "not used";
+}
+function knTestView(r) {
+  const a = r.answer, pct = (x) => (x == null ? "–" : `${Math.round(x * 100)}%`), num = (x) => (x == null ? "–" : x);
+  const passage = (h, note) => `<div class="kn-hit"><strong>${h.n ? `[${h.n}] ` : ""}${esc(h.title || h.sourceName)}${h.section && h.section !== h.title ? ` › ${esc(h.section)}` : ""}</strong> <span class="pill">${esc(TYPE_LABEL[h.sourceType] || h.sourceType)}</span>
+    <div class="hint">Similarity ${num(h.similarity)} · word match ${num(h.rank)} · words covered ${pct(h.coverage)} · combined ${h.fused}</div><div class="hint">${esc(note)}</div>
+    ${/^https?:/i.test(h.url || "") ? `<a href="${esc(h.url)}" target="_blank" rel="noopener noreferrer">${esc(h.url)}</a>` : ""}<p>${esc(h.text)}</p></div>`;
+  const sources = a.sources.map((s) => `[${s.n}] ${s.fileName || s.title || s.sourceName}`).join(", ");
+  return `<h4>Answer</h4><div class="kn-hit"><p style="color:inherit;margin:0">${esc(a.reply)}</p>${sources ? `<div class="hint">Sources: ${esc(sources)}</div>` : ""}
+      ${a.notFound ? `<div class="hint">${esc(KN_NOT_FOUND[a.notFound] || "No answer was found.")} Add a source or a Q&amp;A that covers it.</div>` : ""}
+      ${a.citedByOverlap ? `<div class="hint">The AI forgot to cite; the source was matched from its wording.</div>` : ""}${a.linksRemoved ? `<div class="hint">${a.linksRemoved} link${a.linksRemoved === 1 ? "" : "s"} or email address${a.linksRemoved === 1 ? "" : "es"} not in the cited passages removed.</div>` : ""}</div>
+    <p class="hint">${r.intent ? `Read as: ${esc(r.intent.kind || "unknown")}${r.intent.rewrite ? ` · also searched: “${esc(r.intent.rewrite)}”` : ""}` : "The question couldn't be classified, so only its own words were searched."}</p>
+    <h4>Passages used</h4>${r.hits.length ? r.hits.map((h) => passage(h, h.passedBy === "similarity" ? "Used: similar in meaning" : "Used: matches the question's words")).join("") : `<p class="hint">None.</p>`}
+    ${r.nearMisses.length ? `<h4>Closest passages left out</h4>${r.nearMisses.map((h) => passage(h, `Left out: ${knMiss(h, r.thresholds)}`)).join("")}` : ""}`;
 }
 
 function drawKnForm() {
@@ -1416,15 +1440,15 @@ async function addSource(btn) {
   finally { if (btn.isConnected) { btn.disabled = false; btn.textContent = label; } }
 }
 
-const KN_STATUS = { indexing: "indexing", needs_reindex: "re-indexing", failed: "failed" };
+const KN_STATUS = { pending: "queued", indexing: "indexing", needs_reindex: "re-indexing", failed: "failed" };
 const KN_BUSY = ["syncing", "indexing", "needs_reindex"];
 // Progress while indexing, the re-index reason, and when a failed source is retried (or that only Retry will)
 function knStatusHint(s) {
   if (s.status === "syncing" && s.crawl) return `<div class="hint">${s.crawl.pages} pages read, ${s.crawl.queued} queued</div>`;
   if (s.status === "indexing" && s.progress) return `<div class="hint">${s.progress.done}/${s.progress.total} passages</div>`;
-  if (s.status === "failed" && s.failedPhase === "limit") return `<div class="hint">Over the plan's limit: not retried automatically.</div>`;
+  if (s.status === "failed" && s.failedPhase === "limit") return `<div class="hint">${esc(s.failedReason)} Not retried automatically.</div>`;
   if (s.status === "needs_reindex") return `<div class="hint">Re-indexing for the new embedding model</div>`;
-  if (s.status === "failed") return `<div class="hint">${s.retryAt ? `Next automatic retry: ${esc(when(s.retryAt))}` : "Not retried automatically any more. Click Retry."}</div>`;
+  if (s.status === "failed") return `<div class="hint">${esc(s.failedReason)}</div><div class="hint">${s.retryAt ? `Next automatic retry: ${esc(when(s.retryAt))}` : "Not retried automatically any more. Click Retry."}</div>`;
   return "";
 }
 
@@ -1447,7 +1471,7 @@ async function loadKnowledge() {
   $("#knList").innerHTML = K.sources.length ? `<table><thead><tr><th>Source</th><th>Type</th><th>Status</th><th>Passages</th><th>Last synced</th><th>Auto re-sync</th><th></th></tr></thead><tbody>${K.sources.map((s) => `<tr data-src="${s.id}">
       <td><strong>${esc(s.name)}</strong>${s.urls ? `<div class="hint">${s.urls.map(esc).join("<br>")}</div>` : ""}${s.type === "qa" ? `<div class="hint">${esc(s.answer.slice(0, 140))}</div>` : ""}${s.type === "mcp" ? `<div class="hint">${s.documentCount || 0} resources, updated each time the MCP server syncs</div>` : ""}${s.error ? `<div class="err-line">${esc(s.error)}</div>` : ""}${knCrawlNotes(s)}</td>
       <td>${TYPE_LABEL[s.type]}</td>
-      <td><span class="pill ${s.status}">${esc(KN_STATUS[s.status] || s.status)}</span>${knStatusHint(s)}${s.pageCount && (s.type === "website" || s.type === "docs") ? `<div class="hint">${s.pageCount} pages</div>` : ""}</td>
+      <td><span class="pill ${s.status}">${esc(KN_STATUS[s.status] || s.status)}</span>${knStatusHint(s)}${s.pageCount && (s.type === "website" || s.type === "docs") ? `<div class="hint">${s.pageCount} pages</div>` : ""}${s.embedderId ? `<div class="hint">Model ${esc(s.embedderId)}${s.embedderCurrent ? "" : " (not the current one)"}</div>` : ""}</td>
       <td>${s.chunkCount || 0}</td>
       <td>${s.lastSyncedAt ? esc(when(s.lastSyncedAt)) : "—"}</td>
       <td>${s.type === "website" || s.type === "docs" ? `<select data-role="schedule" aria-label="Auto re-sync">${["off", "daily", "weekly"].map((o) => `<option ${s.schedule === o ? "selected" : ""}>${o}</option>`).join("")}</select>` : "—"}</td>
@@ -1961,6 +1985,39 @@ async function renderAnalytics() {
   await loadAnalytics();
 }
 
+const AN_WHY = { no_docs_answer: "Not in your content", replaced_no_citation: "Answer had no source" };
+const AN_STATE = { answered: '<span class="pill ready">Answer added</span>', still: '<span class="pill waiting">Still unanswered</span>' };
+const AN_PERSONAL = { email: "an email address", phone: "a phone number", record: "an order or invoice number" };
+const anPersonalText = (kinds) => `This looks like it contains ${kinds.map((x) => AN_PERSONAL[x] || x).join(" and ")}. Q&A text can be shown to other customers, so remove it unless it's meant to be public.`;
+
+// "Add answer": an editable copy of the question + the answer → a Q&A. A personal-data warning needs a second click
+function anAnswerForm(row, q) {
+  document.querySelector("#anAnswer")?.remove();
+  const tr = document.createElement("tr"); tr.id = "anAnswer";
+  tr.innerHTML = `<td colspan="5"><form><label for="anQ">Question (you can reword it)</label><input id="anQ" maxlength="500" required value="${esc(q.question)}"/>
+    <label for="anA">Answer</label><textarea id="anA" rows="4" maxlength="5000" required></textarea>
+    <div class="error" role="alert" id="anWarn" ${q.personal.length ? "" : "hidden"}>${q.personal.length ? esc(anPersonalText(q.personal)) : ""}</div>
+    <div class="actions-row"><button type="button" class="btn ghost sm" id="anCancel">Cancel</button><button class="btn sm" id="anSave">Save as Q&amp;A</button></div></form></td>`;
+  row.after(tr);
+  const warn = tr.querySelector("#anWarn"), save = tr.querySelector("#anSave");
+  let acknowledged = false;
+  const say = (t) => { warn.textContent = t; warn.hidden = false; };
+  // Any edit after a warning needs a fresh check
+  for (const el of tr.querySelectorAll("#anQ, #anA")) el.oninput = () => { acknowledged = false; save.textContent = "Save as Q&A"; };
+  tr.querySelector("#anCancel").onclick = () => tr.remove();
+  tr.querySelector("form").onsubmit = async (e) => {
+    e.preventDefault(); save.disabled = true;
+    try {
+      await api("POST", "/analytics/answers", { key: q.key, question: tr.querySelector("#anQ").value, answer: tr.querySelector("#anA").value, ...(acknowledged && { acknowledgePersonalData: true }) });
+      UI.toast("Answer added. The copilot can use it in a moment."); await loadAnalytics();
+    } catch (err) {
+      const p = err.data?.personalData;
+      if (err.status === 409 && p) { acknowledged = true; save.textContent = "Save anyway"; say(anPersonalText([...new Set([...p.question, ...p.answer])])); } else say(err.message);
+    } finally { save.disabled = false; }
+  };
+  tr.querySelector("#anA").focus();
+}
+
 async function loadAnalytics() {
   const body = $("#anBody");
   if (!body) return;
@@ -1994,10 +2051,13 @@ async function loadAnalytics() {
     <section class="panel" style="padding:18px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h3 style="margin:0">Unanswered questions</h3><a class="btn sm" href="#/knowledge">Add content in Knowledge</a></div>
       <p class="hint" style="margin-bottom:10px">Questions the AI couldn't answer. Add a help article or Q&amp;A for these so it can next time.</p>
-      ${r.unansweredQuestions.length ? `${anLegend(miss)}${anBars(r.daily, miss)}<table class="an-table" style="margin-top:12px"><thead><tr><th>Question</th><th class="num">Times asked</th><th>Last asked</th></tr></thead><tbody>
-        ${r.unansweredQuestions.map((q) => `<tr><td>${esc(q.question)}</td><td class="num">${q.count}</td><td>${esc(when(q.lastAskedAt))}</td></tr>`).join("")}</tbody></table>`
+      ${r.unansweredQuestions.length ? `${anLegend(miss)}${anBars(r.daily, miss)}<table class="an-table" style="margin-top:12px"><thead><tr><th>Question</th><th>Why</th><th class="num">Times asked</th><th>Last asked</th><th></th></tr></thead><tbody>
+        ${r.unansweredQuestions.map((q, i) => `<tr data-unq="${i}"><td>${esc(q.question)}</td><td>${esc(AN_WHY[q.reason] || "AI wasn't sure")}</td><td class="num">${q.count}</td><td>${esc(when(q.lastAskedAt))}</td><td>${AN_STATE[q.state] || ""} ${q.state !== "answered" ? `<button class="btn ghost sm" data-answer="${i}" hidden>Add answer</button>` : ""}</td></tr>`).join("")}</tbody></table>`
         : `<p class="hint">Nothing unanswered in this period.</p>`}
     </section>`;
+  // Adding a Q&A is for the owner (the server checks too)
+  const m = r.unansweredQuestions.length ? await api("GET", "/me").catch(() => null) : null;
+  if (m?.admin?.role === "owner") for (const b of body.querySelectorAll("[data-answer]")) { b.hidden = false; b.onclick = () => anAnswerForm(b.closest("tr"), r.unansweredQuestions[+b.dataset.answer]); }
 }
 
 async function renderWidget() {
