@@ -655,7 +655,7 @@ let W = null;
 const wiz = { step: null, chat: [], snippet: "", roles: null, removeSpec: false, asRole: "" };
 const reload = async () => { const [w, me] = await Promise.all([api("GET", "/onboarding"), api("GET", "/me")]); W = w; wiz.owner = me.admin?.role === "owner"; };
 // Steps that change the API connection or which actions are on: the owner's (the server checks too); agents only look
-const OWNER_STEPS = ["connect", "review", "permissions", "actions"];
+const OWNER_STEPS = ["connect", "review", "permissions", "actions", "live"];
 const viewOnlyStep = () => !wiz.owner && OWNER_STEPS.includes(wiz.step);
 const vals = (...ids) => Object.fromEntries(ids.map((id) => [id, $("#" + id).value]));
 const field = (id, label, value = "", attrs = "", hint = "") => `<label for="${id}">${label}</label><input id="${id}" value="${esc(value)}" ${attrs} />${hint ? `<p class="hint">${hint}</p>` : ""}`;
@@ -2086,11 +2086,11 @@ function drawPreviewFrame() {
 }
 
 function drawKeys(keys) {
-  const active = keys.filter((k) => !k.revokedAt);
+  const active = keys.filter((k) => !k.revokedAt), owner = wg.me?.admin?.role === "owner"; // the server checks too
   $("#wgKeys").innerHTML = `${UI.codeBlock(`<script src="${location.origin}/copilot-widget.js" data-site-key="YOUR_SITE_KEY" async><\/script>`, "HTML", "wgSnippet")}
-    <table><thead><tr><th>Site key</th><th>Created</th><th>Last used</th><th></th></tr></thead><tbody>${active.map((k) => `<tr><td><code>${esc(k.prefix)}…</code> ${esc(k.name)}</td><td>${esc(when(k.createdAt))}</td><td>${k.lastUsedAt ? esc(when(k.lastUsedAt)) : "—"}</td><td><button class="btn ghost sm" data-revoke="${k.id}">Revoke</button></td></tr>`).join("") || `<tr><td colspan="4" class="hint">No active site keys.</td></tr>`}</tbody></table>
-    <p style="margin-top:12px"><button class="btn ghost sm" id="wgNewKey">Create a site key</button> <span class="hint">The full key is shown once.</span></p>`;
-  $("#wgNewKey").onclick = async () => {
+    <table><thead><tr><th>Site key</th><th>Created</th><th>Last used</th><th></th></tr></thead><tbody>${active.map((k) => `<tr><td><code>${esc(k.prefix)}…</code> ${esc(k.name)}</td><td>${esc(when(k.createdAt))}</td><td>${k.lastUsedAt ? esc(when(k.lastUsedAt)) : "—"}</td><td>${owner ? `<button class="btn ghost sm" data-revoke="${k.id}">Revoke</button>` : ""}</td></tr>`).join("") || `<tr><td colspan="4" class="hint">No active site keys.</td></tr>`}</tbody></table>
+    <p style="margin-top:12px">${owner ? `<button class="btn ghost sm" id="wgNewKey">Create a site key</button> <span class="hint">The full key is shown once.</span>` : `<span class="hint">Only the account owner can create or revoke site keys.</span>`}</p>`;
+  if (owner) $("#wgNewKey").onclick = async () => {
     try {
       const k = await api("POST", "/api-keys", { name: "Website embed (site key)" });
       drawKeys(await api("GET", "/api-keys"));
@@ -2256,12 +2256,13 @@ async function drawMcTry(health) {
   if (!mc.tool) return;
   const t = await api("GET", `/onboarding/mcp/${mc.conn}/tools/${mc.tool}`);
   mc.hash = null;
+  const canRun = !t.write || mc.owner; // tools that may change data: owner only (the server checks too)
   $("#mcToolBody").innerHTML = `<section class="panel"><h3>${esc(t.title || t.name)} <span class="pill ${t.write ? "pending" : "connected"}">${esc(t.riskLevel)}</span>${t.enabled ? "" : ` <span class="pill">off for the copilot</span>`}</h3>
       <p class="hint"><code>${esc(t.name)}</code> — ${esc(t.description || "No description.")}</p>${t.warning ? `<p class="error">${esc(t.warning)}</p>` : ""}
       <details><summary>Input schema (as the server sent it)</summary><pre class="mc-raw">${esc(JSON.stringify(t.inputSchema, null, 2))}</pre></details>
       <details><summary>Schema the model sees</summary><pre class="mc-raw">${esc(JSON.stringify(t.modelSchema, null, 2))}</pre></details>
       <label>Arguments (JSON)<textarea id="mcArgs" class="mc-args" spellcheck="false">${esc(JSON.stringify(t.example, null, 2))}</textarea></label>
-      <div class="actions-row"><div><button class="btn" type="button" id="mcRun">${t.write ? "Review and run" : "Run"}</button></div></div>
+      <div class="actions-row"><div><button class="btn" type="button" id="mcRun" ${canRun ? "" : "disabled"}>${t.write ? "Review and run" : "Run"}</button>${canRun ? "" : ' <span class="hint">Only the account owner can run a tool that may change data.</span>'}</div></div>
       <div id="mcConfirm"></div><div id="mcOut"></div></section>`;
   $("#mcArgs").oninput = () => { mc.hash = null; $("#mcConfirm").innerHTML = ""; };
   $("#mcRun").onclick = () => mcRun(null);

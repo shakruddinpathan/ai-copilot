@@ -79,7 +79,7 @@ test("the owner can change all of them", async () => {
 
 test("the admin panel shows these controls to agents as read-only", async () => {
   const html = await readFile(new URL("../public/admin.html", import.meta.url), "utf8");
-  assert.ok(/OWNER_STEPS = \["connect", "review", "permissions", "actions"\]/.test(html));
+  assert.ok(/OWNER_STEPS = \["connect", "review", "permissions", "actions", "live"\]/.test(html));
   assert.ok(/if \(!aa\.owner\) aaViewOnly\(\);/.test(html));
   assert.ok(/!mcpState\.owner \? "" : x\.enabled \? `<button[^`]*data-tool-off/.test(html));
 });
