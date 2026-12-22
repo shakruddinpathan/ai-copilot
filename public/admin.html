@@ -863,9 +863,17 @@ POST   /api/orders/:id/refund      Refund an order">${esc(c.endpointsText || "")
     : `<button class="btn" type="button" id="goLive" ${ready ? "" : "disabled"}>Go live and generate snippet</button>${s.connect && s.discover ? "" : '<p class="hint">Connect your API and run discovery, or connect an MCP server, first.</p>'}`}`; },
 };
 
-const mcpState = { list: [], editing: null, headers: [] };
+const mcpState = { list: [], editing: null, headers: [], owner: false };
+// Connecting, editing and deleting servers is for the owner (the server checks too); agents view, sync and test
+const MCP_OWNER_ONLY = "#mcp-add, [data-mcp-edit], [data-mcp-rm], [data-mcp-oauth], [data-mcp-confirm], [data-mcp-ctx], [data-ctx-use], [data-ft-import], [data-ft-rest], [data-ft-pick], [data-ft-prodpick]";
+function mcpViewOnly() {
+  mcpState.editing = null;
+  for (const el of document.querySelectorAll(MCP_OWNER_ONLY)) el.remove();
+  for (const el of document.querySelectorAll("[data-mcp-style], [data-ctx-pick], [data-ft], [id^='mcpCtx-']")) el.disabled = true;
+  $("#mcp-list").insertAdjacentHTML("afterbegin", `<p class="hint">Only the account owner can connect, edit or delete MCP servers. You can view, sync and test them.</p>`);
+}
 async function mcpLoad() {
-  try { mcpState.list = await api("GET", "/onboarding/mcp"); } catch (e) { $("#mcp-list").innerHTML = `<div class="error">${esc(e.message)}</div>`; return; }
+  try { const [list, me] = await Promise.all([api("GET", "/onboarding/mcp"), api("GET", "/me")]); mcpState.list = list; mcpState.owner = me.admin?.role === "owner"; } catch (e) { $("#mcp-list").innerHTML = `<div class="error">${esc(e.message)}</div>`; return; }
   drawMcp();
 }
 function mcpCard(c) {
@@ -1026,6 +1034,7 @@ function drawMcp() {
   const list = mcpState.list;
   $("#mcp-list").innerHTML = (list.length ? list.map(mcpCard).join("") : `<p class="hint">No MCP servers yet. This step is optional: press Continue to skip it.</p>`)
     + (mcpState.editing ? "" : `<p><button class="btn ghost" type="button" id="mcp-add">Add MCP server</button></p>`);
+  if (!mcpState.owner) mcpViewOnly();
   const ed = mcpState.editing, c = ed && ed !== "new" ? list.find((x) => x.id === ed) : null;
   $("#mcp-form").innerHTML = ed ? `<div class="entity"><h4>${c ? `Edit ${esc(c.name)}` : "Add MCP server"}</h4>
     <div class="grid2"><div>${field("mcpName", "Name", c?.name || "", 'required maxlength="80" placeholder="e.g. Billing tools" autocomplete="off"')}</div>
@@ -2251,7 +2260,8 @@ async function renderMcpServers(sub) {
     <div class="error" id="mcErr" role="alert" hidden></div><div id="mcBody">${SKEL}</div>`;
   for (const b of document.querySelectorAll(".mc-tabs button")) b.onclick = () => { location.hash = `#/mcp-servers/${b.dataset.tab}`; };
   if (mc.tab === "guide") return drawMcGuide();
-  const health = await api("GET", "/onboarding/mcp/health");
+  const [health, me] = await Promise.all([api("GET", "/onboarding/mcp/health"), api("GET", "/me")]);
+  mc.owner = me.admin?.role === "owner";
   if (!health.length) { $("#mcBody").innerHTML = `<div class="placeholder">No MCP servers yet. Add one in <a href="#/setup">Setup → Connect MCP server</a>, or read the <a href="#/mcp-servers/guide">setup guide</a>.</div>`; return; }
   return mc.tab === "try" ? drawMcTry(health) : drawMcHealth(health);
 }
@@ -2284,7 +2294,7 @@ function drawMcHealth(list) {
       <button class="btn sm" type="button" data-act="test">Re-sync</button>
       <button class="btn ghost sm" type="button" data-act="discover">Re-run discovery</button>
       <button class="btn ghost sm" type="button" data-act="ping">Test connection</button>
-      <button class="btn ghost sm" type="button" data-act="reconnect">Reconnect</button>
+      ${mc.owner || c.authType !== "oauth" ? `<button class="btn ghost sm" type="button" data-act="reconnect">Reconnect</button>` : ""}
     </div><a class="btn ghost sm" href="#/mcp-servers/try" data-act="try">Try a tool</a></div></section>`).join("");
   for (const sec of document.querySelectorAll("#mcBody section")) {
     const id = sec.dataset.id, c = list.find((x) => x.id === id);
