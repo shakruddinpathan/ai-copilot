@@ -17,9 +17,11 @@ export function evaluate(items, t) {
 }
 // Fewest errors (false answers + wrong sources: the strict not-found rule first), then most correct, then the middle
 // of the widest range of thresholds that does exactly that (largest margin). → { value, low, high, margin, result, overlap }
+const TOP_ROOM = 0.04;
 export function chooseThreshold(items) {
   const values = [...new Set(items.flatMap((it) => it.scores.map((s) => s.value)).filter(Number.isFinite))].sort((a, b) => a - b);
-  const cands = [...values, (values.at(-1) ?? 0) + 1e-6];
+  // Above every seen value: leave room, so a threshold there isn't a hair above a false match
+  const cands = [...values, (values.at(-1) ?? 0) + TOP_ROOM];
   const cost = (r) => [r.falseAnswers + r.wrong, -r.correct];
   let best = null;
   const evals = cands.map((t) => ({ t, r: evaluate(items, t) }));

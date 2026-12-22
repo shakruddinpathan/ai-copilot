@@ -43,3 +43,28 @@ questions:
   - { id: CAL-33, company: golden-openapi-co, q: "kya aap GST return file karte ho", rewrite: "Do you file GST returns", expect: none }
   - { id: CAL-34, company: golden-openapi-co, q: "पासवर्ड कैसे बदलें?", rewrite: "How to change my password", expect: none }
   - { id: CAL-35, company: golden-flat-mcp-co, q: "mera order cancel kaise kare", rewrite: "How to cancel my order", expect: none }
+  # ---- not covered, but sharing words with a page (keyword false matches; added 2026-12-22, step 11) ----
+  - { id: CAL-36, company: golden-openapi-co, q: "How do I restore a contact I deleted?", expect: none }
+  - { id: CAL-37, company: golden-openapi-co, q: "Can I choose a delivery time on Sunday?", expect: none }
+  - { id: CAL-38, company: golden-openapi-co, q: "How do I merge two contacts?", expect: none }
+  - { id: CAL-39, company: golden-openapi-co, q: "Can I add a discount to an invoice?", expect: none }
+  - { id: CAL-40, company: golden-openapi-co, q: "How do I import contacts from Excel?", expect: none }
+  - { id: CAL-41, company: golden-openapi-co, q: "Can I change the delivery address after ordering?", expect: none }
+  - { id: CAL-42, company: golden-openapi-co, q: "How do I set up recurring invoices every month?", expect: none }
+  - { id: CAL-43, company: golden-openapi-co, q: "Can I pause the Zephyr plan for a month?", expect: none }
+  - { id: CAL-44, company: golden-openapi-co, q: "How do I remove a teammate?", expect: none }
+  - { id: CAL-45, company: golden-openapi-co, q: "invoice me GST number kaise dale", rewrite: "How to add a GST number to an invoice", expect: none }
+  - { id: CAL-46, company: golden-openapi-co, q: "delete hua invoice wapas kaise laye", rewrite: "How to restore a deleted invoice", expect: none }
+  - { id: CAL-47, company: golden-flat-mcp-co, q: "क्या डिलीवरी के समय नकद भुगतान कर सकते हैं?", rewrite: "Can I pay cash on delivery", expect: none }
+  # ---- answerable, only partly in the page's words (so the keyword rule can't just get stricter) ----
+  - { id: CAL-48, company: golden-openapi-co, q: "Which role do I need to create an invoice?", expect: "Creating an invoice" }
+  - { id: CAL-49, company: golden-openapi-co, q: "What number will my next invoice get?", expect: "Creating an invoice" }
+  - { id: CAL-50, company: golden-openapi-co, q: "How long does a refund request take to be reviewed?", expect: "Refund policy" }
+  - { id: CAL-51, company: golden-openapi-co, q: "Can a viewer invite teammates?", expect: "Adding a teammate" }
+  - { id: CAL-52, company: golden-openapi-co, q: "What can I do instead of deleting a paid invoice?", expect: "Deleting an invoice" }
+  - { id: CAL-53, company: golden-openapi-co, q: "Where do my orders ship from?", expect: "shipping-guide" }
+  - { id: CAL-54, company: golden-openapi-co, q: "How many teammates are included in Zephyr?", expect: "zephyr-plan" }
+  - { id: CAL-55, company: golden-openapi-co, q: "export ki file kab tak aati hai", rewrite: "How long does the export file take to arrive", expect: "Exporting your data" }
+  - { id: CAL-56, company: golden-openapi-co, q: "contact delete karne ke liye kaun sa role chahiye", rewrite: "Which role is needed to delete a contact", expect: "Deleting a contact" }
+  - { id: CAL-57, company: golden-flat-mcp-co, q: "दूर के इलाके में डिलीवरी कितने दिन में होगी?", rewrite: "How many days is delivery to remote areas", expect: "shipping-guide" }
+  - { id: CAL-58, company: golden-flat-mcp-co, q: "When does an order leave the warehouse?", expect: "shipping-guide" }

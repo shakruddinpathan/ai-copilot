@@ -51,11 +51,25 @@ test("stem prefixes: 'create' finds 'creating'; 'user' alone may match 'username
   assert.equal(userOnly[0]?.title, "profile.md", "1 of 1 covered: the prefix match counts");
 });
 
+test("a page that shares words but not the point of the question is not a match (keyword false matches)", async () => {
+  setEmbedder(down);
+  const C = store.tenant(store.createTenant({ name: "D", slug: "d-words" }).id); await store.flush();
+  await add(C, "deleting-a-contact.md", "# Deleting a contact\nTo delete a contact, open Contacts and choose Delete contact. Only admins can delete contacts.");
+  await add(C, "shipping.md", "# Shipping\nDelivery takes 3 to 5 working days. You choose the address at checkout.");
+  for (const q of ["How do I restore a contact I deleted?", "Can I choose a delivery time on Sunday?", "How do I merge two contacts?"]) assert.deepEqual(await search(C, q), [], q);
+  assert.equal((await search(C, "How do I delete a contact?"))[0]?.title, "deleting-a-contact.md");
+  // Words like many, long and take don't count for or against a page
+  assert.deepEqual(queryTerms("How many days does delivery take?"), [{ word: "day", prefix: true }, { word: "delivery", prefix: true }]);
+  assert.equal((await search(C, "How many days does delivery take?"))[0]?.title, "shipping.md");
+});
+
 test("Devanagari question finds a Devanagari chunk by keyword; stopword-only overlap finds nothing", async () => {
   setEmbedder(down);
   await add(B, "hindi.md", "# टीम\nनया सदस्य जोड़ने के लिए सेटिंग्स में टीम खोलें और आमंत्रण भेजें।");
   await add(B, "ledger.md", "# Ledger\nThe ledger shows how money moves in and out for the month.");
-  const hits = await search(B, "टीम में नया सदस्य कैसे जोड़ें?");
+  // Devanagari words match exactly: "जोड़ें" isn't "जोड़ने", so 3 of 4 words isn't enough on its own (the rewrite covers it)
+  assert.deepEqual(await search(B, "टीम में नया सदस्य कैसे जोड़ें?"), []);
+  const hits = await search(B, "टीम में नया सदस्य");
   assert.equal(hits[0]?.title, "hindi.md"); assert.equal(hits[0].mode, "keyword");
   // Every word is a stopword (English, Hinglish, Hindi): no keyword search at all, though "the", "for", "in" are in the chunk
   assert.deepEqual(await search(B, "How do I do it for the?"), []);
@@ -133,7 +147,7 @@ test("re-indexing: after an embedder switch the source stays findable by keyword
   const other = { ...localEmbedder, model: "hash2", id: "local:hash2:512" };
   setEmbedder(other);
   assert.equal(markReindex(E), 1);
-  const during = await search(E, "Zephyr plan price per month");
+  const during = await search(E, "Zephyr plan per month"); // every word is on the page: keywords alone are enough
   assert.equal(during[0]?.title, "zephyr.md");
   assert.ok(during.every((h) => h.mode === "keyword" && h.similarity === null), "old local:hash:512 vectors never scored");
   await Promise.all(resumeDue(E));
@@ -170,6 +184,9 @@ test("calibration: picks the middle of the widest zero-error range; reports over
   const m = chooseThreshold(mixed);
   assert.equal(m.overlap, true); assert.deepEqual(m.result.failed, ["p1"]);
   assert.equal(m.result.falseAnswers, 0, "the strict not-found rule wins over recall");
+  // The best range is above every seen value: the threshold keeps a margin over the last false match
+  const top = chooseThreshold([item("k", true, [[Infinity, true]]), item("n1", false, [[0.5, false]])]);
+  assert.ok(top.value >= 0.51 && top.margin >= 0.01, `${top.value} ± ${top.margin}`);
   // A hit that passes by keyword passes at any threshold
   assert.equal(evaluate([item("k", true, [[Infinity, true]])], 0.99).correct, 1);
 });

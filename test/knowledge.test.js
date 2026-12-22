@@ -165,14 +165,16 @@ test("query embedding fails at chat time (429, down, timeout): keyword-only sear
   }
 });
 
-test("keyword rules: English and Hinglish stopwords and 1-letter tokens dropped; coverage needs half the words (2+)", () => {
+test("keyword rules: English and Hinglish stopwords and 1-letter tokens dropped; coverage needs every word (one may be missing from 5+)", () => {
   assert.deepEqual(contentTerms("How do I do it in the dashboard?"), ["dashboard"]);
   assert.deepEqual(contentTerms("invoice kaise banaye, ye kya hai?"), ["invoice", "banaye"]);
   assert.deepEqual(contentTerms("a b c"), []);
   assert.equal(keywordCovers(1, 1), true);
-  assert.equal(keywordCovers(1, 2), false); // 2 content words: both… at least 2
-  assert.equal(keywordCovers(2, 3), true);
-  assert.equal(keywordCovers(2, 5), false);
+  assert.equal(keywordCovers(1, 2), false);
+  assert.equal(keywordCovers(2, 3), false, "the missing word is often the point: restore + contact + deleted");
+  assert.equal(keywordCovers(3, 4), false);
+  assert.equal(keywordCovers(4, 5), true);
+  assert.equal(keywordCovers(3, 5), false);
   assert.equal(keywordCovers(0, 0), false);
 });
 
