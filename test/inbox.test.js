@@ -10,8 +10,9 @@ import { createApp } from "../server.js";
 import { wantsHuman, aiCannotHelp, sweepResolved, RESOLVE_AFTER_MS } from "../lib/saas/inbox.js";
 
 test("detects requests for a human and AI failures", () => {
-  for (const t of ["Can I talk to a human?", "speak to someone from support please", "real person", "agent", "connect me with your team", "I want a live agent"]) assert.ok(wantsHuman(t), t);
-  for (const t of ["Who is the agent on campaign 3?", "How do I add a person to my team?", "human resources budget"]) assert.ok(!wantsHuman(t), t);
+  for (const t of ["Can I talk to a human?", "speak to someone from support please", "real person", "agent", "connect me with your team", "I want a live agent",
+    "Refund kaise milega, kisi insaan se baat karao", "mujhe agent se baat karni hai", "kisi se baat karwa do", "team se connect kar do", "मुझे किसी इंसान से बात करनी है", "सपोर्ट टीम से बात कराओ"]) assert.ok(wantsHuman(t), t);
+  for (const t of ["Who is the agent on campaign 3?", "How do I add a person to my team?", "human resources budget", "team me naya member kaise jode", "agent ka commission kitna hai", "client se baat karne ka record kaise rakhe", "टीम में नया सदस्य कैसे जोड़ें?"]) assert.ok(!wantsHuman(t), t);
   assert.ok(aiCannotHelp({ reply: "I'm not sure about that." }));
   assert.ok(aiCannotHelp({ reply: "Sorry.", actions: [{ ok: false }, { ok: false }] }));
   assert.ok(!aiCannotHelp({ reply: "Sorry, I can't help with politics.", declined: "politics" }));
