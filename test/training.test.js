@@ -148,7 +148,7 @@ test("4. runtime: allowed actions are enforced on the tools", async () => {
 });
 
 test("4. runtime: the system prompt is built from the profile, allowed actions and handoff rules", async () => {
-  const r = await widget("POST", "/chat", { message: "What does GSTIN mean?", sessionId: "s1" });
+  const r = await widget("POST", "/chat", { message: "Create a contact for GSTIN", sessionId: "s1" });
   assert.equal(r.status, 200);
   assert.match(lastSystem, /Company profile \(written and confirmed by the company/);
   assert.match(lastSystem, /bills them with monthly invoices/);

@@ -5,6 +5,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { newPg } from "./helpers/pg.js";
+import { withCheck } from "./helpers/check-model.js";
 import { createApp } from "../server.js";
 import { validateAiSettings, avoidedTopic, personaPrompt } from "../lib/saas/ai-settings.js";
 import { buildSystemPrompt } from "../lib/copilot/agent.js";
@@ -34,8 +35,8 @@ test("system prompt carries name, tone, length, instructions and topics; instruc
 
 let app, base, calls = [];
 before(async () => {
-  const model = async (messages) => { calls.push(messages[0].content); return { content: `Hello from ${/Your name is "([^"]+)"/.exec(messages[0].content)?.[1]}` }; };
-  app = await createApp({ pgClient: newPg(), model, dataDir: await mkdtemp(path.join(tmpdir(), "ai-settings-")) });
+  const model = async (messages) => { calls.push(messages[0].content); return { content: `Hello from ${/Your name is "([^"]+)"/.exec(messages[0].content)?.[1]} [1]` }; };
+  app = await createApp({ pgClient: newPg(), model: withCheck(model), dataDir: await mkdtemp(path.join(tmpdir(), "ai-settings-")) });
   base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
 });
 after(() => app.server.close());
@@ -71,7 +72,7 @@ test("settings save per tenant and apply to every widget conversation", async ()
   const chat = (message) => fetch(base + "/copilot/chat", { method: "POST", headers: h, body: JSON.stringify({ message, sessionId: "s1" }) }).then((r) => r.json());
   calls = [];
   const r = await chat("Do you have a trial?");
-  assert.equal(r.reply, "Hello from Ava");
+  assert.equal(r.reply, "Hello from Ava [1]");
   assert.match(calls[0], /Direct and to the point/); assert.match(calls[0], /Offer the trial\./); assert.match(calls[0], /in 3-5 sentences/);
   calls = [];
   const d = await chat("What do you think about politics?");

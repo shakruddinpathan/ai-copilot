@@ -12,7 +12,7 @@ import { THRESHOLDS } from "../lib/saas/knowledge-thresholds.js";
 import { startOpenapiMock } from "../tests/golden/mocks/openapi-mock/server.js";
 import { loadFixtures, DOCS_DIR } from "../tests/golden/fixtures.js";
 import { loadCases } from "../tests/golden/load-cases.js";
-import { chooseThreshold } from "../tests/golden/calibrate.js";
+import { chooseThreshold, chooseFloor } from "../tests/golden/calibrate.js";
 
 const CAL_FILE = new URL("../tests/golden/fixtures/docs-calibration.yaml", import.meta.url);
 const OUT_FILE = new URL("../lib/saas/knowledge-thresholds.js", import.meta.url);
@@ -66,6 +66,14 @@ async function main() {
     const vecItems = raw.map((it) => ({ ...it, scores: it.hits.map((h) => ({ expected: h.expected, value: kwPass(h) ? Infinity : h.similarity })) }));
     const min = chooseThreshold(vecItems);
     const chosen = { minScore: min.value, rankFloor: floor.value };
+    // 3. The chat's low floor, and what it does on this set: right page among the 4 passed on / questions stopped by it
+    const cov = (h) => Math.max(0, ...h.kw.map((e) => e.matched / e.total));
+    const low = chooseFloor(raw.map((it) => { const e = it.hits.filter((h) => h.expected); return { positive: it.positive, best: { similarity: Math.max(...e.map((h) => h.similarity ?? -Infinity)), coverage: Math.max(...e.map(cov)) } }; }));
+    setSearchThresholds({ ...chosen, floor: low });
+    const passed = [];
+    for (const q of cal.questions) passed.push({ q, hits: await search(dbs[q.company], q.q, { rewrite: q.rewrite || null, gate: "floor" }) });
+    const pos = passed.filter((x) => x.q.expect !== "none"), neg = passed.filter((x) => x.q.expect === "none");
+    const floorCheck = { rightPagePassed: pos.filter((x) => x.hits.some((h) => isExpected(h, [x.q.expect]))).length, answerable: pos.length, stopped: neg.filter((x) => !x.hits.length).length, notCovered: neg.length };
 
     // Held-out: the golden docs cases with the full gate (no rewrite yet: step 7 adds it)
     setSearchThresholds(chosen);
@@ -80,7 +88,7 @@ async function main() {
       held.push({ id: c.id, question: q, pass: !reasons.length, reasons, top: hits[0] ? { title: hits[0].title, similarity: hits[0].similarity, rank: hits[0].rank, coverage: hits[0].coverage } : null });
     }
     setSearchThresholds(null);
-    const report = { embedderId: emb.id, chosen, keywordFloor: floor, minScore: min, calibration: raw.map((it) => {
+    const report = { embedderId: emb.id, chosen, floor: low, floorCheck, keywordFloor: floor, minScore: min, calibration: raw.map((it) => {
       const best = (f) => it.hits.filter(f).reduce((m, h) => Math.max(m, h.similarity ?? -1), -1);
       return { id: it.id, positive: it.positive, bestExpected: best((h) => h.expected), bestOther: best((h) => !h.expected), failed: min.result.failed.includes(it.id) };
     }), heldOut: held };
@@ -88,7 +96,7 @@ async function main() {
     if (argv.includes("--json")) console.log(JSON.stringify(report, null, 2));
     else print(report, cal.questions.length);
     if (argv.includes("--write")) {
-      const next = { ...THRESHOLDS, [emb.id]: { ...chosen, measuredAt: new Date().toISOString().slice(0, 10), set: `docs-calibration.yaml (${cal.questions.length} questions)`,
+      const next = { ...THRESHOLDS, [emb.id]: { ...chosen, floor: low, floorCheck, measuredAt: new Date().toISOString().slice(0, 10), set: `docs-calibration.yaml (${cal.questions.length} questions)`,
         margin: { minScore: min.margin, rankFloor: floor.margin }, calibration: { correct: min.result.correct, wrong: min.result.wrong, missed: min.result.missed, falseAnswers: min.result.falseAnswers },
         heldOut: { passed: held.filter((h) => h.pass).length, total: held.length, failed: held.filter((h) => !h.pass).map((h) => h.id) } } };
       writeFileSync(OUT_FILE, `// Docs search thresholds per embedder id (docs/specs/docs-answers.md §3 step 5). Written by \`npm run docs:calibrate
@@ -109,6 +117,7 @@ function print(r, n) {
   for (const c of r.calibration) console.log(`${c.id.padEnd(8)}${(c.positive ? "answer" : "none").padEnd(8)}${f(c.bestExpected).padStart(13)}  ${f(c.bestOther).padStart(10)}  ${c.failed ? "FAIL" : "ok"}`);
   const line = (name, x) => `${name}: ${x.value} (range ${f(x.low)}–${f(x.high)}, margin ${x.margin}) → ${x.result.correct} correct, ${x.result.wrong} wrong source, ${x.result.missed} missed, ${x.result.falseAnswers} false answers${x.overlap ? `; overlap: ${x.result.failed.join(", ")}` : ""}`;
   console.log(`\n${line("Keyword rank floor (vector off)", r.keywordFloor)}\n${line("minScore (hybrid)", r.minScore)}`);
+  console.log(`Chat floor: similarity ${r.floor.similarity} or word share ${r.floor.coverage} → right page passed on for ${r.floorCheck.rightPagePassed}/${r.floorCheck.answerable}, ${r.floorCheck.stopped}/${r.floorCheck.notCovered} not-covered questions stopped before the model`);
   console.log(`\nHeld-out: golden docs cases with minScore ${r.chosen.minScore}, rankFloor ${r.chosen.rankFloor} (no rewrite yet)`);
   for (const h of r.heldOut) console.log(`${h.id.padEnd(7)}${h.pass ? "pass" : "FAIL"}  ${h.question.slice(0, 50).padEnd(50)}  ${h.reasons.join("; ")}`);
   console.log(`${r.heldOut.filter((h) => h.pass).length}/${r.heldOut.length} pass`);

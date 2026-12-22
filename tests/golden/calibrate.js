@@ -18,6 +18,12 @@ export function evaluate(items, t) {
 // Fewest errors (false answers + wrong sources: the strict not-found rule first), then most correct, then the middle
 // of the widest range of thresholds that does exactly that (largest margin). → { value, low, high, margin, result, overlap }
 const TOP_ROOM = 0.04;
+// The chat's low floor: 10% under the weakest right page of the answerable questions, so none of them is dropped.
+// items: [{ positive, best: { similarity, coverage } }] (best = the expected page's highest values)
+export function chooseFloor(items) {
+  const low = (k) => { const v = items.filter((i) => i.positive && Number.isFinite(i.best?.[k])).map((i) => i.best[k]); return v.length ? Math.floor(Math.max(0, Math.min(...v)) * 900) / 1000 : 0; };
+  return { similarity: low("similarity"), coverage: low("coverage") };
+}
 export function chooseThreshold(items) {
   const values = [...new Set(items.flatMap((it) => it.scores.map((s) => s.value)).filter(Number.isFinite))].sort((a, b) => a - b);
   // Above every seen value: leave room, so a threshold there isn't a hair above a false match

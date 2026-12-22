@@ -7,6 +7,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { newPg } from "./helpers/pg.js";
+import { withCheck } from "./helpers/check-model.js";
 import { createApp } from "../server.js";
 import { setSearchThresholds, failedReason, adminSource } from "../lib/saas/knowledge.js";
 import { personalDataIn } from "../lib/saas/personal-data.js";
@@ -26,7 +27,7 @@ const client = () => {
 before(async () => {
   const model = async () => { modelCalls++; return { content: reply }; };
   const intentModel = async () => ({ content: JSON.stringify({ kind: "question", language: "en", is_action_request: false, best_capability_id: null, confidence: 0.9 }) });
-  app = await createApp({ pgClient: newPg(), model, intentModel, dataDir: await mkdtemp(path.join(tmpdir(), "kn-admin-")), rateLimits: LIMITS });
+  app = await createApp({ pgClient: newPg(), model: withCheck(model), intentModel, dataDir: await mkdtemp(path.join(tmpdir(), "kn-admin-")), rateLimits: LIMITS });
   base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
   acme = client(); agent = client(); globex = client();
   key = (await acme("POST", "/signup", { company: "Acme", email: "o@acme.test", password: "password-1" })).body.apiKey;
@@ -68,21 +69,23 @@ test("test question: covered → hits with scores + answer + sources; uncovered 
   assert.equal((await acme("POST", "/knowledge/test", { question: "  " })).status, 422, "not counted against the cap");
   reply = "Full refunds within 30 days of purchase [1].";
   const r = (await acme("POST", "/knowledge/test", { question: "Do you offer refunds?" })).body;
-  assert.equal(r.answer.reply, reply); assert.deepEqual(r.answer.sources.map((s) => [s.n, s.title]), [[1, "Do you offer refunds?"]]); assert.equal(r.answer.notFound, null);
-  assert.equal(r.intent.kind, "question"); assert.equal(r.thresholds.minScore, 0.344);
+  assert.equal(r.answer.reply, "Full refunds within 30 days of purchase. [1]"); assert.equal(r.answer.checkFailed, false); assert.deepEqual(r.answer.sources.map((s) => [s.n, s.title]), [[1, "Do you offer refunds?"]]); assert.equal(r.answer.notFound, null);
+  assert.equal(r.intent.kind, "question"); assert.equal(typeof r.thresholds.similarity, "number");
   assert.equal(r.hits[0].n, 1); assert.ok(["similarity", "keyword"].includes(r.hits[0].passedBy));
   for (const f of ["similarity", "rank", "coverage", "fused"]) assert.equal(typeof r.hits[0][f], "number", f);
-  const calls = modelCalls;
+  let calls = modelCalls;
+  const off = (await acme("POST", "/knowledge/test", { question: "What is the weather on Mars?" })).body; // nothing passes even the low floor
+  assert.equal(off.answer.notFound, "no_docs_answer"); assert.deepEqual(off.hits, []); assert.equal(modelCalls, calls, "no model call");
+  reply = "I'm not sure about that."; // the check finds no answer on the pages it gets
   const n = (await acme("POST", "/knowledge/test", { question: "What is the Zephyr plan price?" })).body; // another company's document
-  assert.equal(n.answer.notFound, "no_docs_answer"); assert.match(n.answer.reply, /couldn't find that in Acme's help docs/); assert.deepEqual(n.hits, []);
-  assert.equal(modelCalls, calls, "no chat-model call");
+  assert.equal(n.answer.notFound, "no_docs_answer"); assert.match(n.answer.reply, /couldn't find that in Acme's help docs/);
   assert.ok(n.nearMisses.length <= 3 && n.nearMisses.every((h) => h.missReason)); assert.doesNotMatch(JSON.stringify(n), /99 dollars/);
   assert.deepEqual(count(), before, "no log, conversation, session or email rows");
   // Only the admin API's general audit row (who called the route, field names), without the question
   const audit = db.all("auditLog").filter((x) => x.action === "POST /knowledge/test");
   assert.ok(audit.length && audit.every((x) => x.actorEmail && !/Zephyr|refunds/.test(JSON.stringify(x))));
-  // 2 used; the hourly cap (6) then answers 429 for this company only
-  for (let i = 0; i < 4; i++) assert.equal((await acme("POST", "/knowledge/test", { question: "Do you offer refunds?" })).status, 200);
+  // 3 used; the hourly cap (6) then answers 429 for this company only
+  for (let i = 0; i < 3; i++) assert.equal((await acme("POST", "/knowledge/test", { question: "Do you offer refunds?" })).status, 200);
   const over = await acme("POST", "/knowledge/test", { question: "Do you offer refunds?" });
   assert.equal(over.status, 429); assert.match(over.body.error, /hour/); assert.ok(over.headers.get("retry-after"));
   assert.equal((await globex("POST", "/knowledge/test", { question: "What is the Zephyr plan price?" })).status, 200, "another company is not affected");
@@ -100,13 +103,13 @@ test("Add answer: reworded question saved, the chat then answers from it; the ro
   assert.equal(after.state, "answered", "matched although the question was reworded"); assert.ok(after.answerAddedAt);
   reply = "Yes, Tally sync is under Settings, Integrations [1].";
   const c = await chat("Do you integrate with Tally?");
-  assert.equal(c.reply, reply); assert.equal(c.sources[0].sourceType, "qa");
+  assert.equal(c.reply, "Yes, Tally sync is under Settings, Integrations. [1]"); assert.equal(c.sources[0].sourceType, "qa");
   assert.equal((await row(/Tally/)).state, "answered", "answered now, so not a new miss");
   // Missed again after the Q&A was added
   reply = "Our partners take care of many things.";
   await chat("do you integrate with tally");
   const still = await row(/tally/i);
-  assert.equal(still.state, "still"); assert.equal(still.reason, "replaced_no_citation"); assert.equal(still.count, 2);
+  assert.equal(still.state, "still"); assert.equal(still.reason, "answer_not_verified"); assert.equal(still.count, 2);
   // A new answer after that miss
   await acme("POST", "/analytics/answers", { key: still.key, question: "Tally integration?", answer: "Yes, see Settings, Integrations.", wait: true });
   assert.equal((await row(/tally/i)).state, "answered");

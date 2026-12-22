@@ -1,6 +1,6 @@
 // Strict "no answer found" (docs/specs/docs-answers.md step 8, unit test 5): a docs question with no gated hit gets a
 // fixed reply in the user's language (en / hi / hinglish) with no chat-model call, and a handoff OFFER (never started);
-// a docs reply without a valid citation is replaced (logged replaced_no_citation); replies without sources carry no
+// an answer whose quotes or numbers don't check out is replaced (answer_not_verified); a failed check never answers; replies without sources carry no
 // [n] markers; analytics counts both; intent failure falls back to the "not sure" check for questions only.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -8,8 +8,10 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { newPg } from "./helpers/pg.js";
+import { withCheck } from "./helpers/check-model.js";
 import { createApp } from "../server.js";
 import { handleMessage } from "../lib/copilot/agent.js";
+import { AIError } from "../lib/ai/provider.js";
 import { parseIntent, intentMessages } from "../lib/copilot/intent.js";
 import { setSearchThresholds } from "../lib/saas/knowledge.js";
 setSearchThresholds({ minScore: 0.344, rankFloor: 0.02 });
@@ -32,13 +34,13 @@ const INTENTS = {
 };
 let app, base, admin, key, modelCalls = 0, reply = "";
 before(async () => {
-  const model = async () => { modelCalls++; return { content: reply }; };
+  const model = async () => { modelCalls++; if (reply instanceof Error) throw reply; return { content: reply }; };
   const intentModel = async (messages) => {
     const m = messages[1].content.split("Latest message: ")[1];
     if (!INTENTS[m]) throw new Error("intent down");
     return { content: JSON.stringify({ is_action_request: false, best_capability_id: null, confidence: 0.9, ...INTENTS[m] }) };
   };
-  app = await createApp({ pgClient: newPg(), model, intentModel, dataDir: await mkdtemp(path.join(tmpdir(), "not-found-")), rateLimits: { chatPerClient: { limit: 1000, windowMs: 60_000 } } });
+  app = await createApp({ pgClient: newPg(), model: withCheck(model), intentModel, dataDir: await mkdtemp(path.join(tmpdir(), "not-found-")), rateLimits: { chatPerClient: { limit: 1000, windowMs: 60_000 } } });
   base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
   let cookie = "";
   admin = async (method, p, body) => { const r = await fetch(base + "/admin/api" + p, { method, headers: { "content-type": "application/json", ...(cookie && { cookie }) }, body: body && JSON.stringify(body) }); cookie ||= (r.headers.get("set-cookie") || "").split(";")[0]; return r.json(); };
@@ -69,23 +71,27 @@ test("no gated hit: fixed reply in the user's language, no model call, handoff o
   assert.ok(conversations().every((c) => !c.handoffAt && c.status !== "waiting"), "no conversation was handed off");
 });
 
-test("hits but the reply cites nothing valid: replaced by the fixed reply, logged replaced_no_citation", async () => {
-  // Not supported by the hit (a faithful uncited reply is repaired instead: see the overlap test below)
+test("hits but the quote isn't on the page, or a number isn't: replaced by the fixed reply, logged answer_not_verified", async () => {
   reply = "Refunds are handled by our billing team as fast as possible.";
   const r = await chat("Do you offer refunds?");
   assert.equal(r.reply, EN); assert.equal(r.handoffOffered, true); assert.deepEqual(r.sources, []);
-  assert.deepEqual([lastLog().unanswered, lastLog().reason], [true, "replaced_no_citation"]);
-  reply = "Refunds are handled by our billing team as fast as possible [9].";
-  assert.equal((await chat("Do you offer refunds?")).reply, EN, "an out-of-range number is no citation");
+  assert.deepEqual([lastLog().unanswered, lastLog().reason], [true, "answer_not_verified"]);
+  for (const wrong of ["Refunds are handled by our billing team as fast as possible [9].", "Yes, full refunds within 60 days of purchase [1]."]) {
+    reply = wrong;
+    assert.equal((await chat("Do you offer refunds?")).reply, EN, wrong);
+  }
 });
 
-test("markers: a valid citation stays, an invalid number is removed; replies without sources carry none", async () => {
-  reply = "Full refunds within 30 days [1] [7].";
+test("markers: a checked answer carries its page number; replies without sources carry none", async () => {
+  reply = "Full refunds within 30 days [1].";
   const r = await chat("Can I get my refunds?");
-  assert.equal(r.reply, "Full refunds within 30 days [1]."); assert.equal(r.sources.length, 1); assert.equal(r.handoffOffered, undefined);
+  assert.equal(r.reply, "Full refunds within 30 days. [1]"); assert.equal(r.sources.length, 1); assert.equal(r.handoffOffered, undefined);
+  // A lookup that ran no tool has nothing behind it: checked against the docs, never passed on
   reply = "You have no invoices yet [2].";
   const l = await chat("show my invoices");
-  assert.equal(l.reply, "You have no invoices yet."); assert.deepEqual(l.sources, []);
+  assert.equal(l.reply, EN); assert.deepEqual(l.sources, []);
+  reply = "Which customer do you mean [2]?";
+  assert.equal((await chat("show my invoices")).reply, "Which customer do you mean?", "a clarifying question stays, without markers");
 });
 
 test("smalltalk ('What can you do?') is answered by the model, never the not-found reply", async () => {
@@ -106,7 +112,7 @@ test("intent call fails: a 'not sure' answer to a question → not-found reply (
 
 test("analytics counts docs not-found replies and replaced replies", async () => {
   const s = (await admin("GET", "/analytics")).summary;
-  assert.equal(s.docsNotFound, 6); assert.equal(s.repliesReplaced, 2);
+  assert.equal(s.docsNotFound, 7); assert.equal(s.repliesReplaced, 3); assert.equal(s.checksFailed, 0);
 });
 
 test("handoff turned off: the fixed reply has no offer sentence and no button", async () => {
@@ -116,15 +122,29 @@ test("handoff turned off: the fixed reply has no offer sentence and no button", 
   await admin("PATCH", "/settings", { handoffEnabled: true });
 });
 
-test("a docs question answered with a tool's result keeps the reply (citations only apply to the docs part)", async () => {
-  const HIT = { chunkId: "c1", sourceId: "s1", sourceName: "Help", sourceType: "docs", title: "Plans", text: "Plans are listed under Billing.", score: 0.9 };
-  let step = 0;
-  const ctx = { apiSource: true, knowledge: { search: async () => [HIT], size: () => 1 },
-    model: async () => (step++ ? { content: "You can create invoices and contacts." } : { content: "", tool_calls: [{ id: "a", function: { name: "get_capabilities", arguments: {} } }] }),
+test("the check fails (quota, timeout, broken reply): 'can't check right now' in the user's language + offer; not an unanswered question, no answer, no automatic handoff", async () => {
+  const before = (await admin("GET", "/analytics")).summary;
+  for (const [message, start] of [["Do you offer refunds?", "I can't check Acme's help docs right now."], ["रिफंड मिलता है?", "अभी Acme के हेल्प डॉक्स नहीं देखे जा सकते।"], ["refunds milta hai kya?", "Abhi Acme ke help docs check nahi ho pa rahe."]]) {
+    for (const code of ["rate_limited", "timeout"]) {
+      INTENTS[message] ||= { kind: "question", language: "en", search_query_en: "Do you offer refunds?" };
+      if (/refunds milta/.test(message)) INTENTS[message].language = "hinglish";
+      reply = new AIError("busy", { code });
+      const r = await chat(message);
+      assert.ok(r.reply.startsWith(start), r.reply); assert.equal(r.handoffOffered, true); assert.equal(r.handoff, undefined);
+      assert.deepEqual(r.sources, []); assert.equal(r.checkFailed, undefined, "the reason stays on the server");
+      assert.deepEqual([lastLog().unanswered, lastLog().reason, lastLog().error], [false, "check_failed", code]);
+    }
+  }
+  const s = (await admin("GET", "/analytics")).summary;
+  assert.equal(s.checksFailed, 6); assert.equal(s.unanswered, before.unanswered);
+});
+
+test("docs search down (not the embedder): can't check, never 'not found'", async () => {
+  const ctx = { apiSource: true, knowledge: { search: async () => { throw new Error("db down"); }, size: () => 1 }, model: async () => assert.fail("no model call"),
     intentModel: async () => ({ content: JSON.stringify({ kind: "question", language: "en", is_action_request: false, best_capability_id: null, confidence: 0.9 }) }),
     manifest: { app: { name: "Acme" }, entities: {} }, tenant: { name: "Acme" }, user: { authenticated: true, id: "u1", name: "Asha" }, cache: new Map(), audit: { log: async () => {} }, settings: {} };
-  const out = await handleMessage({ session: { history: [] }, message: "Which records can I create?", ctx });
-  assert.equal(out.reply, "You can create invoices and contacts."); assert.equal(out.notFound, undefined);
+  const out = await handleMessage({ session: { history: [] }, message: "What is the refund window?", ctx });
+  assert.equal(out.checkFailed.why, "search_failed"); assert.match(out.reply, /^I can't check/);
 });
 
 // ---- DC-17 fixes: "Do you / Does it / Can I / Is there" about the product is a question; "not sure" never hands off by itself ----
@@ -145,29 +165,10 @@ test("'not sure' to a non-action message with no tool run → not-found reply + 
   assert.match(act.reply, /^I'm not sure about that\./); assert.equal(act.handoff?.status, "waiting", "a request to act still hands off (ai_unsure)");
 });
 
-// ---- DC-19 fix: a faithful answer that forgot [n] gets the citation (strict word overlap), anything else is replaced ----
-test("uncited reply copied from one dominant hit gets [n] (cited_by_overlap); a number or name not in the hit → replaced", async () => {
-  reply = "Yes, we give full refunds within 30 days of purchase.";
-  const r = await chat("Do you offer refunds?");
-  assert.equal(r.reply, "Yes, we give full refunds within 30 days of purchase. [1]"); assert.equal(r.sources.length, 1); assert.equal(r.handoffOffered, undefined);
-  assert.equal(lastLog().citation, "cited_by_overlap"); assert.equal(lastLog().unanswered, false);
-  for (const wrong of ["Yes, we give full refunds within 60 days of purchase.", "Yes, Stripe gives full refunds within 30 days of purchase."]) {
-    reply = wrong;
-    const x = await chat("Do you offer refunds?");
-    assert.equal(x.reply, EN, wrong); assert.equal(lastLog().reason, "replaced_no_citation");
-  }
-  reply = "Our office dogs are friendly and love long walks.";
-  assert.equal((await chat("Do you offer refunds?")).reply, EN, "little overlap with any hit → replaced");
-  const s = (await admin("GET", "/analytics")).summary;
-  assert.equal(s.citedByOverlap, 1);
-});
-
-test("overlap repair needs one clearly dominant hit: two equally matching hits → replaced", async () => {
-  const H = (id, title) => ({ chunkId: id, sourceId: id, sourceName: "Help", sourceType: "docs", title, text: "Open Invoices and click New invoice, then Save.", score: 0.9 });
-  const ctx = { apiSource: true, knowledge: { search: async () => [H("a", "Creating an invoice"), H("b", "Invoices")], size: () => 1 },
-    model: async () => ({ content: "Open Invoices and click New invoice, then Save." }),
-    intentModel: async () => ({ content: JSON.stringify({ kind: "question", language: "en", is_action_request: false, best_capability_id: null, confidence: 0.9 }) }),
-    manifest: { app: { name: "Acme" }, entities: {} }, tenant: { name: "Acme" }, user: { authenticated: true, id: "u1", name: "Asha" }, cache: new Map(), audit: { log: async () => {} }, settings: {} };
-  const out = await handleMessage({ session: { history: [] }, message: "How do I create an invoice?", ctx });
-  assert.deepEqual(out.notFound, { reason: "replaced_no_citation" });
+test("intent call fails: 'hi, <question>' still goes to the check; a plain greeting doesn't; an answer without a tool is never passed on", async () => {
+  reply = "Refunds take 90 days.";
+  assert.equal((await chat("Hi, do you offer refunds within 30 days?")).reply, EN);
+  assert.equal(lastLog().reason, "answer_not_verified");
+  reply = "Hello! How can I help?";
+  for (const m of ["hi", "Hello there!", "thanks a lot"]) assert.equal((await chat(m)).reply, reply, m);
 });

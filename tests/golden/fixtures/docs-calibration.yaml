@@ -68,3 +68,8 @@ questions:
   - { id: CAL-56, company: golden-openapi-co, q: "contact delete karne ke liye kaun sa role chahiye", rewrite: "Which role is needed to delete a contact", expect: "Deleting a contact" }
   - { id: CAL-57, company: golden-flat-mcp-co, q: "दूर के इलाके में डिलीवरी कितने दिन में होगी?", rewrite: "How many days is delivery to remote areas", expect: "shipping-guide" }
   - { id: CAL-58, company: golden-flat-mcp-co, q: "When does an order leave the warehouse?", expect: "shipping-guide" }
+  # ---- false premise: the page answers with another number or rule (added 2026-12-22 for the answerability check) ----
+  - { id: CAL-59, company: golden-openapi-co, q: "Can I still get a refund after 20 days?", expect: "Refund policy" }
+  - { id: CAL-60, company: golden-openapi-co, q: "Zephyr plan 499 rupees ka hai na?", rewrite: "Is the Zephyr plan 499 rupees", expect: "zephyr-plan" }
+  - { id: CAL-61, company: golden-openapi-co, q: "क्या रिफंड 45 दिन के अंदर मिल सकता है?", rewrite: "Can I get a refund within 45 days", expect: "Refund policy" }
+  - { id: CAL-62, company: golden-openapi-co, q: "viewer role se contact delete ho jayega na?", rewrite: "Can a viewer delete a contact", expect: "Deleting a contact" }

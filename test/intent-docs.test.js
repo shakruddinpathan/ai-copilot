@@ -1,5 +1,5 @@
 // Intent kind + English search rewrite (docs/specs/docs-answers.md step 7): parsing, how-to questions answered from the
-// docs (no role refusal, a one-line role note, read tools only, writes blocked at execution), the rewrite passed to
+// docs (no role refusal, a one-line role note, no tools at all; unknown intent: read tools, writes blocked at execution), the rewrite passed to
 // search, anonymous visitors (intent only within the per-visitor and per-company limits), fallback when intent fails.
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
@@ -7,6 +7,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { newPg } from "./helpers/pg.js";
+import { withCheck } from "./helpers/check-model.js";
 import { createApp } from "../server.js";
 import { handleMessage } from "../lib/copilot/agent.js";
 import { parseIntent, checkIntent, intentMessages } from "../lib/copilot/intent.js";
@@ -20,7 +21,7 @@ const fakeKnowledge = (hits = [HIT]) => { const calls = []; return { calls, sear
 const intentJson = (o) => JSON.stringify({ is_action_request: false, best_capability_id: null, confidence: 0.9, ...o });
 function ctxOf({ intent, model, knowledge = fakeKnowledge(), user = { authenticated: true, id: "u1", name: "Asha", role: "agent" }, mcp = null, http, anonIntentAllowed, intentCalls = [] } = {}) {
   return {
-    apiSource: true, mcp, knowledge, anonIntentAllowed, model: model || (async () => ({ content: "Open the contact, click More, then Delete [1]." })),
+    apiSource: true, mcp, knowledge, anonIntentAllowed, model: withCheck(model || (async () => ({ content: "Open the contact, click More, then Delete [1]." }))),
     intentModel: async (messages) => { intentCalls.push(messages); if (intent instanceof Error) throw intent; return { content: typeof intent === "string" ? intent : intentJson(intent) }; },
     manifest: { app: { name: "Acme" }, entities: { contacts: { label: "contact", fields: { name: { type: "string" } }, actions: { list: { kind: "list", method: "GET", path: "/contacts" }, create: { kind: "create", method: "POST", path: "/contacts" } } } } },
     apiDenied: [{ entity: "contacts", action: "delete", phrase: "delete contact" }],
@@ -49,7 +50,7 @@ test("how-to question about an action the role may not do: answered from the doc
   const out = await handleMessage({ session: { history: [] }, message: "How do I delete a contact?", ctx: ctxOf({ knowledge,
     intent: { kind: "question", best_capability_id: "api:contacts.delete", search_query_en: "how to delete a contact" } }) });
   assert.equal(out.denied, undefined);
-  assert.match(out.reply, /^Open the contact, click More, then Delete \[1\]\.\n\nNote: your role \(agent\) can't delete contact\. Ask the account owner if you need this done\.$/);
+  assert.match(out.reply, /^Open the contact, click More, then Delete\. \[1\]\n\nNote: your role \(agent\) can't delete contact\. Ask the account owner if you need this done\.$/);
   assert.equal(out.sources[0].title, "Deleting a contact");
   assert.deepEqual(knowledge.calls, [{ q: "How do I delete a contact?", rewrite: "how to delete a contact" }]);
   // The same capability as an action is still refused before the model runs
@@ -58,7 +59,7 @@ test("how-to question about an action the role may not do: answered from the doc
   assert.equal(act.denied, true); assert.match(act.reply, /^You don't have permission to delete contact/);
 });
 
-test("kind=question: only read tools are sent; a write the model asks for anyway is blocked at execution", async () => {
+test("kind=question: no tools and no chat history; unknown intent on a how-to question: read tools only, a write is blocked at execution", async () => {
   const sent = [];
   let step = 0, hostCalls = 0, mcpRuns = 0;
   const mcp = { select: async () => [], notes: () => [], sourceQuestion: () => null, intentCandidates: () => [], deniedAction: () => null,
@@ -71,12 +72,15 @@ test("kind=question: only read tools are sent; a write the model asks for anyway
       { id: "b", function: { name: "crm__create_deal", arguments: {} } }] };
     return { content: "Use Contacts → New [1]." };
   };
+  const qs = [];
+  await handleMessage({ session: { history: [{ role: "user", content: "earlier" }] }, message: "How do I create a contact?", ctx: ctxOf({ mcp, model: async (m, t) => { qs.push([m.length, t]); return { content: "Open the contact [1]." }; }, intent: { kind: "question" } }) });
+  assert.deepEqual(qs, [[3, []]], "one call: rules, pages, question");
   const out = await handleMessage({ session: { history: [] }, message: "How do I create a contact?", ctx: ctxOf({ mcp, model, http: async () => { hostCalls++; return { ok: true, status: 200, data: {} }; },
-    intent: { kind: "question", best_capability_id: null, search_query_en: "how to create a contact" } }) });
+    intent: new Error("down") }) });
   assert.deepEqual(sent[0], ["get_capabilities", "search_records", "get_record", "crm__list_deals"], "no write tools, no cannot_do");
   assert.equal(out.pending, undefined); assert.equal(hostCalls, 0); assert.equal(mcpRuns, 0);
   assert.deepEqual(out.actions.map((a) => [a.tool, a.ok, a.error]), [["create_record", false, "question_only"], ["crm__create_deal", false, "question_only"]]);
-  assert.equal(out.reply, "Use Contacts → New [1].");
+  assert.equal(out.reply, "Use Contacts → New.", "not a checked docs answer: no marker, no source"); assert.deepEqual(out.sources, []);
   // An action keeps every tool
   sent.length = 0; step = 1;
   await handleMessage({ session: { history: [] }, message: "Create contact X", ctx: ctxOf({ mcp, model, intent: { kind: "action", is_action_request: true, best_capability_id: "api:contacts.list" } }) });
@@ -96,7 +100,7 @@ test("anonymous visitor: intent runs (empty capability list) only when the compa
     const c = [], k = extra.knowledge || fakeKnowledge();
     await handleMessage({ session: { history: [] }, message: "invoice kaise banaye", ctx: { ...ctxOf({ user: anon, intentCalls: c, intent: { kind: "question", search_query_en: "x" } }), ...extra, knowledge: k } });
     assert.equal(c.length, 0);
-    if (k.calls) assert.deepEqual(k.calls, [{ q: "invoice kaise banaye", rewrite: null }]);
+    if (k.size()) assert.deepEqual(k.calls, [{ q: "invoice kaise banaye", rewrite: null }]);
   }
 });
 
@@ -118,7 +122,7 @@ test("anonymous intent calls: per-visitor limit and daily company cap; past them
   process.env.TRUST_PROXY = "1"; // read the visitor IP from X-Forwarded-For (this test process only)
   let intentCalls = 0;
   const intentModel = async () => { intentCalls++; return { content: intentJson({ kind: "question", search_query_en: "refund policy" }) }; };
-  const model = async (messages) => ({ content: /^\[1\] /m.test(messages[1].content) ? "Full refunds within 30 days [1]." : "I'm not sure about that." });
+  const model = withCheck(async (messages) => ({ content: /^\[1\] /m.test(messages[1].content) ? "Full refunds within 30 days [1]." : "I'm not sure about that." }));
   app = await createApp({ pgClient: newPg(), model, intentModel, dataDir: await mkdtemp(path.join(tmpdir(), "intent-docs-")),
     rateLimits: { chatPerClient: { limit: 1000, windowMs: 60_000 }, anonIntentPerVisitor: { limit: 2, windowMs: 3_600_000 }, anonIntentPerCompanyDay: { limit: 3, windowMs: 86_400_000 } } });
   const base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
@@ -131,7 +135,7 @@ test("anonymous intent calls: per-visitor limit and daily company cap; past them
     body: JSON.stringify({ message: "Refund kaise milta hai?", sessionId: Math.random().toString(36) }) }).then(async (r) => ({ status: r.status, body: await r.json() }));
   const replies = [];
   for (const ip of ["10.0.0.1", "10.0.0.1", "10.0.0.1", "10.0.0.2", "10.0.0.2"]) replies.push(await chat(ip));
-  assert.ok(replies.every((r) => r.status === 200 && /30 days \[1\]/.test(r.body.reply)), JSON.stringify(replies.map((r) => r.body.reply)));
+  assert.ok(replies.every((r) => r.status === 200 && /30 days\. \[1\]/.test(r.body.reply)), JSON.stringify(replies.map((r) => r.body.reply)));
   // visitor 1: 2 calls (3rd over its limit, not counted for the company); visitor 2: 1 call, then the company cap (3)
   assert.equal(intentCalls, 3);
 });
@@ -143,14 +147,14 @@ test("how-to override: intent 'action' on a how-to question → docs answer (rea
   const ctx = ctxOf({ model: async (_m, tools) => { sent.push(tools.map((t) => t.function.name)); return { content: "Open Contacts and click New [1]." }; } });
   ctx.intentModel = async (messages) => { intentQueries.push(messages[1].content.split("Latest message: ")[1]); return { content: intentJson(intentReply) }; };
   const a = await handleMessage({ session, message: "टीम में नया सदस्य कैसे जोड़ें?", ctx });
-  assert.equal(a.reply, "Open Contacts and click New [1].\n\nक्या मैं यह आपके लिए कर दूँ?", "offer in the user's language (Devanagari → hi)");
-  assert.ok(!sent[0].includes("create_record"), "answered as a question: read tools only");
+  assert.equal(a.reply, "Open Contacts and click New. [1]\n\nक्या मैं यह आपके लिए कर दूँ?", "offer in the user's language (Devanagari → hi)");
+  assert.deepEqual(sent[0], [], "answered as a question: no tools");
   assert.equal(session.offer.request, "टीम में नया सदस्य कैसे जोड़ें?");
   // "haan kar do": the original request goes through intent (forced to an action) with every tool
   const b = await handleMessage({ session, message: "haan kar do", ctx });
   assert.match(intentQueries[1], /टीम में नया सदस्य कैसे जोड़ें\?/);
   assert.ok(sent[1].includes("create_record"), "a yes gets the action tools (create pauses for confirmation as usual)");
-  assert.equal(b.reply, "Open Contacts and click New [1].", "no second offer"); assert.equal(session.offer, null);
+  assert.equal(b.reply, "Open Contacts and click New.", "no second offer"); assert.equal(session.offer, null);
   // Offer accepted, but the role may not do it: the normal role check refuses before the model runs
   sent.length = 0;
   await handleMessage({ session, message: "How do I create a contact?", ctx });

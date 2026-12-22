@@ -6,11 +6,12 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { newPg } from "./helpers/pg.js";
+import { withCheck } from "./helpers/check-model.js";
 import { createApp } from "../server.js";
 import { createPgStore } from "../lib/saas/pg-store.js";
 
 let pg, A, B, baseA, baseB;
-const model = async (messages) => ({ content: /refund/i.test(messages.at(-1).content) ? "I'm not sure about that." : "Sure, happy to help." });
+const model = withCheck(async (messages) => ({ content: /refund/i.test(messages.at(-1).content) ? "I'm not sure about that." : "Sure, happy to help [1]." }));
 before(async () => {
   pg = newPg();
   const opts = async () => ({ model, pgClient: pg, multiInstance: true, dataDir: await mkdtemp(path.join(tmpdir(), "pg-")) });
@@ -79,7 +80,7 @@ test("admin login, chat sessions and handoff work across instances", async () =>
   assert.equal(src.body.status, "ready");
 
   const chat = (b, message) => fetch(b + "/copilot/chat", { method: "POST", headers: { "content-type": "application/json", origin: b, "x-copilot-key": key }, body: JSON.stringify({ message, sessionId: "s1" }) }).then((r) => r.json());
-  assert.equal((await chat(baseA, "What are your opening hours?")).reply, "Sure, happy to help.", "A sees B's settings and knowledge");
+  assert.equal((await chat(baseA, "What are your opening hours?")).reply, "Sure, happy to help. [1]", "A sees B's settings and knowledge");
 
   // Live inbox on B (polling stream) sees a handoff that happens on A
   const ctl = new AbortController();

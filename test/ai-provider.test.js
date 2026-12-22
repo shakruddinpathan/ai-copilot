@@ -90,3 +90,14 @@ test("a provider that echoes the API key in its error body never gets the key lo
   assert.equal(logged.length, 2);
   assert.ok(logged.every((l) => !l.includes(key) && l.includes("****")), logged.join("\n"));
 });
+
+test("the connection dying while the reply body is read is an AIError (timeout / unreachable), never a raw error", async () => {
+  const real = globalThis.fetch, was = process.env.AI_PROVIDER;
+  process.env.AI_PROVIDER = "ollama";
+  try {
+    for (const [err, code] of [[new DOMException("aborted due to timeout", "TimeoutError"), "timeout"], [new TypeError("terminated"), "unreachable"]]) {
+      globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => { throw err; } });
+      await assert.rejects(chat([{ role: "user", content: "x" }]), (e) => e.aiError === true && e.code === code, code);
+    }
+  } finally { globalThis.fetch = real; if (was == null) delete process.env.AI_PROVIDER; else process.env.AI_PROVIDER = was; }
+});

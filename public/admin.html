@@ -1402,9 +1402,9 @@ async function renderKnowledge() {
 }
 
 // The test question's result: the answer first, then the passages used and the closest ones left out (all text escaped)
-const KN_NOT_FOUND = { no_docs_answer: "Nothing in your content covers this question.", replaced_no_citation: "The AI's reply didn't cite a passage, so the “couldn't find that” reply was sent instead." };
+const KN_NOT_FOUND = { no_docs_answer: "Nothing in your content covers this question.", answer_not_verified: "The AI's answer couldn't be verified against your content, so the “couldn't find that” reply was sent instead." };
 function knMiss(h, th) {
-  return { similarity: `not similar enough (needs ${th.minScore})`, coverage: `not similar enough (needs ${th.minScore}), and it shares too few of the question's words`, rank: `not similar enough (needs ${th.minScore}), and the word match is too weak (needs ${th.rankFloor})`,
+  return { floor: `not similar enough (needs ${th.similarity}), and it shares too few of the question's words (needs ${Math.round(th.coverage * 100)}%)`,
     page_limit: "relevant, but two passages of this page are already used", limit: "relevant, but better passages filled the space" }[h.missReason] || "not used";
 }
 function knTestView(r) {
@@ -1415,9 +1415,9 @@ function knTestView(r) {
   const sources = a.sources.map((s) => `[${s.n}] ${s.fileName || s.title || s.sourceName}`).join(", ");
   return `<h4>Answer</h4><div class="kn-hit"><p style="color:inherit;margin:0">${esc(a.reply)}</p>${sources ? `<div class="hint">Sources: ${esc(sources)}</div>` : ""}
       ${a.notFound ? `<div class="hint">${esc(KN_NOT_FOUND[a.notFound] || "No answer was found.")} Add a source or a Q&amp;A that covers it.</div>` : ""}
-      ${a.citedByOverlap ? `<div class="hint">The AI forgot to cite; the source was matched from its wording.</div>` : ""}${a.linksRemoved ? `<div class="hint">${a.linksRemoved} link${a.linksRemoved === 1 ? "" : "s"} or email address${a.linksRemoved === 1 ? "" : "es"} not in the cited passages removed.</div>` : ""}</div>
+      ${a.checkFailed ? `<div class="hint">The AI couldn't check your content just now (busy or unavailable). Try again in a minute.</div>` : ""}${a.linksRemoved ? `<div class="hint">${a.linksRemoved} link${a.linksRemoved === 1 ? "" : "s"} or email address${a.linksRemoved === 1 ? "" : "es"} not in the cited passages removed.</div>` : ""}</div>
     <p class="hint">${r.intent ? `Read as: ${esc(r.intent.kind || "unknown")}${r.intent.rewrite ? ` · also searched: “${esc(r.intent.rewrite)}”` : ""}` : "The question couldn't be classified, so only its own words were searched."}</p>
-    <h4>Passages used</h4>${r.hits.length ? r.hits.map((h) => passage(h, h.passedBy === "similarity" ? "Used: similar in meaning" : "Used: matches the question's words")).join("") : `<p class="hint">None.</p>`}
+    <h4>Passages the AI checked</h4>${r.hits.length ? r.hits.map((h) => passage(h, h.passedBy === "similarity" ? "Checked: similar in meaning" : "Checked: shares the question's words")).join("") : `<p class="hint">None.</p>`}
     ${r.nearMisses.length ? `<h4>Closest passages left out</h4>${r.nearMisses.map((h) => passage(h, `Left out: ${knMiss(h, r.thresholds)}`)).join("")}` : ""}`;
 }
 
@@ -2008,7 +2008,7 @@ async function renderAnalytics() {
   await loadAnalytics();
 }
 
-const AN_WHY = { no_docs_answer: "Not in your content", replaced_no_citation: "Answer had no source" };
+const AN_WHY = { no_docs_answer: "Not in your content", answer_not_verified: "Answer couldn't be verified" };
 const AN_STATE = { answered: '<span class="pill ready">Answer added</span>', still: '<span class="pill waiting">Still unanswered</span>' };
 const AN_PERSONAL = { email: "an email address", phone: "a phone number", record: "an order or invoice number" };
 const anPersonalText = (kinds) => `This looks like it contains ${kinds.map((x) => AN_PERSONAL[x] || x).join(" and ")}. Q&A text can be shown to other customers, so remove it unless it's meant to be public.`;
