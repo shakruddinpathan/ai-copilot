@@ -653,7 +653,10 @@ const MCP_STATUS = { pending: "Not tested", connected: "Connected", error: "Erro
 const MCP_ERRORS = { AUTH_FAILED: "Sign-in failed", NOT_FOUND: "Not found", PERMISSION_DENIED: "Permission denied", TIMEOUT: "Timed out", RATE_LIMITED: "Rate limited", PROTOCOL_ERROR: "Protocol error", SERVER_ERROR: "Server error", TOOL_ERROR: "Tool error", INVALID_CONFIG: "Invalid settings" };
 let W = null;
 const wiz = { step: null, chat: [], snippet: "", roles: null, removeSpec: false, asRole: "" };
-const reload = async () => { W = await api("GET", "/onboarding"); };
+const reload = async () => { const [w, me] = await Promise.all([api("GET", "/onboarding"), api("GET", "/me")]); W = w; wiz.owner = me.admin?.role === "owner"; };
+// Steps that change the API connection or which actions are on: the owner's (the server checks too); agents only look
+const OWNER_STEPS = ["connect", "review", "permissions", "actions"];
+const viewOnlyStep = () => !wiz.owner && OWNER_STEPS.includes(wiz.step);
 const vals = (...ids) => Object.fromEntries(ids.map((id) => [id, $("#" + id).value]));
 const field = (id, label, value = "", attrs = "", hint = "") => `<label for="${id}">${label}</label><input id="${id}" value="${esc(value)}" ${attrs} />${hint ? `<p class="hint">${hint}</p>` : ""}`;
 const when = (iso) => new Date(iso).toLocaleString();
@@ -695,19 +698,19 @@ function drawWizard(msg) {
     <ol class="steps">${STEPS.map((s, j) => `<li><button type="button" data-step="${s.id}" class="${W.steps[s.id] ? "done" : ""}" ${s.id === st.id ? 'aria-current="step"' : ""}><span class="n" aria-hidden="true">${W.steps[s.id] ? UI.icon("check") : j + 1}</span><span class="t">${esc(s.title)}</span>${W.steps[s.id] ? '<span class="sr"> (done)</span>' : ""}</button></li>`).join("")}</ol>
     <form class="panel" id="step-form" novalidate>
       <span class="step-kicker">Step ${i + 1} of ${STEPS.length}</span><h3>${esc(st.title)}</h3><p class="sub">${esc(st.sub)}</p>
-      <div id="step-body">${VIEWS[st.id]()}</div>
+      ${viewOnlyStep() ? '<p class="hint">Only the account owner can change this step. You can look at it.</p>' : ""}<fieldset id="step-body" style="border:0;margin:0;padding:0;min-width:0" ${viewOnlyStep() ? "disabled" : ""}>${VIEWS[st.id]()}</fieldset>
       <div class="error" id="step-error" role="alert" hidden></div>
       <div class="ok-msg" id="step-ok" role="status" ${msg ? "" : "hidden"}>${esc(msg || "")}</div>
       <div class="actions-row">
         <button class="btn ghost" type="button" id="step-back" ${i === 0 ? "disabled" : ""}>Back</button>
-        ${st.id === "live" ? "" : `<button class="btn" type="submit" id="step-next">${STEP_NEXT[st.id] || "Save and continue"}</button>`}
+        ${st.id === "live" ? "" : `<button class="btn" type="submit" id="step-next">${viewOnlyStep() ? "Next" : STEP_NEXT[st.id] || "Save and continue"}</button>`}
       </div>
     </form>`;
   for (const b of document.querySelectorAll("[data-step]")) b.onclick = () => { wiz.step = b.dataset.step; drawWizard(); };
   $("#step-back").onclick = () => { wiz.step = STEPS[i - 1].id; drawWizard(); };
   $("#step-form").onsubmit = (e) => {
     e.preventDefault();
-    busy($("#step-next"), async () => { const m = await SAVE[st.id](); await reload(); wiz.step = STEPS[i + 1].id; drawWizard(m); });
+    busy($("#step-next"), async () => { const m = viewOnlyStep() ? "" : await SAVE[st.id](); await reload(); wiz.step = STEPS[i + 1].id; drawWizard(m); });
   };
   WIRE[st.id]?.();
   loadAssistant();
@@ -963,7 +966,7 @@ function mcpToolGroups(c) {
     const pages = Math.max(1, Math.ceil(list.length / MCP_PAGE)), page = Math.min(v.page[k] || 0, pages - 1), shown = list.slice(page * MCP_PAGE, (page + 1) * MCP_PAGE);
     const reads = all.filter((x) => !x.enabled && x.riskLevel === "read" && !x.suspicious).length, on = all.filter((x) => x.enabled).length;
     return `<details class="tl-group" data-group="${esc(k)}" ${v.open[k] || (filtering && list.length) ? "open" : ""}><summary><b>${esc(k)}</b>&nbsp;· ${all.length} tool${all.length === 1 ? "" : "s"} · ${on} approved${filtering ? ` · ${list.length} match${list.length === 1 ? "" : "es"}` : ""}</summary>
-      <div class="tl-gacts"><button class="btn ghost sm" type="button" data-bulk="approve_read" data-conn="${esc(c.id)}" data-group="${esc(k)}" ${reads ? "" : "disabled"}>Approve all Read${reads ? ` (${reads})` : ""}</button><button class="btn ghost sm" type="button" data-bulk="turn_off" data-conn="${esc(c.id)}" data-group="${esc(k)}" ${on ? "" : "disabled"}>Turn off all</button></div>
+      <div class="tl-gacts" ${mcpState.owner ? "" : 'style="display:none"'}><button class="btn ghost sm" type="button" data-bulk="approve_read" data-conn="${esc(c.id)}" data-group="${esc(k)}" ${reads ? "" : "disabled"}>Approve all Read${reads ? ` (${reads})` : ""}</button><button class="btn ghost sm" type="button" data-bulk="turn_off" data-conn="${esc(c.id)}" data-group="${esc(k)}" ${on ? "" : "disabled"}>Turn off all</button></div>
       ${shown.map((x) => mcpToolRow(c, x)).join("")}
       ${pages > 1 ? `<div class="tl-pager"><span>${page * MCP_PAGE + 1}–${page * MCP_PAGE + shown.length} of ${list.length}</span><span><button class="btn ghost sm" type="button" data-page="${page - 1}" data-group="${esc(k)}" data-conn="${esc(c.id)}" ${page ? "" : "disabled"}>Previous</button> <button class="btn ghost sm" type="button" data-page="${page + 1}" data-group="${esc(k)}" data-conn="${esc(c.id)}" ${page < pages - 1 ? "" : "disabled"}>Next</button></span></div>` : ""}
     </details>`;
@@ -987,7 +990,7 @@ function mcpToolRow(c, x) {
     <div class="tl-badges"><span class="pill ${MCP_RISK_PILL[x.riskLevel] || ""}" title="${esc(MCP_RISK[x.riskLevel] || x.riskLevel)}">${esc((MCP_RISK[x.riskLevel] || x.riskLevel).replace(/ \(.*/, ""))}</span>${x.riskConflict ? '<span class="pill missing" title="The server says it only reads data, but its name says it changes data">check risk</span>' : ""}
       ${x.suspicious ? '<span class="pill error">Flagged</span>' : x.enabled ? '<span class="pill ready">On</span>' : `<span class="pill ${x.reviewState === "new" || x.reviewState === "changed" ? "missing" : ""}">${x.reviewState === "changed" ? "Changed" : x.reviewState === "new" ? "New · off" : "Off"}</span>`}
       ${x.check ? `<span class="pill ${MCP_CHECK[x.check.status]?.[0] || ""}" title="Self-check">${esc(MCP_CHECK[x.check.status]?.[1] || x.check.status)}</span>` : ""}</div>
-    <div>${x.enabled ? `<button class="btn ghost sm" type="button" data-tool-off="${esc(x.id)}" data-conn="${esc(c.id)}">Turn off</button>` : `<button class="btn sm" type="button" data-tool-on="${esc(x.id)}" data-conn="${esc(c.id)}" data-suspicious="${x.suspicious ? "1" : ""}">${x.reviewState === "changed" ? "Re-approve" : "Approve"}</button>`}</div>
+    <div>${!mcpState.owner ? "" : x.enabled ? `<button class="btn ghost sm" type="button" data-tool-off="${esc(x.id)}" data-conn="${esc(c.id)}">Turn off</button>` : `<button class="btn sm" type="button" data-tool-on="${esc(x.id)}" data-conn="${esc(c.id)}" data-suspicious="${x.suspicious ? "1" : ""}">${x.reviewState === "changed" ? "Re-approve" : "Approve"}</button>`}</div>
     <details><summary>more</summary>${details}</details></div>`;
 }
 // Stage 1 result: product › group tree (groups = the server's features, or entities found in tool names) with
@@ -1575,7 +1578,8 @@ const AA_RISK = { read: ["success", "Read"], write: ["warning", "Write"], destru
 async function renderAiActions() {
   $("#page").classList.add("wide");
   $("#page").innerHTML = `<h2>AI Actions</h2><p class="lead">Everything the copilot can do in your product, from your API and your MCP servers. Turn actions on or off, decide which ones ask the user first, and which of your users' roles may trigger them.</p>${SKEL}`;
-  aa.v = await api("GET", "/ai-actions");
+  const [av, me] = await Promise.all([api("GET", "/ai-actions"), api("GET", "/me")]);
+  aa.v = av; aa.owner = me.admin?.role === "owner";
   const f = aa.f, v = aa.v;
   $("#page").innerHTML = `<h2>AI Actions</h2><p class="lead">Everything the copilot can do in your product, from your API and your MCP servers. Turn actions on or off, decide which ones ask the user first, and which of your users' roles may trigger them.</p>
     <p class="hint">New actions follow their risk: read actions start on without confirmation; write actions start off and ask first; destructive and unknown ones start off and always ask first. Every change is recorded in the change history below.</p>
@@ -1637,6 +1641,12 @@ function aaRow(a) {
       <p class="hint">None checked = every signed-in role.</p><button class="btn sm" type="button" data-save-roles>Save roles</button></details></td>
     <td class="c">${a.source === "openapi" && a.risk === "read" ? `<input type="checkbox" class="toggle" data-f="allowAnonymous" ${a.allowAnonymous ? "checked" : ""} aria-label="Anonymous visitors: ${esc(a.label)}" title="Visitors who aren't signed in may use this lookup" />` : '<span class="hint" title="Only reading actions of your API can be opened to visitors who aren\'t signed in">—</span>'}</td></tr>`;
 }
+// The owner changes actions (the server checks too); agents see the same list, read-only
+function aaViewOnly() {
+  $("#aaEnableRead")?.remove(); $("#aaDisableDestr")?.remove();
+  for (const el of document.querySelectorAll("#aaList input, #aaList [data-save-roles]")) el.disabled = true;
+  if (!$("#aaAgentNote")) $("#aaCount").insertAdjacentHTML("beforebegin", '<p class="hint" id="aaAgentNote">Only the account owner can change actions. You can look at them.</p>');
+}
 function drawAiActions() {
   const all = aa.v.actions, shown = all.filter(aaVisible);
   $("#aaCount").textContent = `Showing ${shown.length} of ${all.length} actions · ${all.filter((a) => a.enabled).length} on`;
@@ -1645,6 +1655,7 @@ function drawAiActions() {
   $("#aaList").innerHTML = Object.keys(groups).sort().map((m) => `<section class="panel"><h3>${esc(m)} <span class="hint">${groups[m].length}</span></h3>
     <table class="aa-table"><thead><tr><th>Action</th><th>Risk</th><th>Enabled</th><th>Asks first</th><th>Allowed roles</th><th>Anonymous visitors</th></tr></thead><tbody>${groups[m].map(aaRow).join("")}</tbody></table></section>`).join("")
     || `<p class="hint">${all.length ? "No actions match these filters." : "No actions yet. Connect your API or an MCP server on the Setup page."}</p>`;
+  if (!aa.owner) aaViewOnly();
   for (const tr of document.querySelectorAll("[data-aa]")) {
     const a = all.find((x) => x.id === tr.dataset.aa);
     for (const box of tr.querySelectorAll("input.toggle")) box.onchange = async () => {
