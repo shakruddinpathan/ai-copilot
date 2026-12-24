@@ -28,4 +28,5 @@ export function useKept(key, initial) {
 }
 
 // Is the signed-in admin the account owner? For what to show only: the server checks every change itself.
-export const useOwner = () => useOutletContext()?.admin?.role === "owner";
+export const useAdmin = () => useOutletContext()?.admin || {};
+export const useOwner = () => useAdmin().role === "owner";

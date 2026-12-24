@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Segmented } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
@@ -168,10 +169,7 @@ export function AnalyticsPage() {
         <Field id="an-from" label="From"><Input id="an-from" type="date" required className="w-auto" max={day(0)} value={draft.from} onChange={(e) => setDraft({ ...draft, from: e.target.value })} /></Field>
         <Field id="an-to" label="To"><Input id="an-to" type="date" required className="w-auto" max={day(0)} value={draft.to} onChange={(e) => setDraft({ ...draft, to: e.target.value })} /></Field>
         <Button type="submit" variant="outline">Apply</Button>
-        <div role="group" aria-label="Period" className="flex rounded-lg bg-muted p-[3px] sm:ml-auto">{PRESETS.map(([n, label]) => {
-          const r = lastDays(n), on = r.from === range.from && r.to === range.to;
-          return <button key={n} type="button" aria-pressed={on} onClick={() => pick(r)} className={cn("h-7.5 rounded-md px-2.5 text-[13px] font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50", on && "bg-background text-foreground shadow-sm dark:bg-white/14")}>{label}</button>;
-        })}</div>
+        <Segmented label="Period" className="sm:ml-auto" items={PRESETS} value={PRESETS.find(([n]) => { const r = lastDays(n); return r.from === range.from && r.to === range.to; })?.[0]} onChange={(n) => pick(lastDays(n))} />
       </form>
       {error && <Alert tone="danger" className="mb-4">{error}</Alert>}
       {data ? <div className={cn("transition-opacity", loading && "opacity-60")} aria-busy={loading}><Report report={data} onSaved={reload} /></div> : !error && <Loading />}

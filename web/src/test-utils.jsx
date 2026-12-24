@@ -12,8 +12,9 @@ export const sent = (key) => server.calls.filter(([k]) => k === key).map(([, bod
 
 beforeEach(() => {
   server.replies = {}; server.calls = []; forgetKept();
-  vi.stubGlobal("fetch", async (url, { method, body }) => {
+  vi.stubGlobal("fetch", async (url, { method, headers, body }) => {
     const path = url.replace("/admin/api", ""), key = `${method} ${path.split("?")[0]}`;
+    if (method !== "GET" && headers["Content-Type"] !== "application/json") return new Response(JSON.stringify({ error: "Use application/json" }), { status: 415 }); // the server's own rule
     server.calls.push([key, body && JSON.parse(body), path]);
     let r = server.replies[key];
     if (typeof r === "function") r = r(body && JSON.parse(body), path);

@@ -13,10 +13,14 @@ import { AiActionsPage } from "@/pages/ai-actions";
 import { AiSettingsPage } from "@/pages/ai-settings";
 import { AnalyticsPage } from "@/pages/analytics";
 import { AuthPage } from "@/pages/auth";
+import { InboxPage } from "@/pages/inbox";
 import { KnowledgePage } from "@/pages/knowledge";
+import { McpServersPage } from "@/pages/mcp-servers";
 import { NotMoved } from "@/pages/not-moved";
+import { TrainingPage } from "@/pages/training";
+import { WidgetPage } from "@/pages/widget";
 
-const MOVED = { "ai-actions": AiActionsPage, "ai-settings": AiSettingsPage, analytics: AnalyticsPage, knowledge: KnowledgePage };
+const MOVED = { "ai-actions": AiActionsPage, "ai-settings": AiSettingsPage, analytics: AnalyticsPage, inbox: InboxPage, knowledge: KnowledgePage, "mcp-servers": McpServersPage, training: TrainingPage, widget: WidgetPage };
 
 // What the URL asks for: a reset link (/admin/reset-password#token=…), a Google error, or a start from /demo.
 // The token and the error leave the address bar (and the history) right away.
