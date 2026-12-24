@@ -1,7 +1,9 @@
 // Builds the frontend (web/ → public/app/), then writes the landing and demo pages' content into their HTML files,
 // so search engines and visitors get the full page before any JavaScript runs. React takes the page over in the browser.
+// The chat widget is a separate build: one plain script for customers' websites, checked for size.
 import { readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { gzipSync } from "node:zlib";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { build } from "vite";
 
@@ -21,3 +23,15 @@ try {
     console.log(`${file}: ${Math.round(content.length / 1024)} kB of page content written`);
   }
 } finally { await rm(TMP, { recursive: true, force: true }); }
+
+const WIDGET_MAX_KB = 20; // gzipped: every customer's visitor downloads it
+await build({
+  configFile: false, root: path.join(ROOT, "web"), logLevel: "warn", publicDir: false,
+  build: {
+    outDir: OUT, emptyOutDir: false, target: ["chrome111", "edge111", "firefox113", "safari16.4"], // the first ones with color-mix(), which its styles use
+    rollupOptions: { input: path.join(ROOT, "web/src/widget/main.js"), output: { format: "iife", entryFileNames: "copilot-widget.js" } },
+  },
+});
+const widget = await readFile(path.join(OUT, "copilot-widget.js")), kb = gzipSync(widget).length / 1024;
+if (!widget.includes("copilot-widget") || kb > WIDGET_MAX_KB) throw new Error(`copilot-widget.js: ${kb.toFixed(1)} kB gzipped, the limit is ${WIDGET_MAX_KB} kB`);
+console.log(`copilot-widget.js: ${kb.toFixed(1)} kB gzipped`);

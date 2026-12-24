@@ -13,6 +13,7 @@
     { "source": "/copilot/:__vp*", "destination": "/api/index?__path=/copilot/:__vp*" },
     { "source": "/admin/api/:__vp*", "destination": "/api/index?__path=/admin/api/:__vp*" },
     { "source": "/", "destination": "/app/index.html" },
+    { "source": "/copilot-widget.js", "destination": "/app/copilot-widget.js" },
     { "source": "/demo", "destination": "/app/demo.html" },
     { "source": "/demo.html", "destination": "/app/demo.html" },
     { "source": "/test.html", "destination": "/app/test.html" },

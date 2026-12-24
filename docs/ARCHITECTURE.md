@@ -5,7 +5,7 @@ Sizes are line counts; many files use long lines, so bytes are given where it ma
 
 ## 1. Overview
 
-1. A multi-tenant Node.js service (`server.js`, one Vercel function `api/index.js`) that serves an embeddable chat widget (`public/copilot-widget.js`) and an admin panel (React, `web/`, built into `public/app/`).
+1. A multi-tenant Node.js service (`server.js`, one Vercel function `api/index.js`) that serves an embeddable chat widget (`web/src/widget/`, served as `/copilot-widget.js`) and an admin panel (React, `web/`, built into `public/app/`).
 2. A company onboards in a wizard (`lib/saas/onboarding.js`): connects a REST API (OpenAPI/Postman → `lib/copilot/discovery.js`, `parsers.js`, `spec-import.js`) and/or MCP servers (`lib/mcp/*`), approves actions (`lib/saas/ai-actions.js`) and goes live with a site key.
 3. End users chat; the agent loop (`lib/copilot/agent.js`) lets an LLM (Groq or Ollama via `lib/ai/provider.js`) call 7 generic API tools (`lib/copilot/tools.js`) and selected MCP tools (`lib/copilot/mcp-runtime.js`), with permission checks and confirmation before writes.
 4. Knowledge answers come from crawled website/docs/Q&A (`lib/saas/knowledge.js`); unresolved chats hand off to a human inbox (`lib/saas/inbox.js`) with email.
@@ -43,7 +43,7 @@ Sizes are line counts; many files use long lines, so bytes are given where it ma
 | `lib/saas/store.js`, `pg-store.js`, `migrations.js` | Tenant-scoped in-memory store; Postgres load/pull/flush; migration runner |
 | `lib/saas/auth.js`, `google-auth.js`, `password-reset.js`, `secrets.js`, `rate-limit.js`, `domains.js`, `security-headers.js`, `mailer.js`, `analytics.js`, `ai-settings.js`, `assistant.js`, `background.js` | Admin auth, OAuth, encryption, Postgres rate limiter, allowed domains, headers, SMTP, analytics, persona settings, setup helper, `waitUntil` |
 | `web/src/` (`app.jsx`, `pages/`, `components/`, `lib/`) | Admin panel (React, Vite, Tailwind, shadcn/ui), served at `/admin` |
-| `public/copilot-widget.js` (645, 41 KB) | Shadow-DOM widget |
+| `web/src/widget/` | Shadow-DOM widget (Preact), built into one script |
 | `web/` (`src/site/`, `src/test-site/`), `scripts/build-web.js` | React landing, public demo (connect an MCP server / upload an OpenAPI spec → sign-up) and test page, built into `public/app/` |
 | `migrations/001–007` | Schema |
 | `scripts/` | `discover`, `migrate`, `e2e` (live model, OpenAPI mock), `mcp-crawl` |
@@ -146,7 +146,7 @@ Status from code + automated tests; nothing was run against a live model or real
 
 | Feature | Status | Evidence | Notes |
 |---|---|---|---|
-| Embeddable widget (launcher, modal) | works | `public/copilot-widget.js`, `test/widget.test.js` | UI not covered by automated browser tests |
+| Embeddable widget (launcher, modal) | works | `web/src/widget/`, `test/widget.test.js` | UI not covered by automated browser tests |
 | Embed snippet + site key + allowed domains | works | `server.js:250-272`, `test/tenancy.test.js`, `test/security.test.js` | |
 | 9-step onboarding + setup assistant + checklist | works | `onboarding.js`, `assistant.js`, `test/onboarding.test.js`, `test/assistant.test.js` | 30-minute target not measured |
 | OpenAPI analyzer | works | `parsers.js`, `discovery.js`, `test/fixtures-openapi.test.js`, `test/discovery.test.js` | |
@@ -183,7 +183,7 @@ Status from code + automated tests; nothing was run against a live model or real
 - **Five permission layers** (`training.restrictManifest`, `applyAiActions`, `tools.runTool`, `mcp-runtime` checks, `hideDuplicates`) composed in `server.js:124-170`; hard to reason about which wins.
 - **Two SSRF guards**: hostname regex `PRIVATE_HOST` in `onboarding.js:34` (no DNS check, follows redirects) vs DNS-aware `lib/mcp/url-guard.js` + `guarded-fetch.js`. `PATCH /settings apiBaseUrl` only checks a regex (`admin-api.js:184`). Knowledge crawl (`knowledge.js:156`) follows redirects to any host.
 - **Two encryption modules and keys**: `lib/saas/secrets.js` (`COPILOT_ENCRYPTION_KEY`) and `lib/mcp/secrets.js` (`MCP_ENCRYPTION_KEY`).
-- **Three identity paths** (JWT, legacy HMAC, host `/me`) in `server.js:139-160` and `public/copilot-widget.js:426`.
+- **Three identity paths** (JWT, legacy HMAC, host `/me`) in `server.js:139-160` and `web/src/widget/element.js` (`headers()`).
 - **Helpers copied across files**: `norm` ×3, `words` ×8, `singular` ×2, `humanize` ×2, `cap` ×4, `isObj`, `mask`, `sleep`/`deadline` (see `grep "const words"`).
 - **Heuristic stacks from patch-by-patch fixes**: `classify.js` and `crawler.js` carry many regexes (`LISTS_DESC`, `STEP_DESC`, `GROUP_LIKE`, `STATUS_WORDS`, `CONTAINER_WORDS`) each added for one failure; `CLASSIFY_VERSION` bumps and `cleanupMetaTools` migrate stored data on read.
 - Model fallback that retries with simplified schemas, then drops MCP tools (`agent.js:88-97`) hides real schema problems.
@@ -276,7 +276,7 @@ Status from code + automated tests; nothing was run against a live model or real
 | `lib/saas/inbox.js`, `analytics.js`, `widget.js`, `identity-token.js`, `auth.js`, `google-auth.js`, `password-reset.js`, `rate-limit.js`, `plans.js` | KEEP | Focused and tested; drop legacy HMAC later | S |
 | `lib/panel-api.js`, `panel-models.js`, `demo-seed.js` | REFACTOR | Done 2026-12-11: removed from the product (no separate demo host; tests use the OpenAPI mock) | — |
 | `public/admin.html` | REBUILD (gradually) | 221 KB inline SPA; split into per-screen ES modules (no bundler needed) (done 2026-12-24 as a React app in `web/`) | L |
-| `public/copilot-widget.js` | KEEP | Focused; add browser smoke test | S |
+| `public/copilot-widget.js` | KEEP | Focused; add browser smoke test (2026-12-24: rewritten in Preact in `web/src/widget/`, with tests) | S |
 | `scripts/e2e.js`, `step1-chat.mjs` | REBUILD / delete | Replace with the golden suite runner | S |
 
 ### Target architecture

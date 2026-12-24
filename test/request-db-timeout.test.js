@@ -24,6 +24,6 @@ test("store.pull times out at request start → 503 for that request, the server
     const body = await r.json();
     assert.match(body.error, /try again/i); assert.doesNotMatch(body.error, /30 s|query|database/i, "no internals");
   }
-  const ok = await fetch(base + "/copilot-widget.js", { signal: AbortSignal.timeout(5000) });
-  assert.equal(ok.status, 200, "the next request works: the process is still up");
+  const ok = await fetch(base + "/admin/api/onboarding", { signal: AbortSignal.timeout(5000) });
+  assert.equal(ok.status, 401, "the next request works: the process is still up");
 });

@@ -213,7 +213,10 @@ export async function createApp({ webDir = path.join(HERE, "public/app"), port =
         const mcpResynced = await resyncMcp(store, { publicUrl: publicUrl || ownBaseUrl, model }).catch((e) => { console.warn("[cron] mcp re-sync:", e.message); return 0; });
         return send(res, 200, { ok: true, mcpResynced });
       }
-      if (req.method === "GET" && url.pathname === "/copilot-widget.js") return send(res, 200, await readFile(path.join(HERE, "public/copilot-widget.js")), "text/javascript; charset=utf-8");
+      if (req.method === "GET" && url.pathname === "/copilot-widget.js") {
+        const file = await readFile(path.join(webDir, "copilot-widget.js")).catch(() => null);
+        return file ? send(res, 200, file, "text/javascript; charset=utf-8") : send(res, 503, "The widget isn't built yet. Run: npm run build", "text/plain; charset=utf-8");
+      }
 
       // "Sign in with Google" for the admin panel
       const google = await handleGoogleAuth(store, req, url);

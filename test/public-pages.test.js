@@ -12,6 +12,7 @@ let app, base;
 before(async () => {
   const webDir = await mkdtemp(path.join(tmpdir(), "pages-web-"));
   for (const f of ["index", "demo", "test"]) await writeFile(path.join(webDir, `${f}.html`), `built ${f}`);
+  await writeFile(path.join(webDir, "copilot-widget.js"), "widget()");
   app = await createApp({ pgClient: newPg(), model: async () => ({ content: "ok" }), dataDir: await mkdtemp(path.join(tmpdir(), "pages-")), webDir });
   base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
 });
@@ -25,6 +26,15 @@ test("landing, demo and test website come from the build and may be framed", asy
     assert.equal(r.status, 200, p); assert.match(r.headers.get("content-type"), /text\/html/);
     assert.equal(await r.text(), `built ${name}`); assert.equal(r.headers.get("x-frame-options"), null);
   }
+});
+
+test("the widget script keeps its address: customers' websites load it from there", async () => {
+  const r = await fetch(base + "/copilot-widget.js");
+  assert.equal(r.status, 200); assert.match(r.headers.get("content-type"), /javascript/); assert.equal(await r.text(), "widget()");
+  const v = JSON.parse(await readFile(new URL("../vercel.json", import.meta.url), "utf8"));
+  assert.equal(v.rewrites.find((x) => x.source === "/copilot-widget.js").destination, "/app/copilot-widget.js");
+  assert.ok(v.headers.some((x) => x.source === "/copilot-widget.js"), "still cached for 5 minutes only");
+  await assert.rejects(readFile(new URL("../public/copilot-widget.js", import.meta.url)), { code: "ENOENT" }); // a file in public/ would win on Vercel
 });
 
 test("Vercel serves the same pages from the same files", async () => {
