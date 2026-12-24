@@ -36,5 +36,5 @@
     ] }
   ],
   "crons": [{ "path": "/cron/knowledge", "schedule": "0 3 * * *" }],
-  "git": { "deploymentEnabled": { "feature/docs-answers": false } }
+  "git": { "deploymentEnabled": { "feature/docs-answers": false, "feature/react-frontend": false } }
 }

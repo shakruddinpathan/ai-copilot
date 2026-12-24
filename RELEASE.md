@@ -12,6 +12,7 @@ The rules behind it are in `CLAUDE.md` ("Rules for working here") and `docs/PROD
 ## Before the release
 
 - [ ] Working tree is clean and the branch is up to date with `main` (`git status`, `git pull`).
+- [ ] Before merging `feature/react-frontend`: remove `"feature/react-frontend": false` from `git.deploymentEnabled` in `vercel.json` (added 2026-12-24 so pushing the branch as a backup never builds a Vercel preview). It must not reach `main`.
 - [ ] CI is green for the release commit (GitHub Actions: unit tests, golden `--validate`, self-tests).
 - [ ] `npm test` passes locally.
 - [ ] `npm run build` passes and leaves no diff (`git status` shows nothing new).
