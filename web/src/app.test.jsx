@@ -89,10 +89,10 @@ test("a reset link without a token asks for a new link", async () => {
 
 test("signed in: the address picks the page, the theme is saved, log out returns to log in", async () => {
   replies["GET /me"] = [200, ME]; replies["POST /logout"] = [200, { ok: true }];
-  open("/admin-next#/knowledge");
-  await screen.findByRole("heading", { name: "Knowledge" });
-  expect(screen.getByRole("link", { name: "Open Knowledge" }).getAttribute("href")).toBe("/admin#/knowledge");
-  await waitFor(() => expect(document.title).toBe("Knowledge · Copilot Admin"));
+  open("/admin-next#/training");
+  await screen.findByRole("heading", { name: "Training" });
+  expect(screen.getByRole("link", { name: "Open Training" }).getAttribute("href")).toBe("/admin#/training");
+  await waitFor(() => expect(document.title).toBe("Training · Copilot Admin"));
   click(/Switch to dark mode/);
   expect(document.documentElement.dataset.theme).toBe("dark"); expect(localStorage.getItem("theme")).toBe("dark");
   fireEvent.keyDown(screen.getByRole("button", { name: "Account menu" }), { key: "Enter" });

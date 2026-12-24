@@ -2,13 +2,21 @@
 import { useEffect, useState } from "react";
 import { HashRouter, Navigate, Route, Routes } from "react-router";
 import { Toaster } from "sonner";
+import { Confirmer } from "@/components/confirm";
 import { Shell } from "@/components/shell";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
+import { forgetKept } from "@/lib/hooks";
 import { PAGES } from "@/lib/pages";
 import { useTheme } from "@/lib/theme";
+import { AiActionsPage } from "@/pages/ai-actions";
+import { AiSettingsPage } from "@/pages/ai-settings";
+import { AnalyticsPage } from "@/pages/analytics";
 import { AuthPage } from "@/pages/auth";
+import { KnowledgePage } from "@/pages/knowledge";
 import { NotMoved } from "@/pages/not-moved";
+
+const MOVED = { "ai-actions": AiActionsPage, "ai-settings": AiSettingsPage, analytics: AnalyticsPage, knowledge: KnowledgePage };
 
 // What the URL asks for: a reset link (/admin/reset-password#token=…), a Google error, or a start from /demo.
 // The token and the error leave the address bar (and the history) right away.
@@ -34,13 +42,14 @@ export function App({ start }) {
   return (
     <>
       {me === undefined ? <div className="grid gap-3 p-8" aria-busy="true" aria-label="Loading"><Skeleton className="h-14" /><Skeleton className="h-44" /></div>
-        : me === null ? <AuthPage start={auth} onSignedIn={setMe} />
+        : me === null ? <AuthPage start={auth} onSignedIn={(m) => { forgetKept(); setMe(m); }} />
           : <HashRouter><Routes>
             <Route element={<Shell me={me} onLogout={logout} />}>
-              {PAGES.map((p) => <Route key={p.id} path={`${p.id}/*`} element={<NotMoved page={p} />} />)}
+              {PAGES.map((p) => { const Page = MOVED[p.id] || NotMoved; return <Route key={p.id} path={`${p.id}/*`} element={<Page page={p} />} />; })}
               <Route path="*" element={<Navigate to="/setup" replace />} />
             </Route>
           </Routes></HashRouter>}
+      <Confirmer />
       <Toaster theme={theme} position="bottom-right" />
     </>
   );
