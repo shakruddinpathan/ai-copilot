@@ -27,6 +27,8 @@ jobs:
       - run: npm ci
       - name: Unit tests
         run: npm test
+      - name: Build (syntax check + frontend)
+        run: npm run build
       - name: Golden cases are valid
         run: npm run golden -- --validate
       - name: Golden checks self-test

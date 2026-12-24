@@ -7,8 +7,8 @@
 - Product plan, roadmap and rules: see docs/PRODUCT.md. Read it before planning any feature.
 
 ## Stack
-- Node.js >=20, plain ESM (`"type": "module"`), `node:http` server, no framework, no bundler.
-- Frontend: vanilla HTML/JS/CSS in `public/` (widget uses Shadow DOM).
+- Node.js >=20, plain ESM (`"type": "module"`), `node:http` server, no backend framework.
+- Frontend: moving to React + shadcn/ui in `web/`; what hasn't moved is vanilla HTML/JS/CSS in `public/`. The widget stays vanilla (Shadow DOM).
 - DB: Postgres (Neon) via `pg` ^8; tests use `@electric-sql/pglite` (in-memory Postgres).
 - AI: Ollama locally (`qwen2.5:7b`); Groq in production (`openai/gpt-oss-120b`, OpenAI-compatible). All calls via `lib/ai/provider.js`.
 - Auth: admin email/password + session cookie (`cp_admin`), Google OAuth; widget uses site key `X-Copilot-Key`; end users via a signed HS256 JWT (`window.CopilotSettings = { userToken }` → `X-Copilot-User-Token`, `lib/saas/identity-token.js`), else host's `/me` (unless enforced), legacy HMAC `X-Copilot-Identity`, else anonymous.
@@ -54,6 +54,7 @@
 - `lib/saas/*` (others) — auth, google-auth, secrets (encryption), rate-limit, domains, security-headers, mailer, password-reset, analytics, ai-settings, background.
 - `migrations/NNN_name.sql` — DB schema. `008_drop_demo_panel` dropped the old demo Ad Panel tables and took the old "Demo Ad Panel" company (slug `demo`) offline: `internal`, site keys revoked, nothing deleted. `009_knowledge_vectors`: pgvector extension, `knowledge_embeddings`, `knowledge_chunks.tsv` (`simple` config, GIN). `010_knowledge_index_leases`: per-source indexing lease. `011_strip_chunk_vectors` (manual): drops `vector`/`embedModel` from chunk JSON; apply last in the release (spec step 12).
 - `public/copilot-widget.js` — embeddable widget. `public/admin.html` — admin panel (`?start=mcp|api` → sign-up, then that wizard step). `index.html` landing, `demo.html` public demo (connect an MCP server or upload an OpenAPI spec), `test.html` test website, `ui.*` shared styles; `shadcn.css` = shadcn/ui theme (neutral, light + dark, Geist) loaded only by `admin.html`, after its own styles (landing and demo keep `ui.css`).
+- `web/` — React frontend (Vite, Tailwind, shadcn/ui; JSX, no TypeScript), being moved page by page: `admin.html` entry → `src/app.jsx` (session, hash routes `#/<page>`), `components/ui/` (shadcn), `components/shell.jsx`, `lib/` (`api.js`, `theme.js`, `pages.js`), `pages/`; tests next to the code (`*.test.jsx`, vitest). Built into `public/app/` (gitignored), served at `/admin-next` until it replaces `/admin`; `pages/not-moved.jsx` = pages still only in `public/admin.html`. The widget stays plain JS.
 - `scripts/` — `discover.js` (code-scan debug), `migrate.js`, `e2e.js` (live model scenarios on the OpenAPI mock), `onboarding-times.js` (setup times; sets the tenant `internal` flag).
 - `test/*.test.js` — `node:test` suites; `test/helpers/api-company.js` = a company whose API is the OpenAPI mock (tokens `admin-token`, `finance-token`, `sales-token`, `viewer-token`).
 - `tests/golden/mocks/` — test-only servers: `flat-mcp/`, `discovery-mcp/`, `openapi-mock/` (contacts + invoices REST API with its own `openapi.json`, roles admin/finance/sales/viewer, `/api/me`). Product code never imports them.
@@ -64,8 +65,8 @@
 ## Commands
 - Install: `npm install`
 - Dev: `npm start` (http://localhost:3000); Vercel-like: `vercel dev`
-- Build: `npm run build` (`node --check` on all files)
-- Test: `npm test` (`node --test "test/**/*.test.js"`, Node from `.nvmrc`); live model: `npm run test:e2e`
+- Build: `npm run build` (`node --check` on all files, then the frontend with Vite); frontend with hot reload: `npm run dev:web` (http://localhost:5173/app/admin.html, API from `npm start`)
+- Test: `npm test` (`test:server` = `node --test "test/**/*.test.js"`, then `test:web` = vitest; Node from `.nvmrc`); live model: `npm run test:e2e`
 - Golden suite: `npm run golden` (3 runs, real model, `.env.golden`; sets openapi (DC cases, `golden-openapi-co` on the OpenAPI mock), flat-mcp, discovery-mock, onboarding = ON cases on companies built only through the wizard's HTTP routes, `resetViaWizard`); `-- --runs 1` for a quick check; each finished run is appended at once to `tests/golden/results/<ts>.partial.jsonl` and a crash still writes the runs so far (marked incomplete); `-- --validate` (schema only, no model); `npm run selftest` (golden checks/report + flat and discovery mocks, both layouts, OpenAPI mock)
 - Git hooks: `npm run hooks:install` once per clone (sets `core.hooksPath` to `.githooks/`); `pre-push` runs `npm test` + `npm run golden -- --validate`. Bypass only in an emergency with `git push --no-verify` (CI runs the same checks).
 - CI: `.github/workflows/ci.yml` on every push and PR: `npm ci`, `npm test`, golden `--validate`, golden checks/report self-tests, flat mock + discovery mock (search, catalog) self-tests; any failure fails the build. No secrets, no model calls.

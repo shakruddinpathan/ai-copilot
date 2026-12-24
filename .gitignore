@@ -13,3 +13,5 @@ node_modules/
 !.env.golden.example
 # Golden suite run results
 tests/golden/results/
+# Built frontend (npm run build)
+public/app/

@@ -1,0 +1,67 @@
+/* Tailwind + shadcn/ui tokens (new-york, neutral), light and dark. Same values as public/shadcn.css. */
+@import "tailwindcss";
+@custom-variant dark (&:is([data-theme="dark"] *));
+
+:root {
+  --radius: 0.625rem;
+  --background: #ffffff; --foreground: #0a0a0a;
+  --card: #ffffff; --card-foreground: #0a0a0a;
+  --popover: #ffffff; --popover-foreground: #0a0a0a;
+  --primary: #171717; --primary-foreground: #fafafa;
+  --secondary: #f5f5f5; --secondary-foreground: #171717;
+  --muted: #f5f5f5; --muted-foreground: #696969;
+  --accent: #f5f5f5; --accent-foreground: #171717;
+  --destructive: #dc2626;
+  --border: #e8e8e8; --input: #e5e5e5; --ring: #a1a1a1;
+  --success: #047857; --warning: #a84a07; --danger: #c01521; --info: #1d4fd7;
+  --chart-1: #2563eb; --chart-2: #f59e0b; --chart-3: #d4d4d4; --chart-4: #10b981;
+  --sidebar: #fafafa; --sidebar-foreground: #3a3a3a; --sidebar-accent: #efefef; --sidebar-accent-foreground: #0a0a0a; --sidebar-border: #e8e8e8;
+  color-scheme: light;
+}
+[data-theme="dark"] {
+  --background: #0a0a0a; --foreground: #fafafa;
+  --card: #151515; --card-foreground: #fafafa;
+  --popover: #1a1a1a; --popover-foreground: #fafafa;
+  --primary: #ebebeb; --primary-foreground: #171717;
+  --secondary: #262626; --secondary-foreground: #fafafa;
+  --muted: #242424; --muted-foreground: #a3a3a3;
+  --accent: #242424; --accent-foreground: #fafafa;
+  --destructive: #c92a2a;
+  --border: #272727; --input: #303030; --ring: #8a8a8a;
+  --success: #4ade9d; --warning: #fbbf4a; --danger: #ff7b7b; --info: #85b4ff;
+  --chart-1: #3b82f6; --chart-3: #525252;
+  --sidebar: #111111; --sidebar-foreground: #cfcfcf; --sidebar-accent: #232323; --sidebar-accent-foreground: #fafafa; --sidebar-border: #222222;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --radius-sm: calc(var(--radius) - 4px); --radius-md: calc(var(--radius) - 2px); --radius-lg: var(--radius); --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background); --color-foreground: var(--foreground);
+  --color-card: var(--card); --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover); --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary); --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary); --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted); --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent); --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border); --color-input: var(--input); --color-ring: var(--ring);
+  --color-success: var(--success); --color-warning: var(--warning); --color-danger: var(--danger); --color-info: var(--info);
+  --color-chart-1: var(--chart-1); --color-chart-2: var(--chart-2); --color-chart-3: var(--chart-3); --color-chart-4: var(--chart-4);
+  --color-sidebar: var(--sidebar); --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-accent: var(--sidebar-accent); --color-sidebar-accent-foreground: var(--sidebar-accent-foreground); --color-sidebar-border: var(--sidebar-border);
+}
+
+@layer base {
+  * { @apply border-border outline-ring/50; }
+  body { @apply bg-background text-foreground font-sans text-sm antialiased; }
+  h1, h2, h3 { letter-spacing: -0.02em; }
+  button:not(:disabled), [role="button"] { cursor: pointer; }
+}
+
+@utility animate-pop { animation: pop 150ms ease-out; }
+@utility animate-slide-in { animation: slide-in 200ms ease-out; }
+@keyframes pop { from { opacity: 0; transform: scale(.97); } }
+@keyframes slide-in { from { transform: translateX(-100%); } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; } }

@@ -69,7 +69,7 @@ function apiDeniedFor(manifest, allowed, db, user) {
   return out;
 }
 
-export async function createApp({ port = Number(process.env.PORT || 3000), model = defaultModel, dataDir = process.env.DATA_DIR || (process.env.VERCEL ? path.join(os.tmpdir(), "copilot-data") : path.join(HERE, ".copilot", "data")), rateLimits = {}, scheduler = false, mailer = defaultTransport(), publicUrl = process.env.PUBLIC_URL, databaseUrl = process.env.DATABASE_URL, pgClient, multiInstance = !!process.env.VERCEL, intentModel } = {}) {
+export async function createApp({ webDir = path.join(HERE, "public/app"), port = Number(process.env.PORT || 3000), model = defaultModel, dataDir = process.env.DATA_DIR || (process.env.VERCEL ? path.join(os.tmpdir(), "copilot-data") : path.join(HERE, ".copilot", "data")), rateLimits = {}, scheduler = false, mailer = defaultTransport(), publicUrl = process.env.PUBLIC_URL, databaseUrl = process.env.DATABASE_URL, pgClient, multiInstance = !!process.env.VERCEL, intentModel } = {}) {
   // Intent check before tool calling (agent.js): the real model by default; injected fake models opt in explicitly
   if (intentModel === undefined) intentModel = model === defaultModel ? model : null;
   initSecrets({ dataDir }); // production needs COPILOT_ENCRYPTION_KEY; a missing key fails with a clear message
@@ -200,6 +200,16 @@ export async function createApp({ port = Number(process.env.PORT || 3000), model
       if (req.method === "GET" && url.pathname === "/shadcn.css") return send(res, 200, await readFile(path.join(HERE, "public/shadcn.css")), "text/css; charset=utf-8");
       if (req.method === "GET" && url.pathname === "/ui.js") return send(res, 200, await readFile(path.join(HERE, "public/ui.js")), "text/javascript; charset=utf-8");
       if (req.method === "GET" && (url.pathname === "/admin" || (url.pathname.startsWith("/admin/") && !url.pathname.startsWith("/admin/api/")))) return send(res, 200, await readFile(path.join(HERE, "public/admin.html")), "text/html; charset=utf-8");
+      // React admin panel (built from web/ by `npm run build`; static files on Vercel)
+      if (req.method === "GET" && (url.pathname === "/admin-next" || url.pathname.startsWith("/admin-next/"))) {
+        const page = await readFile(path.join(webDir, "admin.html")).catch(() => null);
+        return page ? send(res, 200, page, "text/html; charset=utf-8") : send(res, 503, "The new admin panel isn't built yet. Run: npm run build", "text/plain; charset=utf-8");
+      }
+      const asset = req.method === "GET" && /^\/app\/assets\/([\w-]+(?:\.[\w-]+)*\.(js|css))$/.exec(url.pathname);
+      if (asset) {
+        const file = await readFile(path.join(webDir, "assets", asset[1])).catch(() => null);
+        return file ? send(res, 200, file, asset[2] === "js" ? "text/javascript; charset=utf-8" : "text/css; charset=utf-8", { "Cache-Control": "public, max-age=31536000, immutable" }) : send(res, 404, { error: "Not found" });
+      }
       // Fake customer website for testing the one-tag embed like a real install (a static file on Vercel)
       if (req.method === "GET" && url.pathname === "/test.html") return send(res, 200, await readFile(path.join(HERE, "public/test.html")), "text/html; charset=utf-8");
       // Vercel Cron: scheduled knowledge re-syncs (Authorization: Bearer $CRON_SECRET)
