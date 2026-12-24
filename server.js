@@ -197,6 +197,7 @@ export async function createApp({ port = Number(process.env.PORT || 3000), model
       if (req.method === "GET" && (url.pathname === "/demo" || url.pathname === "/demo.html")) return send(res, 200, await readFile(path.join(HERE, "public/demo.html")), "text/html; charset=utf-8");
       // The shared design system assets
       if (req.method === "GET" && url.pathname === "/ui.css") return send(res, 200, await readFile(path.join(HERE, "public/ui.css")), "text/css; charset=utf-8");
+      if (req.method === "GET" && url.pathname === "/shadcn.css") return send(res, 200, await readFile(path.join(HERE, "public/shadcn.css")), "text/css; charset=utf-8");
       if (req.method === "GET" && url.pathname === "/ui.js") return send(res, 200, await readFile(path.join(HERE, "public/ui.js")), "text/javascript; charset=utf-8");
       if (req.method === "GET" && (url.pathname === "/admin" || (url.pathname.startsWith("/admin/") && !url.pathname.startsWith("/admin/api/")))) return send(res, 200, await readFile(path.join(HERE, "public/admin.html")), "text/html; charset=utf-8");
       // Fake customer website for testing the one-tag embed like a real install (a static file on Vercel)

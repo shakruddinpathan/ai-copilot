@@ -384,6 +384,8 @@
     .actions-row { flex-wrap: wrap; }
   }
 </style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" />
+<link rel="stylesheet" href="/shadcn.css" />
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -459,8 +461,7 @@
 <!-- Admin shell -->
 <div class="shell" id="shell" hidden>
   <aside class="sidebar" id="sidebar" aria-label="Sidebar">
-    <a class="side-brand" href="/" style="color:inherit;text-decoration:none"><span class="logo-mark"><svg aria-hidden="true"><use href="#i-ai"/></svg></span>Copilot</a>
-    <div class="nav-label">Workspace</div>
+    <a class="side-brand" href="/" style="color:inherit;text-decoration:none"><span class="logo-mark"><svg aria-hidden="true"><use href="#i-ai"/></svg></span><span>Copilot<small>Admin panel</small></span></a>
     <nav class="nav" id="nav" aria-label="Admin sections"></nav>
     <div class="foot">
       <a href="/test.html" target="_blank" rel="noopener"><svg width="16" height="16" aria-hidden="true"><use href="#i-globe"/></svg>Test website</a>
@@ -498,13 +499,13 @@ const api = async (method, path, body) => {
 
 // Placeholder sections; each will be built out in a later step
 const PAGES = [
-  { id: "setup", label: "Setup", icon: "setup", lead: "Connect your product to the copilot." },
+  { id: "setup", group: "Build", label: "Setup", icon: "setup", lead: "Connect your product to the copilot." },
   { id: "training", label: "Training", icon: "training", lead: "Teach the copilot about your company before it goes live." },
   { id: "ai-actions", label: "AI Actions", icon: "bolt", lead: "Everything the copilot can do, and who may trigger it." },
   { id: "mcp-servers", label: "MCP servers", icon: "plug", lead: "Health, debugging and setup help for your MCP servers." },
   { id: "knowledge", label: "Knowledge", icon: "knowledge", lead: "Help articles and documents the copilot can answer from." },
   { id: "ai-settings", label: "AI Settings", icon: "ai", lead: "Assistant name, avatar, tone and guardrails." },
-  { id: "inbox", label: "Inbox", icon: "inbox", lead: "Conversations, handoffs and replies to your users." },
+  { id: "inbox", group: "Run", label: "Inbox", icon: "inbox", lead: "Conversations, handoffs and replies to your users." },
   { id: "analytics", label: "Analytics", icon: "analytics", lead: "Usage, resolution rate and actions taken." },
   { id: "widget", label: "Widget", icon: "widget", lead: "Appearance, install snippet and identity verification." },
 ];
@@ -613,7 +614,7 @@ function showShell(me) {
   $("#tenant-name").textContent = me.tenant.name;
   $("#admin-email").textContent = me.admin?.email || "";
   $("#user-avatar").textContent = (me.admin?.name || me.admin?.email || "?").trim()[0].toUpperCase();
-  $("#nav").innerHTML = PAGES.map((p) => `<a href="#/${p.id}" data-id="${p.id}"><svg aria-hidden="true"><use href="#i-${p.icon}"/></svg>${esc(p.label)}</a>`).join("");
+  $("#nav").innerHTML = PAGES.map((p) => `${p.group ? `<div class="nav-label">${p.group}</div>` : ""}<a href="#/${p.id}" data-id="${p.id}"><svg aria-hidden="true"><use href="#i-${p.icon}"/></svg>${esc(p.label)}</a>`).join("");
   if (!location.hash) history.replaceState(null, "", "#/setup");
   route();
 }
