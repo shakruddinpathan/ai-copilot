@@ -44,7 +44,7 @@ Sizes are line counts; many files use long lines, so bytes are given where it ma
 | `lib/saas/auth.js`, `google-auth.js`, `password-reset.js`, `secrets.js`, `rate-limit.js`, `domains.js`, `security-headers.js`, `mailer.js`, `analytics.js`, `ai-settings.js`, `assistant.js`, `background.js` | Admin auth, OAuth, encryption, Postgres rate limiter, allowed domains, headers, SMTP, analytics, persona settings, setup helper, `waitUntil` |
 | `public/admin.html` (2,253 lines, **221 KB**, inline JS) | Entire admin SPA |
 | `public/copilot-widget.js` (645, 41 KB) | Shadow-DOM widget |
-| `public/index.html`, `demo.html`, `test.html`, `ui.*` | Landing, public demo (connect an MCP server / upload an OpenAPI spec → sign-up), test page, shared styles |
+| `web/` (`src/site/`, `src/test-site/`), `public/ui.*` | React landing, public demo (connect an MCP server / upload an OpenAPI spec → sign-up) and test page, built into `public/app/`; styles of the old admin panel |
 | `migrations/001–007` | Schema |
 | `scripts/` | `discover`, `migrate`, `e2e` (live model, OpenAPI mock), `mcp-crawl` |
 | `step1-chat.mjs` | Leftover provider smoke script (`npm run step1`) |

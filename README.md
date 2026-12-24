@@ -24,7 +24,8 @@ cd ai-copilot
 # 3. Step 1: talk to the AI directly from Node
 node step1-chat.mjs
 
-# 4. Run the full copilot
+# 4. Build the pages, then run the full copilot
+npm run build
 node server.js
 ```
 
@@ -59,7 +60,7 @@ Then open **http://localhost:3000/demo** in your browser and connect an MCP serv
 
 ## Trying It Locally
 
-1. `npm start`, open http://localhost:3000/demo and pick "Upload an OpenAPI spec" (or "Connect an MCP server").
+1. `npm run build`, then `npm start`, open http://localhost:3000/demo and pick "Upload an OpenAPI spec" (or "Connect an MCP server").
 2. No API of your own at hand? Start the test API in another terminal: `node tests/golden/mocks/openapi-mock/server.js` (port 4103). In the wizard use base URL `http://127.0.0.1:4103`, bearer token `admin-token`, and upload `tests/golden/mocks/openapi-mock/openapi.json`.
 
 To see what code-scan discovery finds in a project without a spec: `npm run discover -- --root ../their-saas --print`.
@@ -72,7 +73,7 @@ To see what code-scan discovery finds in a project without a spec: `npm run disc
 |---|---|
 | `npm start` | Run the app at http://localhost:3000 (`/demo`, `/admin`) |
 | `npm run discover` | Scan a project folder and print its manifest (`-- --root <dir> --print`) |
-| `npm run build` | Syntax check |
+| `npm run build` | Syntax check + frontend build (run it once before `npm start`) |
 | `npm test` | Deterministic tests (no model needed) |
 | `npm run test:e2e` | Live scenarios with the configured model (`AI_PROVIDER`) |
 

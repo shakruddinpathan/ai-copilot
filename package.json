@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "discover": "node scripts/discover.js",
-    "build": "node --check server.js && for f in api/*.js lib/*.js lib/ai/*.js lib/copilot/*.js lib/mcp/*.js lib/saas/*.js scripts/*.js; do node --check $f || exit 1; done && vite build",
+    "build": "node --check server.js && for f in api/*.js lib/*.js lib/ai/*.js lib/copilot/*.js lib/mcp/*.js lib/saas/*.js scripts/*.js; do node --check $f || exit 1; done && node scripts/build-web.js",
     "dev:web": "vite",
     "test": "npm run test:server && npm run test:web",
     "test:server": "node --test \"test/**/*.test.js\"",

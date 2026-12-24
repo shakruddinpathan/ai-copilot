@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en" class="scroll-pt-20 motion-safe:scroll-smooth">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Copilot · The AI copilot that takes real actions in your SaaS</title>
+<meta name="description" content="Add an AI copilot to your SaaS with one script tag. It answers from your docs and performs real actions in your product, with your users' own permissions." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" />
+<script>
+  // Before the first paint, so a dark-mode user never sees a white flash
+  document.documentElement.dataset.theme = localStorage.getItem("theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+</script>
+</head>
+<body>
+<div id="root" data-page="landing"><!--page--></div>
+<script type="module" src="/src/site/main.jsx"></script>
+</body>
+</html>

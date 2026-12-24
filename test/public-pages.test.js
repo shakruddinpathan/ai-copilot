@@ -1,8 +1,8 @@
-// Public pages: the demo is "connect your MCP server or upload your OpenAPI spec" (no bundled demo app),
+// Public pages: landing, demo and test website are served from the frontend build (their content: web/src/site/render.test.jsx),
 // and the old demo Ad Panel routes are gone.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { newPg } from "./helpers/pg.js";
@@ -10,22 +10,31 @@ import { createApp } from "../server.js";
 
 let app, base;
 before(async () => {
-  app = await createApp({ pgClient: newPg(), model: async () => ({ content: "ok" }), dataDir: await mkdtemp(path.join(tmpdir(), "pages-")) });
+  const webDir = await mkdtemp(path.join(tmpdir(), "pages-web-"));
+  for (const f of ["index", "demo", "test"]) await writeFile(path.join(webDir, `${f}.html`), `built ${f}`);
+  app = await createApp({ pgClient: newPg(), model: async () => ({ content: "ok" }), dataDir: await mkdtemp(path.join(tmpdir(), "pages-")), webDir });
   base = `http://127.0.0.1:${await app.listen(0, "127.0.0.1")}`;
 });
 after(() => app.server.close());
 
-test("/demo offers the two ways in: connect an MCP server or upload an OpenAPI spec", async () => {
-  const r = await fetch(base + "/demo");
-  assert.equal(r.status, 200);
-  assert.match(r.headers.get("content-type"), /text\/html/);
-  const html = await r.text();
-  assert.match(html, /href="\/admin\?start=mcp"/);
-  assert.match(html, /href="\/admin\?start=api"/);
-  assert.doesNotMatch(html, /campaign|advertiser|publisher|panel-data|demo-identity/i);
-  const landing = await (await fetch(base + "/")).text();
-  assert.doesNotMatch(landing, /campaign|advertiser|publisher|demo panel/i);
+const PAGES = { "/": "index", "/demo": "demo", "/demo.html": "demo", "/test.html": "test" };
+
+test("landing, demo and test website come from the build and may be framed", async () => {
+  for (const [p, name] of Object.entries(PAGES)) {
+    const r = await fetch(base + p);
+    assert.equal(r.status, 200, p); assert.match(r.headers.get("content-type"), /text\/html/);
+    assert.equal(await r.text(), `built ${name}`); assert.equal(r.headers.get("x-frame-options"), null);
+  }
   assert.match(await (await fetch(base + "/admin")).text(), /start=/, "the admin app reads ?start=");
+});
+
+test("Vercel serves the same pages from the same files", async () => {
+  const v = JSON.parse(await readFile(new URL("../vercel.json", import.meta.url), "utf8"));
+  for (const [p, name] of Object.entries(PAGES)) {
+    assert.equal(v.rewrites.find((r) => r.source === p)?.destination, `/app/${name}.html`, p);
+    // On Vercel a file in public/ would win over the rewrite
+    await assert.rejects(readFile(new URL(`../public/${name}.html`, import.meta.url)), { code: "ENOENT" });
+  }
 });
 
 test("the demo Ad Panel routes are gone and no demo company is created", async () => {
