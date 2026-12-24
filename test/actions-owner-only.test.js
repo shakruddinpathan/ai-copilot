@@ -2,7 +2,7 @@
 // the settings' apiBaseUrl, spec upload, AI Actions, MCP tools, the review step, the role map, two training answers.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { newPg } from "./helpers/pg.js";
@@ -75,11 +75,4 @@ test("the owner can change all of them", async () => {
   assert.equal((await owner("PATCH", `/onboarding/mcp/${tool.connectionId}/tools/${tool.id}`, { enabled: true })).status, 200);
   assert.equal((await owner("PATCH", "/settings", { apiBaseUrl: co.mock.url })).status, 200);
   assert.equal((await owner("PATCH", "/onboarding/connection", { baseUrl: co.mock.url, authType: "none" })).status, 200);
-});
-
-test("the admin panel shows these controls to agents as read-only", async () => {
-  const html = await readFile(new URL("../public/admin.html", import.meta.url), "utf8");
-  assert.ok(/OWNER_STEPS = \["connect", "review", "permissions", "actions", "live"\]/.test(html));
-  assert.ok(/if \(!aa\.owner\) aaViewOnly\(\);/.test(html));
-  assert.ok(/!mcpState\.owner \? "" : x\.enabled \? `<button[^`]*data-tool-off/.test(html));
 });

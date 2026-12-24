@@ -128,6 +128,12 @@ test("agent: owner steps can be looked at and passed, never saved", async () => 
   expect(server.calls.filter(([k]) => !k.startsWith("GET"))).toEqual([]);
 });
 
+test.each(["connect", "review", "permissions", "actions", "live"])("agent: %s is locked, as on the server", async (step) => {
+  openPage(`setup/${step}`, "agent");
+  await alerted(/Only the account owner can change this step/);
+  expect([...document.querySelectorAll("main input, main select, main textarea")].filter((e) => !e.closest("fieldset:disabled") && !e.disabled && !e.closest('[aria-label*="ssistant"], aside')).map((e) => e.outerHTML)).toEqual([]);
+});
+
 test("assistant: opens a step, retries a check, answers a question", async () => {
   server.replies["POST /onboarding/assistant/retry"] = { ...HELP, message: "Still refused." };
   server.replies["POST /onboarding/assistant"] = { ...HELP, reply: "The key is wrong." };
@@ -140,8 +146,8 @@ test("assistant: opens a step, retries a check, answers a question", async () =>
 });
 
 test("links from the demo and back from an MCP sign-in open the MCP step once", async () => {
-  history.replaceState(null, "", "/admin-next?start=api"); expect(readStart().view).toBe("signup"); expect(location.search + location.hash).toBe("#/setup/connect");
-  history.replaceState(null, "", "/admin-next?mcp=error#/setup"); readStart(); expect(location.search + location.hash).toBe("#/setup/mcp?signin=error");
+  history.replaceState(null, "", "/admin?start=api"); expect(readStart().view).toBe("signup"); expect(location.search + location.hash).toBe("#/setup/connect");
+  history.replaceState(null, "", "/admin?mcp=error#/setup"); readStart(); expect(location.search + location.hash).toBe("#/setup/mcp?signin=error");
   openPage("setup/mcp?signin=error");
   await alerted(/Signing in to the MCP server didn't work/); await waitFor(() => expect(location.hash).toBe("#/setup/mcp"));
 });

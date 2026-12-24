@@ -5,7 +5,7 @@ Sizes are line counts; many files use long lines, so bytes are given where it ma
 
 ## 1. Overview
 
-1. A multi-tenant Node.js service (`server.js`, one Vercel function `api/index.js`) that serves an embeddable chat widget (`public/copilot-widget.js`) and an admin panel (`public/admin.html`).
+1. A multi-tenant Node.js service (`server.js`, one Vercel function `api/index.js`) that serves an embeddable chat widget (`public/copilot-widget.js`) and an admin panel (React, `web/`, built into `public/app/`).
 2. A company onboards in a wizard (`lib/saas/onboarding.js`): connects a REST API (OpenAPI/Postman → `lib/copilot/discovery.js`, `parsers.js`, `spec-import.js`) and/or MCP servers (`lib/mcp/*`), approves actions (`lib/saas/ai-actions.js`) and goes live with a site key.
 3. End users chat; the agent loop (`lib/copilot/agent.js`) lets an LLM (Groq or Ollama via `lib/ai/provider.js`) call 7 generic API tools (`lib/copilot/tools.js`) and selected MCP tools (`lib/copilot/mcp-runtime.js`), with permission checks and confirmation before writes.
 4. Knowledge answers come from crawled website/docs/Q&A (`lib/saas/knowledge.js`); unresolved chats hand off to a human inbox (`lib/saas/inbox.js`) with email.
@@ -42,9 +42,9 @@ Sizes are line counts; many files use long lines, so bytes are given where it ma
 | `lib/saas/widget.js`, `identity-token.js` | Widget settings, legacy HMAC identity, HS256 JWT end-user tokens, test tokens |
 | `lib/saas/store.js`, `pg-store.js`, `migrations.js` | Tenant-scoped in-memory store; Postgres load/pull/flush; migration runner |
 | `lib/saas/auth.js`, `google-auth.js`, `password-reset.js`, `secrets.js`, `rate-limit.js`, `domains.js`, `security-headers.js`, `mailer.js`, `analytics.js`, `ai-settings.js`, `assistant.js`, `background.js` | Admin auth, OAuth, encryption, Postgres rate limiter, allowed domains, headers, SMTP, analytics, persona settings, setup helper, `waitUntil` |
-| `public/admin.html` (2,253 lines, **221 KB**, inline JS) | Entire admin SPA |
+| `web/src/` (`app.jsx`, `pages/`, `components/`, `lib/`) | Admin panel (React, Vite, Tailwind, shadcn/ui), served at `/admin` |
 | `public/copilot-widget.js` (645, 41 KB) | Shadow-DOM widget |
-| `web/` (`src/site/`, `src/test-site/`), `public/ui.*` | React landing, public demo (connect an MCP server / upload an OpenAPI spec → sign-up) and test page, built into `public/app/`; styles of the old admin panel |
+| `web/` (`src/site/`, `src/test-site/`), `scripts/build-web.js` | React landing, public demo (connect an MCP server / upload an OpenAPI spec → sign-up) and test page, built into `public/app/` |
 | `migrations/001–007` | Schema |
 | `scripts/` | `discover`, `migrate`, `e2e` (live model, OpenAPI mock), `mcp-crawl` |
 | `step1-chat.mjs` | Leftover provider smoke script (`npm run step1`) |
@@ -199,7 +199,7 @@ Status from code + automated tests; nothing was run against a live model or real
 - PRODUCT.md notes the vendor MCP server was attached to the Demo Company, mixing sources in one tenant.
 
 ### Large files / functions doing too much
-- `public/admin.html` — 221 KB single file, all screens + inline JS; no modules, no tests.
+- `public/admin.html` — 221 KB single file, all screens + inline JS; no modules, no tests (resolved 2026-12-24: React panel in `web/`, with tests).
 - `server.js` `createApp` — routing, CORS, identity, chat orchestration, handoff decision, logging, demo app in one closure; the `/copilot/chat` block alone (`server.js:304-352`) mixes 6 concerns.
 - `lib/mcp/crawler.js` (44 KB), `lib/saas/mcp.js` (39 KB), `lib/copilot/mcp-runtime.js` (38 KB), `lib/mcp/service.js` (37 KB) — each > 500 dense lines.
 - `lib/saas/admin-api.js` — ~56 string-matched routes in one function.
@@ -249,7 +249,7 @@ Status from code + automated tests; nothing was run against a live model or real
 
 - **Covered (264 tests, 35 files, all passing)**: tenancy + security headers + rate limits (`tenancy`, `security`, `hardening`), admin auth / Google OAuth / password reset, onboarding + assistant, OpenAPI fixtures + spec import, chat runtime with scripted model (`copilot`), AI Actions, identity tokens, widget settings, knowledge, inbox/handoff, analytics, pg-store sync, the whole MCP layer (service, OAuth, URL guard, redaction, secrets, hardening, runtime, contract, discovery style, large servers, entity groups, context refs).
 - **Only mock-based**: every chat test uses a scripted fake model (no real LLM behaviour: tool choice, argument quality, Groq limits). Every MCP test uses an in-process JSON-RPC mock; no recorded real-server fixtures. Knowledge tests do not use real embeddings.
-- **Not covered**: `public/admin.html` (221 KB, only syntax-checked) and widget UI behaviour in a browser; Vercel multi-instance behaviour (pull/flush races, polling hub); `api/index.js`; cron route end to end with real time; `scripts/e2e.js` (broken); performance (6 s target); Hindi/Hinglish; golden conversations.
+- **Not covered**: widget UI behaviour in a browser; Vercel multi-instance behaviour (pull/flush races, polling hub); `api/index.js`; cron route end to end with real time; `scripts/e2e.js` (broken); performance (6 s target); Hindi/Hinglish; golden conversations.
 - **Possibly flaky (time-based)**: files using real timers/`Date.now`: `mcp-service`, `mcp-hardening`, `mcp-discovery-style`, `identity`, `inbox`, `knowledge`, `pg-store`, `google-auth`. None failed in the runs this session; full suite takes ~minutes because each file boots PGlite + migrations.
 - **Coverage gap by design**: tests assert implementation details (crawl step order, exact args), which makes heuristic changes expensive.
 
@@ -275,7 +275,7 @@ Status from code + automated tests; nothing was run against a live model or real
 | `lib/saas/knowledge.js` | REFACTOR | Use shared SSRF fetch; embeddings provider for production (Groq has none) | S |
 | `lib/saas/inbox.js`, `analytics.js`, `widget.js`, `identity-token.js`, `auth.js`, `google-auth.js`, `password-reset.js`, `rate-limit.js`, `plans.js` | KEEP | Focused and tested; drop legacy HMAC later | S |
 | `lib/panel-api.js`, `panel-models.js`, `demo-seed.js` | REFACTOR | Done 2026-12-11: removed from the product (no separate demo host; tests use the OpenAPI mock) | — |
-| `public/admin.html` | REBUILD (gradually) | 221 KB inline SPA; split into per-screen ES modules (no bundler needed) | L |
+| `public/admin.html` | REBUILD (gradually) | 221 KB inline SPA; split into per-screen ES modules (no bundler needed) (done 2026-12-24 as a React app in `web/`) | L |
 | `public/copilot-widget.js` | KEEP | Focused; add browser smoke test | S |
 | `scripts/e2e.js`, `step1-chat.mjs` | REBUILD / delete | Replace with the golden suite runner | S |
 
@@ -311,5 +311,5 @@ Boundaries: `http` → services only; services → `data` only through the repo 
 6. **Language.** Remove "English only"; reply in the user's language; Hinglish golden cases; multilingual handoff words. (S)
 7. **Data layer.** Introduce the repo API backed by per-request SQL for one table group at a time (start with `chat_logs`, `tool_calls`, `messages`, `knowledge_chunks`, the largest), add RLS, keep the in-memory store for the rest until migrated. (L)
 8. **Split `server.js` and `admin-api.js`** into routers with central admin-role checks. (M)
-9. **Admin UI modules.** Extract screens from `admin.html` one at a time, starting with MCP servers. Add a browser smoke test. (L)
+9. **Admin UI modules.** Extract screens from `admin.html` one at a time, starting with MCP servers. Add a browser smoke test. (L) (Done 2026-12-24 for all screens, in React; the browser smoke test is still open.)
 10. **Maturity items.** Token usage per conversation, retention + deletion jobs, per-user rate limits, changelog, privacy docs. (M)

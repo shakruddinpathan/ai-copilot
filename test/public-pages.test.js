@@ -25,7 +25,6 @@ test("landing, demo and test website come from the build and may be framed", asy
     assert.equal(r.status, 200, p); assert.match(r.headers.get("content-type"), /text\/html/);
     assert.equal(await r.text(), `built ${name}`); assert.equal(r.headers.get("x-frame-options"), null);
   }
-  assert.match(await (await fetch(base + "/admin")).text(), /start=/, "the admin app reads ?start=");
 });
 
 test("Vercel serves the same pages from the same files", async () => {

@@ -1,4 +1,4 @@
-/* Tailwind + shadcn/ui tokens (new-york, neutral), light and dark. Same values as public/shadcn.css. */
+/* Tailwind + shadcn/ui tokens (new-york, neutral), light and dark. */
 @import "tailwindcss";
 @custom-variant dark (&:is([data-theme="dark"] *));
 

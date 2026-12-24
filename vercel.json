@@ -16,10 +16,9 @@
     { "source": "/demo", "destination": "/app/demo.html" },
     { "source": "/demo.html", "destination": "/app/demo.html" },
     { "source": "/test.html", "destination": "/app/test.html" },
-    { "source": "/admin", "destination": "/admin.html" },
-    { "source": "/admin/:__vp*", "destination": "/admin.html" },
-    { "source": "/admin-next", "destination": "/app/admin.html" },
-    { "source": "/admin-next/:__vp*", "destination": "/app/admin.html" },
+    { "source": "/admin", "destination": "/app/admin.html" },
+    { "source": "/admin.html", "destination": "/app/admin.html" },
+    { "source": "/admin/:__vp*", "destination": "/app/admin.html" },
     { "source": "/auth/:__vp*", "destination": "/api/index?__path=/auth/:__vp*" },
     { "source": "/cron/:__vp*", "destination": "/api/index?__path=/cron/:__vp*" }
   ],
@@ -30,7 +29,7 @@
       { "key": "X-Content-Type-Options", "value": "nosniff" },
       { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
     ] },
-    { "source": "/(admin|admin\\.html|admin/.*|admin-next|admin-next/.*|app/admin\\.html|auth/.*)", "headers": [
+    { "source": "/(admin|admin\\.html|admin/.*|app/admin\\.html|auth/.*)", "headers": [
       { "key": "Content-Security-Policy", "value": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" },
       { "key": "X-Frame-Options", "value": "DENY" }
     ] }

@@ -1,5 +1,5 @@
 // Setup messages name wizard steps by their title, never by number, and every step they name exists
-// (spec test 5). The wizard (admin.html) and the server agree on the step titles.
+// (spec test 5). The wizard (web/src/pages/setup/wizard.jsx) and the server agree on the step titles.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -12,7 +12,7 @@ const SOURCES = ["lib/saas/onboarding.js", "lib/saas/assistant.js", "lib/saas/mc
 
 test("every step has a title, and the wizard shows the same titles", async () => {
   assert.deepEqual(Object.keys(STEP_TITLES), STEPS);
-  const html = await read("public/admin.html");
+  const html = await read("web/src/pages/setup/wizard.jsx");
   const ui = Object.fromEntries([...html.matchAll(/\{ id: "(\w+)", title: "([^"]+)", sub:/g)].map((m) => [m[1], m[2]]));
   for (const id of STEPS) assert.equal(ui[id], STEP_TITLES[id], `wizard title for ${id}`);
 });

@@ -2,7 +2,7 @@
 // re-sync them. Covers the analyzer too: an agent's analysis never adds the company website as a new source.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { newPg } from "./helpers/pg.js";
@@ -70,11 +70,4 @@ test("the owner can still edit and delete", async () => {
   assert.equal((await owner("PATCH", `/knowledge/sources/${qa.id}`, { answer: "Yes, within 45 days.", wait: true })).status, 200);
   assert.equal((await owner("DELETE", `/knowledge/sources/${qa.id}`)).status, 200);
   assert.equal(db.get("knowledgeSources", { id: qa.id }) ?? null, null);
-});
-
-test("the Knowledge page draws the add form, Delete and schedule controls for the owner only", async () => {
-  const html = await readFile(new URL("../public/admin.html", import.meta.url), "utf8");
-  assert.ok(/id="knAddPanel" hidden/.test(html));
-  assert.ok(/kn\.owner \? `[^`]*data-role="del"/.test(html));
-  assert.ok(/kn\.owner && \(s\.type === "website"/.test(html));
 });

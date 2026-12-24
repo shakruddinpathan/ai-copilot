@@ -1,7 +1,7 @@
 // Site keys (create, revoke), going live and running a tool that can change data ("Try a tool") are owner-only.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { newPg } from "./helpers/pg.js";
@@ -75,12 +75,4 @@ test("the owner can do all of them", async () => {
   assert.notEqual((await owner("POST", "/onboarding/go-live", {})).status, 403);
   assert.equal((await owner("POST", "/api-keys", { name: "Second" })).status, 201);
   assert.equal((await owner("DELETE", `/api-keys/${keyId}`)).status, 200);
-});
-
-test("the admin panel hides or disables these controls for agents", async () => {
-  const html = await readFile(new URL("../public/admin.html", import.meta.url), "utf8");
-  assert.ok(/OWNER_STEPS = \[[^\]]*"live"\]/.test(html));
-  assert.ok(/owner \? `<button class="btn ghost sm" data-revoke=/.test(html));
-  assert.ok(/owner \? `<button class="btn ghost sm" id="wgNewKey"/.test(html));
-  assert.ok(/const canRun = !t\.write \|\| mc\.owner/.test(html));
 });

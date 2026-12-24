@@ -2,7 +2,7 @@
 // OAuth sign-in (links a vendor account) and the feature picker (changes what is imported). Agents view and sync.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { newPg } from "./helpers/pg.js";
@@ -59,10 +59,4 @@ test("the owner can still edit and delete", async () => {
   assert.equal((await owner("PATCH", `/onboarding/mcp/${conn.id}`, { name: "Books 2" })).status, 200);
   assert.equal((await owner("DELETE", `/onboarding/mcp/${conn.id}`)).status, 200);
   assert.equal(db.all("mcpConnections").length, 0);
-});
-
-test("the admin panel removes the owner-only MCP controls for agents", async () => {
-  const html = await readFile(new URL("../public/admin.html", import.meta.url), "utf8");
-  assert.ok(/if \(!mcpState\.owner\) mcpViewOnly\(\);/.test(html));
-  for (const s of ["#mcp-add", "[data-mcp-edit]", "[data-mcp-rm]", "[data-mcp-oauth]", "[data-ft-import]"]) assert.ok(new RegExp(`MCP_OWNER_ONLY = ".*${s.replace(/[[\]]/g, "\\$&")}`).test(html), s);
 });

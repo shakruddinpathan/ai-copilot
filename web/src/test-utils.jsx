@@ -27,7 +27,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 export function openPage(page, role = "owner") {
   server.replies["GET /me"] = { tenant: { name: "Acme Books" }, admin: { name: "Asha", email: "asha@acme.test", role } };
-  history.replaceState(null, "", `/admin-next#/${page}`);
+  history.replaceState(null, "", `/admin#/${page}`);
   return render(<App start={{ view: "login" }} />);
 }
 export const button = (name, scope = screen) => scope.getByRole("button", { name });
