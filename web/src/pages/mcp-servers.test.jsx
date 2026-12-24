@@ -1,7 +1,7 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { button, click, openPage, sent, server, type } from "../test-utils";
-import { goTo } from "./mcp-servers";
+import { goTo } from "@/lib/mcp";
 
 const CONN = { id: "m1", name: "Zeta CRM", status: "connected", serverUrl: "https://zeta.test/****", authType: "oauth", authStatus: "signed in", transport: "streamable_http", enabledTools: 1, toolCount: 2, calls24h: 4, errorRate24h: 0.125, avgLatencyMs24h: 80, errorsByType24h: { TIMEOUT: 1 }, checks: { verified: 1 }, crawl: { status: "done", found: 2, steps: [{ tool: "list", args: { q: 1 }, result: "2 tools", ms: 9 }] } };
 const TOOLS = [{ id: "t2", name: "list_deals", riskLevel: "read", enabled: true }, { id: "t1", name: "create_deal", riskLevel: "write", enabled: false }];

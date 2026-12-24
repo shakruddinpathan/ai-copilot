@@ -26,7 +26,7 @@ test("a visitor logs in and sees Setup with every page in the sidebar", async ()
   await screen.findByRole("heading", { name: "Log in" });
   type("Work email", "asha@acme.test"); type("Password", "password-1"); click("Log in");
   await screen.findByRole("heading", { name: "Setup" });
-  expect(calls.at(-1)).toEqual(["POST /login", { email: "asha@acme.test", password: "password-1" }]);
+  expect(calls.find(([k]) => k === "POST /login")).toEqual(["POST /login", { email: "asha@acme.test", password: "password-1" }]);
   expect(screen.getAllByRole("link").map((a) => a.textContent)).toEqual(expect.arrayContaining(["Setup", "Training", "AI Actions", "MCP servers", "Knowledge", "AI Settings", "Inbox", "Analytics", "Widget"]));
   expect(location.hash).toBe("#/setup");
 });
@@ -53,9 +53,10 @@ test("the demo page's link opens sign-up; the company name is sent", async () =>
   replies["POST /signup"] = [200, ME];
   open("/admin-next?start=mcp");
   await screen.findByRole("heading", { name: "Create your account" });
+  expect(location.search + location.hash).toBe("#/setup/mcp"); // kept through sign-up
   type("Company name", "Acme Books"); type("Your name", "Asha"); type("Work email", "asha@acme.test"); type("Password", "password-1"); click("Create account");
   await screen.findByRole("heading", { name: "Setup" });
-  expect(calls.at(-1)[1]).toEqual({ company: "Acme Books", name: "Asha", email: "asha@acme.test", password: "password-1" });
+  expect(calls.find(([k]) => k === "POST /signup")[1]).toEqual({ company: "Acme Books", name: "Asha", email: "asha@acme.test", password: "password-1" });
 });
 
 test("a Google error is shown and leaves the address bar; an unknown code gets the general text", async () => {
@@ -89,10 +90,9 @@ test("a reset link without a token asks for a new link", async () => {
 
 test("signed in: the address picks the page, the theme is saved, log out returns to log in", async () => {
   replies["GET /me"] = [200, ME]; replies["POST /logout"] = [200, { ok: true }];
-  open("/admin-next#/setup");
-  await screen.findByRole("heading", { name: "Setup" });
-  expect(screen.getByRole("link", { name: "Open Setup" }).getAttribute("href")).toBe("/admin#/setup");
-  await waitFor(() => expect(document.title).toBe("Setup · Copilot Admin"));
+  open("/admin-next#/training");
+  await screen.findByRole("heading", { name: "Training" });
+  await waitFor(() => expect(document.title).toBe("Training · Copilot Admin"));
   click(/Switch to dark mode/);
   expect(document.documentElement.dataset.theme).toBe("dark"); expect(localStorage.getItem("theme")).toBe("dark");
   fireEvent.keyDown(screen.getByRole("button", { name: "Account menu" }), { key: "Enter" });

@@ -16,14 +16,15 @@ import { AuthPage } from "@/pages/auth";
 import { InboxPage } from "@/pages/inbox";
 import { KnowledgePage } from "@/pages/knowledge";
 import { McpServersPage } from "@/pages/mcp-servers";
-import { NotMoved } from "@/pages/not-moved";
+import { SetupPage } from "@/pages/setup";
 import { TrainingPage } from "@/pages/training";
 import { WidgetPage } from "@/pages/widget";
 
-const MOVED = { "ai-actions": AiActionsPage, "ai-settings": AiSettingsPage, analytics: AnalyticsPage, inbox: InboxPage, knowledge: KnowledgePage, "mcp-servers": McpServersPage, training: TrainingPage, widget: WidgetPage };
+const PAGE = { "ai-actions": AiActionsPage, "ai-settings": AiSettingsPage, analytics: AnalyticsPage, inbox: InboxPage, knowledge: KnowledgePage, "mcp-servers": McpServersPage, setup: SetupPage, training: TrainingPage, widget: WidgetPage };
 
-// What the URL asks for: a reset link (/admin/reset-password#token=…), a Google error, or a start from /demo.
-// The token and the error leave the address bar (and the history) right away.
+// What the URL asks for: a reset link (/admin/reset-password#token=…), a Google error, a start from /demo
+// (?start=mcp|api: sign up, then that wizard step) or the way back from an MCP vendor's sign-in (?mcp=connected|error).
+// All of them leave the address bar (and the history) right away.
 export function readStart({ pathname, search, hash } = window.location) {
   const query = new URLSearchParams(search);
   if (pathname.endsWith("/reset-password")) {
@@ -33,7 +34,10 @@ export function readStart({ pathname, search, hash } = window.location) {
   }
   const googleError = query.get("auth_error");
   if (googleError) history.replaceState(null, "", pathname + hash);
-  return { view: ["mcp", "api"].includes(query.get("start")) ? "signup" : "login", googleError };
+  const step = { mcp: "mcp", api: "connect" }[query.get("start")], back = query.get("mcp");
+  if (step) history.replaceState(null, "", `${pathname}#/setup/${step}`);
+  if (back) history.replaceState(null, "", `${pathname}#/setup/mcp?signin=${back === "connected" ? "connected" : "error"}`);
+  return { view: step ? "signup" : "login", googleError };
 }
 
 export function App({ start }) {
@@ -49,7 +53,7 @@ export function App({ start }) {
         : me === null ? <AuthPage start={auth} onSignedIn={(m) => { forgetKept(); setMe(m); }} />
           : <HashRouter><Routes>
             <Route element={<Shell me={me} onLogout={logout} />}>
-              {PAGES.map((p) => { const Page = MOVED[p.id] || NotMoved; return <Route key={p.id} path={`${p.id}/*`} element={<Page page={p} />} />; })}
+              {PAGES.map((p) => { const Page = PAGE[p.id]; return <Route key={p.id} path={`${p.id}/*`} element={<Page />} />; })}
               <Route path="*" element={<Navigate to="/setup" replace />} />
             </Route>
           </Routes></HashRouter>}

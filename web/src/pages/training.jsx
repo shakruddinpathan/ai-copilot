@@ -16,10 +16,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
 import { when } from "@/lib/format";
 import { useLoad } from "@/lib/hooks";
+import { MCP_RISK } from "@/lib/mcp";
 import { cn } from "@/lib/utils";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const RISK = { read: "Read", write: "Write", destructive: "Destructive", unknown: "Unknown (treated as destructive)" };
 const lines = (v) => (v || []).join("\n");
 const optionLabel = (q, id) => q.options.find((o) => o.id === id)?.label || id;
 
@@ -64,7 +64,7 @@ function AnswerInput({ q, value, set }) {
   if (q.type === "multi") return <div className="grid gap-3">{q.options.map((o) => <Tick key={o.id} checked={value.includes(o.id)} disabled={o.locked} onCheckedChange={(on) => set(toggle(value, o.id, on === true))}>{o.label}</Tick>)}</div>;
   const put = (key) => (e) => set({ ...value, [key]: e.target.value });
   if (q.type === "tool") return <>
-    <Hint><code className="font-mono text-xs">{q.tool.name}</code> on {q.tool.server} · risk: {RISK[q.tool.riskLevel] || q.tool.riskLevel}{q.tool.suspicious && <> · <Badge tone="danger">Suspicious</Badge></>}{q.tool.description && <div>{q.tool.description}</div>}</Hint>
+    <Hint><code className="font-mono text-xs">{q.tool.name}</code> on {q.tool.server} · risk: {MCP_RISK[q.tool.riskLevel] || q.tool.riskLevel}{q.tool.suspicious && <> · <Badge tone="danger">Suspicious</Badge></>}{q.tool.description && <div>{q.tool.description}</div>}</Hint>
     <Field id="tr-purpose" label="What is it for?"><Textarea id="tr-purpose" rows={2} maxLength={500} placeholder="e.g. Recalculates an invoice's totals after a price change." value={value.purpose} onChange={put("purpose")} /></Field>
     <div className="grid gap-2"><Label asChild><span>Who may use it?</span></Label><RadioCards label="Who may use it?" className="grid" options={options} value={value.audience ?? null} onChange={(audience) => set({ ...value, audience })} /></div>
     <Field id="tr-handoff" label="When should I hand over to your team instead? (optional)"><Input id="tr-handoff" maxLength={500} placeholder="e.g. For amounts over $1,000" value={value.handoff} onChange={put("handoff")} /></Field>

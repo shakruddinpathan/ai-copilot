@@ -14,6 +14,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
 import { when } from "@/lib/format";
+import { goTo } from "@/lib/mcp";
 import { useKept, useLoad, useOwner } from "@/lib/hooks";
 import { cn } from "@/lib/utils";
 
@@ -27,7 +28,6 @@ const Stats = ({ items }) => <dl className="grid grid-cols-[repeat(auto-fill,min
 
 /* ---- Connection health ---- */
 const ACTIONS = { test: ["Re-sync", "Re-synced"], discover: ["Re-run discovery", "Discovery finished"], ping: ["Test connection", "Connection checked"] };
-export const goTo = { url: (url) => { window.location.href = url; } }; // replaced in tests
 
 function Connection({ c, reload, onTry }) {
   const owner = useOwner();

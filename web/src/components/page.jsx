@@ -11,8 +11,8 @@ export const Field = ({ id, label, hint, className, children }) => <div classNam
 export const Stat = ({ label, value, hint }) => <Card className="gap-1 p-5"><div className="text-sm font-medium text-muted-foreground">{label}</div><div className="text-[26px] leading-tight font-semibold tracking-tight tabular-nums">{value}</div>{hint && <div className="text-xs text-muted-foreground">{hint}</div>}</Card>;
 export const Loading = () => <div className="grid gap-3" aria-busy="true" aria-label="Loading"><Skeleton className="h-14" /><Skeleton className="h-44" /><Skeleton className="h-28" /></div>;
 export const Disclosure = ({ summary, className, children, ...props }) => (
-  <details className={cn("group", className)} {...props}>
-    <summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 rounded-sm outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden"><ChevronRight className="size-3.5 shrink-0 transition-transform group-open:rotate-90" aria-hidden="true" />{summary}</summary>
+  <details className={className} {...props}>
+    <summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 rounded-sm outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden"><ChevronRight className="size-3.5 shrink-0 transition-transform [[open]>summary>&]:rotate-90" aria-hidden="true" />{summary}</summary>
     {children}
   </details>
 );

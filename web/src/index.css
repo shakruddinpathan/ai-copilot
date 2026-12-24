@@ -62,6 +62,8 @@
 
 @utility animate-pop { animation: pop 150ms ease-out; }
 @utility animate-slide-in { animation: slide-in 200ms ease-out; }
+@utility animate-slide-in-right { animation: slide-in-right 200ms ease-out; }
 @keyframes pop { from { opacity: 0; transform: scale(.97); } }
 @keyframes slide-in { from { transform: translateX(-100%); } }
+@keyframes slide-in-right { from { transform: translateX(100%); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; } }
